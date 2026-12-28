@@ -16,20 +16,20 @@ import json
 
 import pytest
 
-from sales_copilot.auth.feature_policy import (
+from oncue.auth.feature_policy import (
     FEATURE_SCRIPT_TRACKING,
     FEATURE_SCRIPT_TRACKING_COMPUTE,
     FEATURE_SCRIPT_TRACKING_LIVE,
     FeaturePolicy,
 )
-from sales_copilot.auth.license_format import TIER_FEATURES
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.coaching.script_tracker import (
+from oncue.auth.license_format import TIER_FEATURES
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.coaching.script_tracker import (
     ScriptPoint,
     ScriptTracker,
     ScriptTrackerEngine,
 )
-from sales_copilot.modules.detector.router import RouteMatch
+from oncue.modules.detector.router import RouteMatch
 
 
 class _TierPolicy(FeaturePolicy):

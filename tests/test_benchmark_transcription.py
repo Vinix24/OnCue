@@ -147,7 +147,7 @@ def test_threads_flag_parses_integer() -> None:
 
 def test_with_overrides_sets_threads_when_not_none() -> None:
     """with_overrides(..., whisper_cpp_threads=8) must set the field to 8."""
-    from sales_copilot.core.config import TranscriberConfig, with_overrides
+    from oncue.core.config import TranscriberConfig, with_overrides
 
     cfg = TranscriberConfig(whisper_cpp_threads=4)  # type: ignore[call-arg]
     overridden = with_overrides(cfg, whisper_cpp_threads=8)
@@ -156,7 +156,7 @@ def test_with_overrides_sets_threads_when_not_none() -> None:
 
 def test_with_overrides_preserves_default_threads_when_none() -> None:
     """with_overrides(..., whisper_cpp_threads=None) must keep the existing value."""
-    from sales_copilot.core.config import TranscriberConfig, with_overrides
+    from oncue.core.config import TranscriberConfig, with_overrides
 
     cfg = TranscriberConfig(whisper_cpp_threads=4)  # type: ignore[call-arg]
     overridden = with_overrides(cfg, whisper_cpp_threads=None)

@@ -1,48 +1,14 @@
 #!/usr/bin/env python3
-"""Fase-B eval runner: grote-N shootout over de echte NL Fireflies-transcripties.
+"""Fase-B eval runner: large-N shootout over the real Dutch Fireflies transcripts.
 
-Orchestreert de bestaande eval-harnassen (``scripts/eval_cascade.py`` /
-``scripts/eval_summarization.py``, via hun onderliggende modules) over het
-vaste fase-A modelpanel (``config/eval_model_register.yaml``):
+Runs the existing eval harnesses over the fixed Fase-A model panel: a cascade
+track over ``data/objection_eval/mined_all.jsonl`` and a summarization track over
+``data/fireflies/`` (minus ``FASE_B_EXCLUDED_CLIENT_DIRS``); transcripts without
+``action_items.json`` run QUALITATIVE-ONLY. A **cost dry-run** runs by default
+without calling a provider; ``--run`` does the paid run; ``--profiles`` sweeps a
+thinking-policy x model matrix (cascade-only, cheap).
 
-- Cascade-track: ``data/objection_eval/mined_all.jsonl`` (400 gemijnde
-  utterances, geen ground-truth nodig -- karakteriseert routing/escalatie).
-- Summarization-track: alle ``fireflies-*.md`` transcripties onder
-  ``data/fireflies/``, met uitzondering van eventuele klant-mappen die via
-  ``FASE_B_EXCLUDED_CLIENT_DIRS`` zijn geconfigureerd (bv. klanten in een
-  andere taal dan de eval-scope; default: geen enkele map uitgesloten).
-  De meeste transcripties hebben geen ``action_items.json`` ground truth
-  naast zich staan; die lopen in KWALITATIEF-ONLY modus (side-by-side
-  modelvoorstellen, geen precision/recall -- scoren tegen een lege
-  referentie zou 100% hallucinatie melden, wat misleidend is, geen bevinding).
-
-Standaard draait dit script een **cost dry-run**: modelpanel, per-provider
-beschikbaarheid, eval-set groottes en een geschatte bovengrens op de kosten,
-ZONDER ook maar 1 provider aan te roepen. Geef ``--run`` om de echte
-(betaalde) evaluatie uit te voeren.
-
-Geef ``--profiles`` om in plaats daarvan een thinking-policy x model-matrix te
-sweepen (cascade-only, korte objection-utterances zodat dit goedkoop blijft):
-elk model uit het panel wordt tegen elk gevraagd thinking-profiel gedraaid
-(``no-think``, ``think-512``, ``think-2048``, ``think-8192`` -- zie
-``sales_copilot.core.thinking_policy``), en het resultaat is een matrix-
-rapport met latency/escalatie/kosten per (model, profiel). Modellen zonder
-thinking-concept (GPT-4o-familie) verschijnen één keer, gemarkeerd "n/a".
-
-Voorbeelden:
-
-    # Cost-preview (default, veilig, geen API-calls)
-    .venv/bin/python scripts/run_fase_b.py
-
-    # Echte run tegen alle geconfigureerde providers
-    .venv/bin/python scripts/run_fase_b.py --run
-
-    # Thinking-sweep cost-preview (default, veilig, geen API-calls)
-    .venv/bin/python scripts/run_fase_b.py --profiles no-think,think-512,think-2048,think-8192
-
-    # Echte thinking-sweep (betaald -- draai dit in het hoofd-checkout met een
-    # royale LLM_TIMEOUT_MS, niet vanuit een dispatch-worktree)
-    .venv/bin/python scripts/run_fase_b.py --profiles no-think,think-512,think-2048,think-8192 --run
+Usage: ``scripts/run_fase_b.py [--run]``; add ``--profiles ...`` for the sweep.
 """
 
 from __future__ import annotations
@@ -60,15 +26,15 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.core.config import DetectorConfig, load_env, with_overrides  # noqa: E402
-from sales_copilot.core.thinking_policy import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env, with_overrides  # noqa: E402
+from oncue.core.thinking_policy import (  # noqa: E402
     THINKING_PROFILES,
     ThinkingPolicy,
     thinking_applicable,
 )
-from sales_copilot.modules.detector import cascade_eval, summarization_eval  # noqa: E402
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
+from oncue.modules.detector import cascade_eval, summarization_eval  # noqa: E402
+from oncue.modules.detector.debouncer import PainPointDebouncer  # noqa: E402
+from oncue.modules.detector.eval_shared import (  # noqa: E402
     DEFAULT_PACE_MS,
     ModelSpec,
     PricingTable,
@@ -76,7 +42,7 @@ from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
     load_model_register,
     resilience_header_lines,
 )
-from sales_copilot.modules.detector.router import PainPointRouter  # noqa: E402
+from oncue.modules.detector.router import PainPointRouter  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -84,21 +50,19 @@ _DEFAULT_REGISTER = REPO_ROOT / "config" / "eval_model_register.yaml"
 _DEFAULT_MINED_SET = REPO_ROOT / "data" / "objection_eval" / "mined_all.jsonl"
 _DEFAULT_FIREFLIES_DIR = REPO_ROOT / "data" / "fireflies"
 _DEFAULT_PRICES = REPO_ROOT / "config" / "eval_model_prices.yaml"
-_DEFAULT_REPORT_MD = REPO_ROOT / "claudedocs" / "2026-07-16-fase-b-results.md"
-_DEFAULT_REPORT_JSON = REPO_ROOT / "claudedocs" / "2026-07-16-fase-b-results.json"
+_DEFAULT_REPORT_MD = REPO_ROOT / "data" / "tmp" / "2026-07-16-fase-b-results.md"
+_DEFAULT_REPORT_JSON = REPO_ROOT / "data" / "tmp" / "2026-07-16-fase-b-results.json"
 _DEFAULT_CASCADE_NDJSON = REPO_ROOT / "data" / "cascade_eval" / "fase_b_run.ndjson"
 _DEFAULT_SUMMARY_NDJSON = REPO_ROOT / "data" / "summarization_eval" / "fase_b_run.ndjson"
-_DEFAULT_SWEEP_REPORT_MD = REPO_ROOT / "claudedocs" / "2026-07-17-fase-b-thinking-sweep.md"
-_DEFAULT_SWEEP_REPORT_JSON = REPO_ROOT / "claudedocs" / "2026-07-17-fase-b-thinking-sweep.json"
+_DEFAULT_SWEEP_REPORT_MD = REPO_ROOT / "data" / "tmp" / "2026-07-17-fase-b-thinking-sweep.md"
+_DEFAULT_SWEEP_REPORT_JSON = REPO_ROOT / "data" / "tmp" / "2026-07-17-fase-b-thinking-sweep.json"
 _DEFAULT_SWEEP_CASCADE_NDJSON = REPO_ROOT / "data" / "cascade_eval" / "fase_b_thinking_sweep.ndjson"
 
 _EXCLUDED_CLIENT_DIRS_ENV = "FASE_B_EXCLUDED_CLIENT_DIRS"
 
-# Ruwe cost-estimation heuristiek voor de dry-run: ~4 tekens/token (gangbare
-# vuistregel voor Latijns schrift, ook bruikbaar voor Nederlands). Dit is een
-# pre-flight BOVENGRENS-schatting, geen precieze voorspelling -- de cascade-
-# schatting neemt aan dat ELKE utterance escaleert naar de LLM-confirm-laag,
-# omdat de echte fast-path coverage pas bekend is na een echte pipeline-run.
+# Rough cost-estimation heuristic: ~4 chars/token. A pre-flight UPPER BOUND, not a
+# prediction: the cascade estimate assumes EVERY utterance escalates to the LLM confirm
+# layer, because real fast-path coverage is only known after a real pipeline run.
 _CHARS_PER_TOKEN = 4
 _CASCADE_SYSTEM_PROMPT_TOKENS = 250
 _CASCADE_OUTPUT_TOKENS = 80
@@ -193,7 +157,7 @@ def load_fireflies_records(paths: list[Path], root: Path) -> list[dict[str, Any]
     ``load_transcript_records`` runs unmodified in single-file mode (so
     ground-truth lookup and transcript-line splitting stay identical to the
     existing harness); only the ``source`` label is rewritten to
-    ``<klant>__<stem>`` so klanten with more than one transcript stay
+    ``<client>__<speaker>`` so clients with more than one transcript stay
     disambiguated in the consolidated report, mirroring the naming
     convention already used by ``data/objection_eval/mined_*.jsonl``.
     """
@@ -288,7 +252,7 @@ def _profile_extra_output_tokens(provider: str, profile: ThinkingPolicy | None, 
 
 
 # ---------------------------------------------------------------------------
-# Dry-run: cost preview, geen enkele provider aangeroepen
+# Dry-run: cost preview, no provider called
 # ---------------------------------------------------------------------------
 
 

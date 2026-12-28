@@ -27,9 +27,6 @@ let currentPhase = "discovery";
 let currentPhaseSource = "manual";
 let manualPhaseOverride = false;
 let systemStatusHideTimer = null;
-const phaseLabels = new Map(
-  selectors.phaseButtons.map((button) => [button.dataset.phase, button.textContent.trim()]),
-);
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -39,6 +36,13 @@ const toPercent = (value) => {
   }
   const normalized = value <= 1 ? value * 100 : value;
   return clamp(Math.round(normalized), 0, 100);
+};
+
+// Silence is reported as two zeroes. Round only once when speech is present.
+const talkPercentages = (self, prospect) => {
+  if (!(self > 0 || prospect > 0)) return [0, 0];
+  const first = toPercent(self);
+  return [first, 100 - first];
 };
 
 const formatDuration = (ms) => {
@@ -114,7 +118,8 @@ const showWarning = (message, severity = "amber") => {
     return;
   }
   selectors.monologueWarning.textContent = message;
-  selectors.monologueWarning.style.color = severity === "red" ? "var(--danger)" : "var(--warn)";
+  selectors.monologueWarning.classList.toggle("is-danger", severity === "red");
+  selectors.monologueWarning.classList.toggle("is-warning", severity !== "red");
   selectors.monologueWarning.classList.add("visible");
   window._heroSpotlightOwnedByObjection = false;
   window.hintFeedback?.showHero({ hint: message });
@@ -123,7 +128,7 @@ const showWarning = (message, severity = "amber") => {
   }
   selectors.monologueWarning.hideTimer = setTimeout(() => {
     selectors.monologueWarning.classList.remove("visible");
-    selectors.monologueWarning.style.color = "";
+    selectors.monologueWarning.classList.remove("is-danger", "is-warning");
     selectors.monologueWarning.textContent = window.t("coaching.monologue_default");
     window.hintFeedback?.hideHero();
   }, 5000);
@@ -212,7 +217,7 @@ const setActivePhase = (phase, source = "manual") => {
     const buttonPhase = button.dataset.phase;
     const isActive = buttonPhase === phase;
     button.classList.toggle("active", isActive);
-    const baseLabel = phaseLabels.get(buttonPhase) || button.textContent;
+    const baseLabel = window.t(`header.phase_${buttonPhase}`);
     if (isActive && source === "auto") {
       button.textContent = `${baseLabel} (${window.t("header.phase_auto_indicator")})`;
       return;
@@ -233,10 +238,8 @@ const updateTalkTime = (payload) => {
   const callDurationMs = payload.call_duration_ms ?? payload.callDurationMs ?? 0;
   const phase = payload.phase;
 
-  const rollingSelfPct = toPercent(rollingSelf);
-  const rollingProspectPct = toPercent(rollingProspect);
-  const cumulativeSelfPct = toPercent(cumulativeSelf);
-  const cumulativeProspectPct = toPercent(cumulativeProspect);
+  const [rollingSelfPct, rollingProspectPct] = talkPercentages(rollingSelf, rollingProspect);
+  const [cumulativeSelfPct, cumulativeProspectPct] = talkPercentages(cumulativeSelf, cumulativeProspect);
 
   selectors.bar.style.setProperty("--self-percent", `${rollingSelfPct}%`);
   selectors.bar.classList.remove("status-green", "status-amber", "status-red");
@@ -435,7 +438,7 @@ const initThemeToggle = () => {
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   const initialTheme = storedTheme || (prefersDark ? "dark" : "light");
   applyTheme(initialTheme);
-  window.SalesCopilotI18n.ready.then(() => applyThemeToggleLabel(initialTheme));
+  window.OnCueI18n.ready.then(() => applyThemeToggleLabel(initialTheme));
   selectors.themeToggle.addEventListener("click", () => {
     const isDark = document.body.classList.contains("theme-dark");
     const nextTheme = isDark ? "light" : "dark";
@@ -668,11 +671,13 @@ const handleConfigMessage = (payload) => {
   }
 };
 
-const startCallSockets = () => {
+const startCallSockets = ({ keepPanels = false } = {}) => {
   if (socketsStarted) {
     return;
   }
-  resetCallPanels();
+  if (!keepPanels) {
+    resetCallPanels();
+  }
   socketsStarted = true;
   talkSocket = createReconnectingSocket("talk-time", {
     onMessage: updateTalkTime,
@@ -707,5 +712,5 @@ const stopCallSockets = () => {
 window.startCallSockets = startCallSockets;
 window.stopCallSockets = stopCallSockets;
 
-window.SalesCopilotI18n.ready.then(() => setConnectionStatus("disconnected"));
+window.OnCueI18n.ready.then(() => setConnectionStatus("disconnected"));
 initThemeToggle();

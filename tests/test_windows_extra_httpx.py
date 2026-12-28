@@ -54,7 +54,7 @@ def test_windows_extra_alone_lets_whisper_cpp_backend_import(windows_only_venv: 
     to the Apple-only mlx-whisper backend with no working transcription.
     """
     snippet = (
-        "from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend\n"
+        "from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend\n"
         "print('OK')\n"
     )
     result = subprocess.run(

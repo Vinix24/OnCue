@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import asyncio
 
-from sales_copilot.modules.transcriber.postcall import (
+import pytest
+
+from oncue.modules.transcriber.backends.base import NoSpeechError
+from oncue.modules.transcriber.postcall import (
     format_transcript,
     merge_labeled_segments,
     transcribe_session,
@@ -178,3 +181,68 @@ def test_notes_render_as_timestamped_parenthesis_lines_in_time_order() -> None:
 
 def test_no_notes_leaves_output_unchanged() -> None:
     assert format_transcript(_MARKER_SEGMENTS, notes=[]) == format_transcript(_MARKER_SEGMENTS)
+
+
+def test_a_silent_track_does_not_abort_the_spoken_track(tmp_path) -> None:
+    (tmp_path / "prospect.wav").write_bytes(b"RIFF")
+    (tmp_path / "self.wav").write_bytes(b"RIFF")
+
+    class OneSilentBackend:
+        async def transcribe_file_segments(self, path):
+            if path.stem == "self":
+                raise NoSpeechError("mlx-whisper returned no timestamped segments; may be silent")
+            return [{"start": 0.0, "end": 2.0, "text": "wij hebben al een partij"}]
+
+    transcript = asyncio.run(transcribe_session(tmp_path, OneSilentBackend()))
+
+    assert transcript.splitlines() == ["[00:00] PROSPECT: wij hebben al een partij"]
+
+
+def test_a_silent_track_keeps_markers_and_labels_working(tmp_path) -> None:
+    (tmp_path / "prospect.wav").write_bytes(b"RIFF")
+    (tmp_path / "self.wav").write_bytes(b"RIFF")
+
+    class OneSilentBackend:
+        async def transcribe_file_segments(self, path):
+            if path.stem == "self":
+                raise NoSpeechError("silent")
+            return [{"start": 10.0, "end": 12.0, "text": "hallo"}]
+
+    out = asyncio.run(
+        transcribe_session(
+            tmp_path,
+            OneSilentBackend(),
+            label_map={"prospect": "Prospect"},
+            markers=[4.0],
+            marker_label="Markering",
+        )
+    )
+
+    assert out.splitlines() == ["Markering 00:04", "[00:10] Prospect: hallo"]
+
+
+def test_two_silent_tracks_raise_no_speech_error(tmp_path) -> None:
+    (tmp_path / "prospect.wav").write_bytes(b"RIFF")
+    (tmp_path / "self.wav").write_bytes(b"RIFF")
+
+    class AllSilentBackend:
+        async def transcribe_file_segments(self, path):
+            raise NoSpeechError(f"no timestamped segments for {path}")
+
+    with pytest.raises(NoSpeechError, match="No speech in any track"):
+        asyncio.run(transcribe_session(tmp_path, AllSilentBackend()))
+
+
+def test_a_real_backend_failure_still_fails_the_session(tmp_path) -> None:
+    (tmp_path / "prospect.wav").write_bytes(b"RIFF")
+    (tmp_path / "self.wav").write_bytes(b"RIFF")
+
+    class BrokenBackend:
+        async def transcribe_file_segments(self, path):
+            if path.stem == "self":
+                raise RuntimeError("whisper.cpp file transcription failed (2): model exploded")
+            return [{"start": 0.0, "end": 2.0, "text": "hallo"}]
+
+    with pytest.raises(RuntimeError, match="model exploded") as err:
+        asyncio.run(transcribe_session(tmp_path, BrokenBackend()))
+    assert not isinstance(err.value, NoSpeechError)

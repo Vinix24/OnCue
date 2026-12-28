@@ -4,94 +4,27 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title data-i18n="recorder.page_title">Call Recorder</title>
-  <style>
-    :root {
-      --bg: #0d0f14; --panel: #161a22; --line: #242a36;
-      --text: #e7ebf2; --muted: #8b94a7; --green: #34d27b; --amber: #f5b53d; --red: #ef4146;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font: 15px/1.5 -apple-system, system-ui, sans-serif;
-      display: flex; min-height: 100vh; align-items: center; justify-content: center;
-    }
-    .card {
-      width: min(560px, 92vw); background: var(--panel);
-      border: 1px solid var(--line); border-radius: 16px; padding: 28px 28px 32px;
-    }
-    h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .2px; }
-    .sub { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
-    label { display: block; color: var(--muted); font-size: 12px; margin: 0 0 6px; }
-    select {
-      width: 100%; background: #0f1218; color: var(--text); border: 1px solid var(--line);
-      border-radius: 9px; padding: 10px 12px; font-size: 14px; margin-bottom: 22px;
-    }
-    .rec-row { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; }
-    .rec-btn {
-      width: 76px; height: 76px; border-radius: 50%; border: none; cursor: pointer;
-      background: var(--red); color: #fff; font-size: 13px; font-weight: 600;
-      display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
-      transition: transform .08s ease, box-shadow .2s ease;
-    }
-    .rec-btn:hover { transform: scale(1.04); }
-    .rec-btn.recording.paused { animation: none; background: var(--amber); color: #1a1405; }
-    .rec-btn.recording { animation: pulse 1.3s ease-in-out infinite; }
-    @keyframes pulse {
-      0%,100% { box-shadow: 0 0 0 0 rgba(239,65,70,.55); }
-      50% { box-shadow: 0 0 0 14px rgba(239,65,70,0); }
-    }
-    .status { font-size: 14px; }
-    .status .state { font-weight: 600; }
-    .timer { font-variant-numeric: tabular-nums; font-size: 26px; letter-spacing: 1px; }
-    .dot { color: var(--red); }
-    .meters { display: grid; gap: 14px; }
-    .meter .top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
-    .meter .name { color: var(--text); }
-    .meter .db { color: var(--muted); font-variant-numeric: tabular-nums; }
-    .bar { height: 14px; background: #0f1218; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
-    .fill { height: 100%; width: 0%; background: var(--green); border-radius: 6px; transition: width .08s linear; }
-    .fill.silent { background: var(--amber); }
-    .fill.dead { background: var(--red); width: 100% !important; opacity: .35; }
-    .db.dead { color: var(--red); font-weight: 600; }
-    .tap-note { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; border: 1px solid var(--amber); color: var(--amber); }
-    .tap-note.recovered { border-color: var(--green); color: var(--green); }
-    .tap-note.calm { border-color: var(--muted); color: var(--muted); }
-    .badge { color: var(--amber); font-size: 11px; margin-left: 8px; }
-    .saved { margin-top: 20px; font-size: 13px; color: var(--muted); word-break: break-all; }
-    .saved code { color: var(--green); }
-    .consent { color: var(--muted); font-size: 12px; margin: -12px 0 22px; }
-    .result { margin-top: 20px; display: none; }
-    .result.show { display: block; }
-    .result .msg { font-size: 13px; margin-bottom: 10px; }
-    .result .msg.failed { color: var(--red); }
-    .result .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .btn {
-      background: #0f1218; color: var(--text); border: 1px solid var(--line);
-      border-radius: 9px; padding: 9px 14px; font-size: 14px; cursor: pointer;
-    }
-    .btn:hover { border-color: var(--green); }
-    .ctl {
-      width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto; cursor: pointer; font-size: 15px;
-      background: #0f1218; color: var(--text); border: 1px solid var(--line);
-    }
-    .ctl:hover:not(:disabled) { border-color: var(--green); }
-    .ctl:disabled { opacity: .5; cursor: default; }
-    .markers { color: var(--muted); font-size: 12px; }
-    .rec-btn:disabled { opacity: .5; cursor: default; transform: none; }
-  </style>
+  <link rel="stylesheet" href="css/shell-tokens.css?v=1.1.0-3" />
+  <link rel="stylesheet" href="css/app.css?v=1.1.0-4" />
   <link rel="icon" type="image/svg+xml" href="assets/oncue-mark.svg" />
-  <link rel="stylesheet" href="css/oncue-loader.css?v=1.0.0" />
+  <link rel="stylesheet" href="css/oncue-loader.css?v=1.1.0-3" />
+  <link rel="stylesheet" href="/css/first-start.css" />
+  <link rel="stylesheet" href="/css/settings.css" />
 </head>
-<body>
+<body class="recorder">
   <template id="oncue-loader-template">
     <svg class="oncue-loader" viewBox="0 0 64 64" aria-hidden="true">
       <rect class="oncue-loader-tile" x="2" y="2" width="60" height="60" rx="14" />
-      <circle class="oncue-loader-ring" cx="29" cy="36" r="14" />
-      <line class="oncue-loader-baton" x1="24" y1="41" x2="46" y2="19" />
-      <circle class="oncue-loader-dot" cx="48" cy="17" r="4.6" />
+      <circle class="oncue-loader-ring" cx="26" cy="26" r="14" />
+      <polygon class="oncue-loader-baton" points="24.06,27.94 47.97,49.03 49.03,47.97 27.94,24.06" />
+      <circle class="oncue-loader-center" cx="26" cy="26" r="2.75" />
+      <circle class="oncue-loader-dot" cx="50.20" cy="50.20" r="3.9" />
     </svg>
   </template>
-  <div class="card">
+  <div class="app-shell">
+    <nav id="app-menu" class="app-menu" aria-label="OnCue"></nav>
+    <main class="app-main">
+  <div class="card recorder-card">
     <h1 data-i18n="recorder.heading">Call Recorder</h1>
     <div class="sub" data-i18n="recorder.subtitle">Local recording and transcript. Everything stays on this computer, in data/sessions/.</div>
 
@@ -100,6 +33,7 @@
 
     <div class="rec-row">
       <button id="rec" class="rec-btn" data-i18n="recorder.rec_button" data-i18n-attr="title:recorder.rec_title">● REC</button>
+      <div class="ai-choice" id="ai-choice" hidden></div>
       <div class="status">
         <div class="state" id="state" data-i18n="recorder.state_idle">Ready to record</div>
         <div class="timer" id="timer">00:00</div>
@@ -123,6 +57,16 @@
 
     <div class="tap-note" id="tap-note" role="alert" hidden></div>
 
+    <div class="tap-note" id="coach-armed" role="status" hidden></div>
+
+    <div class="note" id="silence-box" role="alert" hidden>
+      <div id="silence-text" data-i18n="recorder.silence_question">The recording is still running. Keep recording?</div>
+      <div class="actions">
+        <button class="btn" id="silence-keep" data-i18n="recorder.silence_keep">Keep recording</button>
+        <button class="btn" id="silence-stop" data-i18n="recorder.silence_stop">Stop</button>
+      </div>
+    </div>
+
     <div class="saved" id="saved"></div>
     <div class="result show" id="model-box" hidden>
       <div class="msg" id="model-msg"></div>
@@ -131,11 +75,14 @@
 
     <div class="result" id="result">
       <div class="msg" id="result-msg"></div>
+      <div class="progress" id="result-progress" hidden></div>
       <div class="actions">
         <button class="btn" id="open-transcript" data-i18n="recorder.open_transcript">Open transcript</button>
         <button class="btn" id="reveal" data-i18n="recorder.reveal" hidden>Show in Finder</button>
       </div>
     </div>
+  </div>
+    </main>
   </div>
 
   <!-- Same i18n mechanism as the dashboard (js/i18n.js): the language comes from the
@@ -144,6 +91,13 @@
     window.__configPromise = fetch("/api/config").then((r) => r.json()).catch(() => ({}));
   </script>
   <script src="/js/i18n.js"></script>
+  <script src="/js/constants.js"></script>
+  <script src="/js/provider-form.js"></script>
+  <script src="/js/ai-services.js"></script>
+  <script src="/js/ai-choice.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/coach-toggle.js"></script>
+  <script src="/js/app-menu.js"></script>
   <script>
     const recBtn = document.getElementById("rec");
     const micSel = document.getElementById("mic");
@@ -156,6 +110,7 @@
     const savedEl = document.getElementById("saved");
     const resultEl = document.getElementById("result");
     const resultMsg = document.getElementById("result-msg");
+    const progressEl = document.getElementById("result-progress");
     const openBtn = document.getElementById("open-transcript");
     const revealBtn = document.getElementById("reveal");
     let recording = false;
@@ -265,6 +220,7 @@
     }
 
     function showResult(text, failed, withButtons) {
+      progressEl.hidden = true;
       resultEl.classList.add("show");
       resultMsg.textContent = text;
       resultMsg.classList.toggle("failed", failed);
@@ -272,7 +228,32 @@
       revealBtn.hidden = !withButtons || !canReveal;
     }
 
+    // The question is server state: a view that opens late or reconnects reads the same pending state.
+    const silenceBox = document.getElementById("silence-box");
+    async function answerSilence(answer) {
+      try {
+        const res = await fetch("/api/recording/silence-answer", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+      } catch (e) { stateEl.textContent = tr("silence_failed"); }
+    }
+    document.getElementById("silence-keep").addEventListener("click", () => answerSilence("keep"));
+    document.getElementById("silence-stop").addEventListener("click", () => answerSilence("stop"));
+
     function onState(msg) {
+      silenceBox.hidden = !(msg.silence_prompt && msg.silence_prompt.state === "pending");
+      // The static data-i18n text is the keep-recording question; the prospect-quiet reason swaps it.
+      if (!silenceBox.hidden) {
+        const quiet = msg.silence_prompt.reason === "prospect_quiet";
+        document.getElementById("silence-text").textContent = quiet
+          ? tr("silence_prospect_quiet", { minutes: msg.silence_prompt.minutes }) : tr("silence_question");
+      }
+      if (msg.coach) window.OnCueCoachToggle.apply(msg.coach);
+      const armedBox = document.getElementById("coach-armed");
+      const waiting = !!(msg.coach && msg.coach.armed && !msg.coach.on);
+      armedBox.hidden = !waiting;
+      armedBox.textContent = waiting ? window.t("library.coach_waiting") : "";
       phase = msg.phase;
       canReveal = !!msg.can_reveal;
       recording = phase === "recording";
@@ -302,8 +283,10 @@
       }
       setMeter("prospect", null); setMeter("self", null);
       if (phase === "transcribing") {
-        setLoadingText(stateEl, tr("state_transcribing"), true);
-        showResult(tr("result_transcribing"), false, false);
+        const waitingModel = !!msg.waiting_for_model;
+        setLoadingText(stateEl, tr(waitingModel ? "waiting_for_model" : "state_transcribing"), true);
+        if (!waitingModel) showResult(tr("result_transcribing"), false, false);
+        window.OnCueAppMenu.paintProgress(progressEl, msg.transcription_progress, window.t);
       } else if (phase === "ready") {
         stateEl.textContent = tr("state_ready");
         showResult(tr("result_ready"), false, true);
@@ -369,11 +352,14 @@
       ws.onclose = () => { stateEl.textContent = tr("state_connection_closed"); };
     }
 
+    let aiChoice = { extra: () => ({}) };
+    window.OnCueAiChoice?.mount(document.getElementById("ai-choice"), window.t).then((choice) => { aiChoice = choice; }).catch(() => {});
+
     recBtn.addEventListener("click", () => {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       if (!recording) {
         const mic = micSel.value === "" ? null : Number(micSel.value);
-        ws.send(JSON.stringify({ action: "start", mic }));
+        ws.send(JSON.stringify({ action: "start", mic, ...aiChoice.extra() }));
       } else {
         ws.send(JSON.stringify({ action: "stop" }));
         recBtn.disabled = true;
@@ -401,7 +387,7 @@
       } catch (e) { showResult(tr("reveal_failed_detail", { reason: e }), true, true); }
     });
 
-    window.SalesCopilotI18n.ready.then(() => {
+    window.OnCueI18n.ready.then(() => {
       loadDevices();
       connect();
     });

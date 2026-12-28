@@ -5,8 +5,8 @@ import wave
 import numpy as np
 import pytest
 
-from sales_copilot.audio import recorder as recorder_module
-from sales_copilot.audio.recorder import (
+from oncue.audio import recorder as recorder_module
+from oncue.audio.recorder import (
     AudioRecorder,
     get_active_recorder,
     start_session_recording,
@@ -223,7 +223,7 @@ def test_start_session_replaces_previous(tmp_path) -> None:
 #
 # The three scenarios below are simulated at the same singleton layer
 # (start_session_recording / stop_session_recording) that the real orchestrator
-# drives in src/sales_copilot/__main__.py, with "incoming audio chunks"
+# drives in src/oncue/__main__.py, with "incoming audio chunks"
 # mocked as direct write_chunk() calls on get_active_recorder() -- the same
 # call transcriber/audio_bufferer.py and transcriber/whisper_direct.py make
 # from _record_chunk() for every real audio frame.

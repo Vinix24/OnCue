@@ -37,7 +37,7 @@ def test_step_has_no_bare_python3(step):
 def test_step_fails_loud_when_interpreter_missing(step):
     run = step["run"]
     assert 'command -v "$SELF_HOSTED_PYTHON"' in run
-    assert "ontbreekt op de runner" in run
+    assert "missing on the runner" in run
 
 
 def test_github_hosted_path_untouched():

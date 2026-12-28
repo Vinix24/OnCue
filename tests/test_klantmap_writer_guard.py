@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-_SRC_ROOT = Path(__file__).resolve().parent.parent / "src" / "sales_copilot"
+_SRC_ROOT = Path(__file__).resolve().parent.parent / "src" / "oncue"
 
 # Every module allowed to create a directory under a client folder today:
 # - core/context_docs.py: resolve_client_dir's own implementation, and
@@ -22,6 +22,7 @@ _SRC_ROOT = Path(__file__).resolve().parent.parent / "src" / "sales_copilot"
 # - websocket/hub_upload.py: the /upload endpoint's per-client upload dir.
 # - modules/reports/__main__.py: the gesprekken/ call archive (D3).
 _ALLOWED = {
+    "core/recording_trash.py",  # Delegates session-scoped client erasure to the shared purge.
     "core/context_docs.py",
     "websocket/hub_upload.py",
     "modules/reports/__main__.py",

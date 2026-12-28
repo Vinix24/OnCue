@@ -250,7 +250,7 @@ if (host) {
     toggle.addEventListener("click", () => setExpanded(!expanded));
   }
   setExpanded(false);
-  window.SalesCopilotI18n.ready.then(render);
+  window.OnCueI18n.ready.then(render);
 
   // The staleness check is a clock, not a message: a detector that dies mid
   // call stops publishing, and silence is precisely the signal to surface.

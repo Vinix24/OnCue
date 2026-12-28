@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.session_store import (
+from oncue.core.session_store import (
     _GC_THRESHOLD_SECONDS,
     DetectionRecord,
     SessionStore,

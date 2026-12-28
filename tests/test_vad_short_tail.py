@@ -13,12 +13,12 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.__main__ import _publish_module_failure
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.modules.talk_time.vad import VADProcessor
-from sales_copilot.websocket import hub, hub_core
-from sales_copilot.websocket.hub_auth import authenticated_ws_url
+from oncue.__main__ import _publish_module_failure
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import WebSocketConfig
+from oncue.modules.talk_time.vad import VADProcessor
+from oncue.websocket import hub, hub_core
+from oncue.websocket.hub_auth import authenticated_ws_url
 
 
 class StrictSileroLike:
@@ -91,16 +91,14 @@ def _free_port() -> int:
 
 
 def test_module_failure_reaches_subscriber_on_free_tier(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SALES_COPILOT_DEV_TIER", "free")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+    monkeypatch.setenv("ONCUE_DEV_TIER", "free")
+    monkeypatch.setenv("ONCUE_LICENSE", "")
     policy = FeaturePolicy()
     assert policy.current_tier() == "free"
     monkeypatch.setattr(hub_core, "_get_feature_policy", lambda: policy)
 
     port = _free_port()
-    server = uvicorn.Server(
-        uvicorn.Config(hub.app, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
-    )
+    server = uvicorn.Server(uvicorn.Config(hub.app, host="127.0.0.1", port=port, log_level="warning", lifespan="off"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     deadline = time.time() + 5

@@ -11,10 +11,10 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.llm_routing import TASKS, build_llm_client, resolve_llm, task_fallback_models_key
-from sales_copilot.core.privacy_gate import PrivacyGateError
+from oncue.core import llm_client as llm_client_mod
+from oncue.core.config import DetectorConfig
+from oncue.core.llm_routing import TASKS, build_llm_client, resolve_llm, task_fallback_models_key
+from oncue.core.privacy_gate import PrivacyGateError
 
 
 class _Answer(BaseModel):

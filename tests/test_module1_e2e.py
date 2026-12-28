@@ -9,11 +9,11 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import TalkTimeConfig, WebSocketConfig
-from sales_copilot.modules.talk_time.publisher import TalkTimePublisher
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
-from sales_copilot.websocket import hub, hub_core
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import TalkTimeConfig, WebSocketConfig
+from oncue.modules.talk_time.publisher import TalkTimePublisher
+from oncue.modules.talk_time.tracker import TalkTimeTracker
+from oncue.websocket import hub, hub_core
 from tests.ws_helpers import ws_url
 
 

@@ -6,7 +6,7 @@ import wave
 import numpy as np
 import pytest
 
-from sales_copilot.audio.recorder_engine import RecorderEngine
+from oncue.audio.recorder_engine import RecorderEngine
 from tests.test_recorder_engine import FakeStream, _chunks, _metadata, _stop_at, _wav_frames
 
 CHUNK = 1024

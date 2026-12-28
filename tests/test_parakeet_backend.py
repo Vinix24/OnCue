@@ -14,9 +14,9 @@ import sys
 import numpy as np
 import pytest
 
-from sales_copilot.modules.transcriber.backends import create_backend
-from sales_copilot.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
-from sales_copilot.modules.transcriber.backends.parakeet_backend import (
+from oncue.modules.transcriber.backends import create_backend
+from oncue.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
+from oncue.modules.transcriber.backends.parakeet_backend import (
     _MISSING_DEP_HINT,
     ParakeetMlxBackend,
 )

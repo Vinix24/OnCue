@@ -4,69 +4,136 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=340, initial-scale=1" />
   <title>OnCue</title>
+  <link rel="stylesheet" href="/css/shell-tokens.css" />
   <style>
-    :root {
-      --bg: #0d0f14; --panel: #161a22; --line: #242a36;
-      --text: #e7ebf2; --muted: #8b94a7; --green: #34d27b; --amber: #f5b53d; --red: #ef4146;
-    }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--bg); overflow: hidden; }
-    body { color: var(--text); font: 11px/1.2 -apple-system, system-ui, sans-serif; }
+    html, body { padding: 0; margin: 0; background: var(--shell-card); }
+    body { font: 11px/1.2 var(--shell-sans); color: var(--shell-text); }
     .bar {
-      width: 340px; height: 56px; padding: 0 10px; background: var(--panel);
-      border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center;
+      position: relative; width: 340px; height: 56px; padding: 0 6px;
+      border: 1px solid var(--shell-text); background: var(--shell-card);
     }
-    .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .rec {
-      width: 34px; height: 34px; flex: 0 0 auto; border: none; border-radius: 50%; cursor: pointer;
-      background: var(--muted); display: flex; align-items: center; justify-content: center;
+    .row {
+      display: grid; align-items: center; align-content: center; column-gap: 5px;
+      grid-template-columns: 30px minmax(0, 1fr) auto 26px; grid-template-rows: auto auto; height: 100%;
     }
-    .rec::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); }
-    .rec:disabled { opacity: .5; cursor: default; }
-    .recording .rec { background: var(--red); animation: pulse 1.3s ease-in-out infinite; }
-    .recording .rec::after { border-radius: 2px; background: #fff; }
-    .recording.paused .rec { background: var(--amber); animation: none; }
-    .recording.paused .meters { opacity: .45; }
-    .ctl {
-      flex: 0 0 auto; display: none; width: 24px; height: 24px; padding: 0; cursor: pointer;
-      background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 50%;
-      align-items: center; justify-content: center; font-size: 11px; line-height: 1;
+    button, select { font: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 1px; box-shadow: var(--shell-focus-ring); }
+    .rec, .ctl {
+      display: flex; padding: 0; align-items: center; justify-content: center;
+      border: 1px solid var(--shell-control); border-radius: var(--shell-circle);
+      width: 30px; height: 30px; background: var(--shell-soft);
     }
-    .recording .ctl { display: flex; }
-    .ctl:hover:not(:disabled) { border-color: var(--green); }
-    .ctl:disabled { opacity: .5; cursor: default; }
-    .pause-tag { margin-left: 5px; color: var(--amber); font-size: 11px; }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 65, 70, .55); }
-      50% { box-shadow: 0 0 0 6px rgba(239, 65, 70, 0); }
-    }
-    .info { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
-    .info.ok { color: var(--green); }
-    .info.bad { color: var(--red); }
-    .recording .info { flex: 0 0 auto; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
-    .meters { flex: 1; min-width: 0; display: none; flex-direction: column; gap: 5px; }
-    .recording .meters { display: flex; }
-    .meter { display: flex; align-items: center; gap: 5px; }
-    .meter .name { width: 34px; color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .track {
-      position: relative; flex: 1; height: 12px; background: var(--bg);
-      border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
-    }
-    .fill { height: 100%; width: 0; background: var(--green); transition: width .08s linear; }
-    .meter.silent .fill { background: var(--amber); }
-    .meter.dead .fill { background: var(--red); width: 100%; opacity: .35; }
-    .note { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 9px; }
-    .meter.silent .note { display: flex; color: var(--amber); }
-    .meter.dead .note { display: flex; color: var(--red); font-weight: 600; }
-    .recording.tap-lost { border-color: var(--amber); }
-    .recording.tap-lost .info, .recording.tap-recovered .info, .recording.tap-nosys .info { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
-    .tap-tag { margin-left: 5px; color: var(--amber); font-size: 11px; }
-    .tap-recovered .tap-tag { color: var(--green); }
-    .tap-nosys .tap-tag { color: var(--muted); }
-    .mark { flex: 0 0 auto; display: block; width: 28px; height: 28px; }
+    .rec { grid-area: 1 / 1 / -1; color: var(--shell-on-accent); background: var(--shell-accent); border-color: transparent; }
+    .rec::after { content: ""; width: 12px; height: 12px; border-radius: var(--shell-circle); background: currentColor; }
+    .rec:focus-visible { outline-offset: 0; }
+    .rec:hover { background: var(--shell-accent-hover); }
+    .ctl { display: none; width: 24px; height: 24px; line-height: 1; }
+    .ctl:hover { border-color: var(--shell-text); }
+    .mark { grid-area: 1 / -2 / -1; display: block; width: 26px; height: 26px; border-radius: var(--shell-radius-mark); }
     .mark svg { display: block; width: 100%; height: 100%; }
-    .lost {
-      background: repeating-linear-gradient(45deg, var(--panel) 0 8px, var(--line) 8px 16px);
+    .ai-choice { grid-area: 1 / 2; justify-self: start; min-width: 0; max-width: 100%; }
+    .ai-choice select {
+      field-sizing: content; width: auto; max-width: min(100%, 9rem); height: 22px;
+      text-overflow: ellipsis; background: var(--shell-bg);
+      border: 1px solid var(--shell-control); border-radius: var(--shell-radius-xs);
+    }
+    /* Older WebKit sizes selects by the longest option, even when no service is selected. */
+    @supports not (field-sizing: content) {
+      .ai-choice select:has(option:first-child:checked) { max-width: min(100%, 6.75em); }
+    }
+    .info {
+      grid-area: 2 / 2 / 3 / -2; overflow-wrap: anywhere; max-height: 52px;
+      overflow: auto; font-size: 12px; line-height: 13px; font-weight: 600; color: var(--shell-text);
+    }
+    .info:has(+ .coach[style*="block"]) { max-height: 26px; }
+    .ai-choice:not([hidden]) ~ .info { margin-top: 3px; max-height: 26px; }
+    .info.ok { color: var(--shell-success); }
+    .info.ok::before { content: "✓ " / ""; }
+    .info.bad, .lost .info { color: var(--shell-danger); font-weight: 700; }
+    .info.bad::before, .lost .info::before { content: "! " / ""; }
+    .coach {
+      display: none; grid-area: 1 / 3; justify-self: center; font-size: 10px; font-weight: 700;
+      color: var(--shell-success); background: var(--shell-success-soft); border: 1px solid currentColor;
+      border-radius: var(--shell-pill); padding: 1px 5px;
+    }
+    .coach.armed { color: var(--shell-warn); background: var(--shell-warn-soft); border-style: dashed; }
+
+    /* The controls keep their order and the tracks keep their width even
+       when the timer, coach status and a long audio warning coexist. */
+    .recording .row {
+      grid-template-columns: 30px 24px 24px minmax(0, 1fr) 124px 26px;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .recording .ai-choice, .transcribing .ai-choice { display: none; }
+    .transcribing .ai-choice ~ .info { grid-row: 1 / -1; margin-top: 0; max-height: 52px; }
+    .recording .ctl { display: flex; grid-row: 1 / -1; }
+    .recording .rec { background: var(--shell-danger); color: var(--shell-on-danger); }
+    .recording .rec:hover { background: var(--shell-danger-hover); }
+    .recording .rec::after { border-radius: 0; }
+    .recording.paused .rec:enabled {
+      border: 2px solid currentColor; color: var(--shell-warn); background: var(--shell-card);
+    }
+    .recording.paused .rec:enabled:hover { background: var(--shell-warn-soft); }
+    .recording .coach { grid-area: 2 / 4; margin-bottom: 4px; }
+    .bar.recording .info {
+      grid-area: 1 / 4; margin: 0; max-height: 100%; overflow: visible;
+      text-align: center; font-size: 14px; font-weight: 700; line-height: 1.1;
+      color: var(--shell-text); font-variant-numeric: tabular-nums;
+    }
+    .bar.recording .info:not(:has(.tap-tag)) { overflow: auto; }
+    .pause-tag { display: block; font-size: 11px; color: var(--shell-warn); }
+    .pause-tag::before { content: "Ⅱ " / ""; }
+    .paused .track { border-style: dashed; }
+    .recording .row:has(.tap-tag) { grid-template-rows: 32px 22px; }
+    .recording .row:has(.tap-tag) :is(.rec, .ctl, .mark, .meters) { grid-row: 1; }
+    .recording .row:has(.tap-tag) .coach { grid-area: 2 / 1 / 3 / 4; margin: 0; }
+    .tap-tag {
+      position: absolute; bottom: 1px; inset-inline: 6px; max-height: 21px; overflow: auto;
+      color: var(--shell-warn); background: var(--shell-warn-soft); font: 600 10px/10.5px var(--shell-sans);
+      text-align: start; padding-inline: 4px; border-inline-start: 2px solid;
+    }
+    .row:has(.coach[style*="block"]) .tap-tag { inset-inline-start: 99px; }
+    .tap-recovered .tap-tag { color: var(--shell-success); background: var(--shell-success-soft); }
+    .tap-recovered .tap-tag::before { content: "✓ " / ""; }
+    .tap-nosys .tap-tag { color: var(--shell-muted); background: var(--shell-soft); }
+    .tap-lost .tap-tag::before { content: "! " / ""; }
+
+    .meters { display: none; }
+    .recording .meters { grid-area: 1 / 5 / -1; display: grid; gap: 2px; }
+    .meter { display: grid; align-items: center; grid-template-columns: 54px 1fr; gap: 3px; }
+    .meter .name { color: var(--shell-body); font-size: 10px; overflow-wrap: anywhere; }
+    .track {
+      position: relative; height: 15px; border: 1px solid var(--shell-control);
+      background: var(--shell-soft); border-radius: var(--shell-radius-dot); overflow: hidden;
+    }
+    .fill { height: 100%; width: 0; background: var(--shell-success); transition: width .08s linear; }
+    .note {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 650;
+    }
+    .meter.silent .track { border: 1px dashed var(--shell-warn); }
+    .meter.silent .fill { position: absolute; bottom: 0; height: 2px; background: var(--shell-warn); }
+    .meter.silent .note { bottom: 2px; display: flex; color: var(--shell-warn); background: var(--shell-warn-soft); }
+    .meter.dead .track { border-color: var(--shell-danger); }
+    .meter.dead .note { display: flex; color: var(--shell-danger); background: var(--shell-danger-soft); }
+    .meter.dead .note::before { content: "!" / ""; margin-inline-end: 2px; font-weight: 850; }
+    @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+
+    .consent {
+      position: absolute; inset: 0; display: none; align-content: center; justify-content: center;
+      flex-wrap: wrap; gap: 2px 6px; padding-inline: 5px; background: var(--shell-card);
+    }
+    .bar.prompting .consent { display: flex; }
+    .consent .q { flex: 0 0 100%; text-align: center; overflow-wrap: anywhere; overflow: auto; max-height: 24px; line-height: 12px; }
+    .consent button {
+      min-height: 24px; padding: 3px 8px; border-radius: var(--shell-pill); font-weight: 700;
+      color: var(--shell-text); background: var(--shell-bg); border: 1px solid var(--shell-control);
+    }
+    .consent button.yes { color: var(--shell-on-accent); background: var(--shell-accent); border-color: transparent; }
+    .consent button:hover { border-color: var(--shell-text); }
+    .bar button:disabled {
+      background: var(--shell-soft); color: var(--shell-muted); border: 1px dashed var(--shell-control); cursor: default;
     }
   </style>
 </head>
@@ -76,18 +143,22 @@
       <button class="rec" id="rec" disabled></button>
       <button class="ctl" id="pause"></button>
       <button class="ctl" id="mark">&#9873;</button>
+      <span class="ai-choice" id="ai-choice" hidden></span>
       <div class="info" id="info"></div>
+      <span class="coach" id="coach"></span>
       <div class="meters" id="meters"></div>
-      <a class="mark" href="/" target="_blank" title="Open OnCue">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="OnCue"><defs><linearGradient id="oncue-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(251, 146, 60)"/><stop offset="1" stop-color="rgb(249, 115, 22)"/></linearGradient></defs><rect width="1024" height="1024" rx="230" fill="url(#oncue-bg)"/><g fill="#fff"><rect x="181" y="437" width="90" height="150" rx="45"/><rect x="324" y="372" width="90" height="280" rx="45"/><rect x="467" y="297" width="90" height="430" rx="45"/><rect x="610" y="372" width="90" height="280" rx="45"/><rect x="753" y="437" width="90" height="150" rx="45"/></g><circle cx="856" cy="856" r="46" fill="rgb(34, 211, 238)"/></svg>
+      <a class="mark" id="library" href="/" target="_blank" title="Open OnCue">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OnCue"><rect x="2" y="2" width="60" height="60" rx="14" fill="var(--shell-mark-ink)"/><circle cx="26" cy="26" r="14" fill="none" stroke="var(--shell-mark-light)" stroke-width="5"/><circle cx="26" cy="26" r="2.75" fill="var(--shell-mark-light)"/><polygon points="24.06,27.94 47.97,49.03 49.03,47.97 27.94,24.06" fill="var(--shell-mark-light)"/><circle cx="50.20" cy="50.20" r="3.9" fill="var(--shell-mark-cue)"/></svg>
       </a>
     </div>
+    <div class="consent" id="consent"><span class="q" id="consent_q"></span><button class="yes" id="consent_yes"></button><button class="yes" id="consent_assist" style="display:none"></button><button id="consent_no"></button></div>
   </div>
 
   <script>
     window.__configPromise = fetch("/api/config").then((r) => r.json()).catch(() => ({}));
   </script>
   <script src="/js/i18n.js"></script>
+  <script src="/js/ai-choice.js"></script>
   <script>
     const barEl = document.getElementById("bar");
     const recBtn = document.getElementById("rec");
@@ -95,11 +166,17 @@
     const metersEl = document.getElementById("meters");
     const pauseBtn = document.getElementById("pause");
     const markBtn = document.getElementById("mark");
+    const consentQEl = document.getElementById("consent_q"), consentYesEl = document.getElementById("consent_yes"), consentAssistEl = document.getElementById("consent_assist"), consentNoEl = document.getElementById("consent_no");
     const MARK_SHOW_MS = 2000;
     const READY_MS = 4000;
+    const NOTICE_MS = 8000;
+    const nativeBar = window.webkit?.messageHandlers?.oncueBarState;
+    let notice = null, noticeTimer = null;
+    let failedSeen = false, autoStopSeen = false, readySeen = false;
     let ws = null;
     let synced = false;
-    let phase = "idle";
+    let phase = "idle", transcriptionProgress = null, waitingForModel = false;
+    let modelReady = true, modelState = null;
     let reason = null;
     let autoStopS = null;
     let elapsed = 0;
@@ -114,11 +191,17 @@
     let markTimer = null;
     let pendingCtl = false;
     let tapState = "ok";
+    let consent = null;
+    let silence = null;
+    let silenceError = false;
+    let coachState = null;
+    let reportedPhase = null, everSynced = false;
+    const coachEl = document.getElementById("coach");
     const tr = (key, params) => window.t("recorder." + key, params);
     // Render only once the catalog has loaded (or failed to load, then t() falls back
     // to the key); before that render() is a no-op so no raw key flashes in the bar.
     let i18nReady = false;
-    window.SalesCopilotI18n.ready.catch(() => {}).then(() => { i18nReady = true; render(); });
+    window.OnCueI18n.ready.catch(() => {}).then(() => { i18nReady = true; render(); });
 
     function setTap(tap) {
       const next = tap && tap.state ? tap.state : "ok";
@@ -137,6 +220,34 @@
     function dbPct(db) {
       if (db === null || db === undefined) return 0;
       return Math.max(0, Math.min(1, (db + 60) / 60)) * 100;
+    }
+
+    function transcribingText() {
+      if (waitingForModel) return tr("waiting_for_model");
+      const minutes = transcriptionProgress?.minutes_left;
+      if (typeof minutes !== "number") return tr("bar_transcribing");
+      return tr("bar_transcribing") + " " + (minutes < 1 ? tr("progress_eta_lt_min") : tr("progress_eta", { minutes }));
+    }
+
+    // The same reason text the recorder page shows for this state.
+    function modelReason() {
+      if (modelState.state === "downloading") {
+        const mb = (n) => Math.round(n / 1048576);
+        return modelState.total
+          ? tr("model_progress", { percent: Math.floor(100 * modelState.done / modelState.total), done: mb(modelState.done), total: mb(modelState.total) })
+          : tr("model_progress_unknown", { done: mb(modelState.done) });
+      }
+      if (modelState.state === "failed") return modelState.error || tr("model_failed");
+      return tr("model_preparing");
+    }
+
+    async function pollModel() {
+      try {
+        modelState = await (await fetch("/model")).json();
+        modelReady = modelState.state === "ready";
+        render();
+      } catch (e) { /* server not reachable yet; the next poll retries */ }
+      setTimeout(pollModel, modelReady ? 5000 : 1000);
     }
 
     function setInfo(text, cls, title) {
@@ -173,34 +284,128 @@
       render();
     }
 
+    function renderConsent() {
+      if (!i18nReady) return;
+      // The consent prompt wins; the silence question reuses the same overlay.
+      barEl.classList.toggle("prompting", !!consent || !!silence);
+      if (consent) {
+        consentQEl.textContent = consent.error || tr("autostart_question", { app: consent.app });
+        consentYesEl.textContent = tr("autostart_layer_notes");
+        consentAssistEl.textContent = tr("autostart_layer_assist");
+        consentAssistEl.style.display = (consent.offered_layers || []).includes("notes_plus_assist") ? "" : "none";
+        consentNoEl.textContent = tr("autostart_no");
+      } else if (silence) {
+        consentAssistEl.style.display = "none";
+        consentQEl.textContent = silenceError ? tr("silence_failed")
+          : silence.reason === "prospect_quiet" ? tr("silence_prospect_quiet", { minutes: silence.minutes }) : tr("silence_question");
+        consentYesEl.textContent = tr("silence_keep");
+        consentNoEl.textContent = tr("silence_stop");
+      }
+    }
+
+    function renderCoach() {
+      if (!i18nReady) return;
+      const on = !!(coachState && coachState.on), armed = !!(coachState && coachState.armed && !coachState.on);
+      coachEl.style.display = on || armed ? "block" : "none";
+      coachEl.classList.toggle("armed", armed);
+      coachEl.textContent = window.t("menu.live_coach");
+      coachEl.title = armed ? window.t("library.coach_waiting") : "";
+    }
+
+    function applySilence(prompt) {
+      const pending = !!(prompt && prompt.state === "pending");
+      if (!pending) silenceError = false;
+      silence = pending ? prompt : null;
+      renderConsent();
+    }
+
+    async function answerSilence(answer) {
+      try {
+        const res = await fetch("/api/recording/silence-answer", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.ok !== true) throw new Error(String(res.status));
+      } catch (e) {
+        silenceError = true;
+        renderConsent();
+      }
+    }
+
+    function applyConsent(pending) {
+      consent = pending || null;
+      renderConsent();
+    }
+
+    function answerConsent(answer, layer) {
+      if (!consent && silence) { answerSilence(answer === "yes" ? "keep" : "stop"); return; }
+      if (!consent || !ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ action: "consent", prompt_id: consent.prompt_id, answer, ...(layer ? { layer } : {}) }));
+    }
+
     function render() {
       if (!i18nReady) return;
       const recording = synced && phase === "recording";
+      const autoStopped = autoStopS && !autoStopSeen && (phase === "transcribing" || (phase === "ready" && (showReady || notice === "auto")));
+      // The shell also reports an unfinished recording; the standalone bar keeps showing "ready" for it.
+      const failed = (phase === "failed" || (!!nativeBar && phase === "incomplete")) && !failedSeen;
+      const nextNotice = !synced || recording ? null : autoStopped ? "auto" : phase === "transcribing" ? null
+        : startError !== null ? "start" : failed ? "failed" : phase === "ready" && !readySeen ? "ready" : null;
+      // Only the shell hides its bar. Keep the standalone text lifetime unchanged.
+      if (nativeBar && nextNotice !== notice) {
+        clearTimeout(noticeTimer);
+        notice = nextNotice;
+        if (notice !== null) {
+          noticeTimer = setTimeout(() => {
+            if (notice === "start") startError = null;
+            else if (notice === "failed") failedSeen = true;
+            else if (notice === "auto") autoStopSeen = true;
+            else if (notice === "ready") readySeen = true;
+            notice = null;
+            render();
+          }, NOTICE_MS);
+        }
+      }
+      // Before the first state there is nothing to show; "lost" means a sync that went away.
+      const nativePhase = !synced ? (everSynced ? "lost" : null) : notice !== null ? "notice" : recording && paused ? "paused" : phase;
+      if (nativePhase !== null && nativePhase !== reportedPhase) {
+        nativeBar?.postMessage({ phase: nativePhase });
+        reportedPhase = nativePhase;
+      }
+      renderConsent();
+      renderCoach();
       barEl.classList.toggle("lost", !synced);
       barEl.classList.toggle("recording", recording);
+      barEl.classList.toggle("transcribing", phase === "transcribing");
       barEl.classList.toggle("paused", recording && paused);
       barEl.classList.toggle("tap-lost", recording && (tapState === "lost" || tapState === "gave_up"));
       barEl.classList.toggle("tap-recovered", recording && tapState === "recovered");
       barEl.classList.toggle("tap-nosys", recording && tapState === "no_system_audio");
+      recBtn.setAttribute("aria-label", tr(recording ? "bar_stop_title" : "rec_title"));
+      pauseBtn.setAttribute("aria-label", tr(paused ? "resume_title" : "pause_title"));
+      markBtn.setAttribute("aria-label", tr("mark_title"));
       if (!synced) {
         recBtn.disabled = true;
         recBtn.title = "";
         setInfo(tr("bar_connection_lost"), "");
         return;
       }
-      recBtn.disabled = phase === "transcribing" || (recording && stopping);
-      recBtn.title = tr(recording ? "bar_stop_title" : "rec_title");
+      const blocked = !modelReady && !recording;
+      recBtn.disabled = blocked || (recording && stopping);
+      recBtn.title = blocked ? (waitingForModel ? tr("waiting_for_model") : modelReason())
+        : tr(recording ? "bar_stop_title" : "rec_title");
       pauseBtn.disabled = pendingCtl || stopping;
       markBtn.disabled = pendingCtl || stopping;
       pauseBtn.innerHTML = paused ? "&#9654;" : "&#10074;&#10074;";
       pauseBtn.title = tr(paused ? "resume_title" : "pause_title");
       markBtn.title = tr("mark_title");
       if (recording) setTime();
-      else if (autoStopS && (phase === "transcribing" || (phase === "ready" && showReady))) setInfo(tr("auto_stopped", { seconds: autoStopS }), "ok");
-      else if (phase === "transcribing") setInfo(tr("bar_transcribing"), "");
+      else if (autoStopped) setInfo(tr("auto_stopped", { seconds: autoStopS }), "ok");
+      else if (phase === "transcribing") setInfo(transcribingText(), "");
       else if (startError !== null) setInfo(tr("bar_start_failed"), "bad", startError);
-      else if (phase === "failed") setInfo(tr("bar_failed"), "bad", reason || "");
-      else if (phase === "ready" && showReady) setInfo(tr("bar_done"), "ok");
+      else if (failed) setInfo(tr("bar_failed"), "bad", reason || "");
+      else if (blocked) setInfo(modelReason(), "", modelReason());
+      else if (phase === "ready" && (showReady || notice === "ready")) setInfo(tr("bar_done"), "ok");
       else setInfo(tr("bar_ready"), "");
     }
 
@@ -209,7 +414,7 @@
       const el = document.createElement("div");
       el.className = "meter";
       el.innerHTML = '<span class="name"></span><div class="track"><div class="fill"></div><span class="note"></span></div>';
-      el.querySelector(".name").textContent = label;
+      el.querySelector(".name").textContent = label === "self" || label === "prospect" ? tr("meter_" + label) : label;
       metersEl.appendChild(el);
       meters[label] = {
         el, fill: el.querySelector(".fill"), note: el.querySelector(".note"), track: el.querySelector(".track"),
@@ -218,7 +423,7 @@
     }
 
     function onLevel(msg) {
-      if (phase !== "recording") return;
+      if (phase !== "recording" || !i18nReady) return;
       elapsed = msg.elapsed_s;
       setTap(msg.tap);
       setTime();
@@ -235,13 +440,21 @@
 
     function onState(msg) {
       synced = true;
+      everSynced = true;
       phase = msg.phase;
+      transcriptionProgress = msg.transcription_progress || null;
+      waitingForModel = !!msg.waiting_for_model;
+      if (phase === "recording") { failedSeen = false; autoStopSeen = false; }
+      if (phase === "recording" || phase === "transcribing") readySeen = false;
       reason = msg.reason || null;
       autoStopS = msg.auto_stop_s || null;
       elapsed = msg.elapsed_s || 0;
       stopping = false;
       startError = null;
       pendingCtl = false;
+      applyConsent(msg.pending_consent || null);
+      applySilence(msg.silence_prompt || null);
+      coachState = msg.coach || null;
       paused = phase === "recording" && !!msg.paused;
       tapState = phase === "recording" && msg.tap && msg.tap.state ? msg.tap.state : "ok";
       const count = (msg.markers || []).length;
@@ -269,10 +482,23 @@
         const msg = JSON.parse(ev.data);
         if (msg.type === "level") onLevel(msg);
         else if (msg.type === "state") onState(msg);
-        else if (msg.type === "error") { startError = msg.reason || ""; render(); }
+        else if (msg.type === "consent_required") {
+          applyConsent({ prompt_id: msg.prompt_id, app: msg.app, source: msg.source });
+        } else if (msg.type === "consent_resolved") {
+          if (consent && consent.prompt_id === msg.prompt_id) applyConsent(null);
+        } else if (msg.type === "consent_failed") {
+          if (consent && consent.prompt_id === msg.prompt_id) applyConsent({ ...consent, error: msg.reason });
+        } else if (msg.type === "error") {
+          startError = msg.reason || "";
+          if (notice === "start") { clearTimeout(noticeTimer); notice = null; }
+          render();
+        }
       };
       ws.onclose = () => {
         synced = false;
+        applyConsent(null);
+        applySilence(null);
+        coachState = null;
         render();
         setTimeout(connect, 2000);
       };
@@ -285,16 +511,27 @@
         stopping = true;
       } else {
         startError = null;
-        ws.send(JSON.stringify({ action: "start", mic: null }));
+        ws.send(JSON.stringify({ action: "start", ...aiChoice.extra() }));
       }
       render();
     }
+    let aiChoice = { extra: () => ({}) };
+    window.OnCueAiChoice?.mount(document.getElementById("ai-choice"), window.t, { inlineNote: false, shortNone: true }).then((choice) => { aiChoice = choice; }).catch(() => {});
     recBtn.addEventListener("click", toggle);
     pauseBtn.addEventListener("click", () => sendCtl(paused ? "resume" : "pause"));
     markBtn.addEventListener("click", () => sendCtl("mark"));
+    consentYesEl.addEventListener("click", () => (consent ? answerConsent("yes", "notes") : answerConsent("yes")));
+    consentAssistEl.addEventListener("click", () => answerConsent("yes", "notes_plus_assist"));
+    consentNoEl.addEventListener("click", () => answerConsent("no"));
+    document.getElementById("library").addEventListener("click", (event) => {
+      if (!nativeBar) return;
+      event.preventDefault();
+      nativeBar.postMessage({ action: "showLibrary" });
+    });
     window.oncueBar = { toggle };
 
     connect();
+    pollModel();
   </script>
 </body>
 </html>

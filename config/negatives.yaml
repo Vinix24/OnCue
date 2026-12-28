@@ -1,35 +1,16 @@
-# Negatieve / "geen bezwaar" route-set. Live gewired in zowel ObjectionRouter
-# als PainPointRouter wanneer INCLUDE_NEGATIVES=true (default, beide routers
-# lezen dezelfde DetectorConfig.include_negatives / negatives_config). Vangt
-# generieke, niet-bezwaar / niet-pijnpunt prospect-speech (vragen, rambling,
-# bevestigingen, getallen/tijdspannes, budget/scope-signalen) af zodat die
-# niet als bezwaar of pijnpunt wordt weggezet.
+# Negative / "no objection" route set, live-wired in both ObjectionRouter and
+# PainPointRouter when INCLUDE_NEGATIVES=true. Catches generic non-objection /
+# non-pain-point prospect speech so it is not recorded as an objection or pain point.
 #
-# Structurele precision-fix voor ObjectionRouter over-matching (precision
-# ~0.28): zie scripts/eval_objection_precision.py
-# (compute_precision_with_extra_class / simulate_extra_route) en
-# src/sales_copilot/modules/detector/eval_mining.py
-# (_REPRESENTATIVE_NEGATIVES / _REPRESENTATIVE_NEAR_MISSES), waar deze route
-# als gesimuleerde "negative"-klasse de precision-fix al aantoonde. Deze file
-# productioniseert die simulatie als een echte, live route.
-#
-# Dezelfde structurele fix is op 2026-09-05 doorgetrokken naar PainPointRouter
-# nadat "een maand of vijf, zes" live als pijnpunt `rapportage` classificeerde
-# met een hardcoded 0.95 (PainPointRouter._keyword_match's oude score>=2-bar
-# werd door één enkel gedeeld token gehaald). Zie
-# scripts/eval_pain_point_precision.py en
-# src/sales_copilot/modules/detector/eval_mining.py
-# (_REPRESENTATIVE_PAIN_POINT_NEAR_MISSES / _REPRESENTATIVE_PAIN_POINT_NEGATIVES).
-# De "Pijnpunt-domein" sectie onderaan is toegevoegd voor dat pijnpunt-domein
-# specifiek; de rest van het bestand overlapt genuine met beide domeinen
-# (dezelfde live transcript-speech raakt beide routers).
-#
-# Schema mirrort config/objections.yaml 1-op-1 zodat dit drop-in bruikbaar is
-# voor dezelfde semantic-router (PainPointRouter / ObjectionRouter-lader).
+# Structural precision fix for ObjectionRouter over-matching (precision ~0.28); the
+# same fix was extended to PainPointRouter on 2026-09-05 after "een maand of vijf, zes"
+# classified live as `rapportage` at 0.95. The "Pijnpunt-domein" section below is
+# specific to that domain; the rest overlaps both because the same speech reaches both.
+# The schema mirrors config/objections.yaml 1:1.
 routes:
   - name: negative
     utterances:
-      # Generieke vragen / niet-bezwaar prospect-speech
+      # Generic questions / non-objection prospect speech
       - kunt u dat uitleggen
       - kunt u dat nog eens uitleggen
       - ik begrijp het
@@ -43,19 +24,19 @@ routes:
       - dat is interessant
       - kunnen we eerst een gesprek hebben
       - ik moet dit intern bespreken
-      # Prijs-adjacent maar geen prijsbezwaar
+      # Price-adjacent but not a price objection
       - we hebben dit jaar een ruim budget
       - de kosten zijn voor ons niet het probleem
       - het budget is goedgekeurd
-      # Timing-adjacent maar geen timingbezwaar
+      # Timing-adjacent but not a timing objection
       - we zijn juist nu aan het opschalen
       - dit kwartaal hebben we volle focus
-      # Scope-adjacent maar geen scopebezwaar
+      # Scope-adjacent but not a scope objection
       - dit is precies de omvang die we zoeken
-      # Autoriteit-adjacent maar geen autoriteitsbezwaar
+      # Authority-adjacent but not an authority objection
       - mijn manager is hier direct bij betrokken
-      # Rambling / backchannel / bevestigingen (live over-match: "ja ja ja,
-      # dat was de eerste vraag van IT..." werd getagd als gap-behoefte)
+      # Rambling / backchannel / acknowledgements (live over-match: "ja ja ja,
+      # dat was de eerste vraag van IT..." was tagged as a gap need)
       - ja ja ja dat was de eerste vraag van it
       - dat was ook al een vraag die eerder langskwam
       - oke duidelijk
@@ -63,9 +44,9 @@ routes:
       - dat klopt ja
       - even kijken hoor
       - nou ja dat is een goede vraag
-      # Pijnpunt-domein: getallen/tijdspannes, bevestigingen en vragen die een
-      # verkoopgesprek structureel bevat maar geen pijnpunt signaleren. Live
-      # over-match 2026-09-05: "een maand of vijf, zes" -> rapportage (0.95).
+      # Pain-point domain: numbers/timespans, acknowledgements and questions
+      # a sales conversation structurally contains without signalling a pain
+      # point. Live over-match 2026-09-05: "een maand of vijf, zes" -> rapportage (0.95).
       - een maand of vijf zes
       - dat is ongeveer drie kwartier werk
       - over een week of twee weten we meer

@@ -6,10 +6,10 @@ import json
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer
-from sales_copilot.modules.transcriber.inference_queue import SharedInferenceQueue
-from sales_copilot.modules.transcriber.inference_worker import InferenceWorker
+from oncue.core.config import WebSocketConfig
+from oncue.modules.transcriber.audio_bufferer import AudioBufferer
+from oncue.modules.transcriber.inference_queue import SharedInferenceQueue
+from oncue.modules.transcriber.inference_worker import InferenceWorker
 
 _HIGH = 0
 _LOW = 1
@@ -124,7 +124,7 @@ async def test_integration_prospect_always_published_before_self(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 
@@ -174,7 +174,7 @@ async def test_integration_prospect_only_stream_publishes_at_expected_cadence(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 
@@ -219,7 +219,7 @@ async def test_integration_slow_backend_does_not_deadlock(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 
@@ -279,7 +279,7 @@ async def test_integration_stop_event_drains_without_orphaned_tasks(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 

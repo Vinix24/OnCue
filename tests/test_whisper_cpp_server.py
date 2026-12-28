@@ -7,9 +7,9 @@ import httpx
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import TranscriberConfig
-from sales_copilot.modules.transcriber.backends import whisper_cpp_backend as wcb
-from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+from oncue.core.config import TranscriberConfig
+from oncue.modules.transcriber.backends import whisper_cpp_backend as wcb
+from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 
 
 @pytest.fixture(autouse=True)

@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.eval_utils import NEGATIVE_ROUTE_NAMES, is_objection_category
-from sales_copilot.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
-from sales_copilot.modules.detector.router import PainPointRouter
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.eval_utils import NEGATIVE_ROUTE_NAMES, is_objection_category
+from oncue.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
+from oncue.modules.detector.router import PainPointRouter
 
 # The exact live over-matching failure reported in the dispatch: rambling
 # prospect speech tagged as an objection/opportunity route instead of being
@@ -30,7 +30,7 @@ class _FakeDebouncer(PainPointDebouncer):
 
 
 def test_router_loads_negative_route_by_default() -> None:
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     router = ObjectionRouter(config, include_opportunities=False)
 
     assert router._include_negatives is True
@@ -40,7 +40,7 @@ def test_router_loads_negative_route_by_default() -> None:
 
 
 def test_router_omits_negative_route_when_disabled() -> None:
-    config = DetectorConfig(include_negatives=False)
+    config = DetectorConfig(call_language="nl", include_negatives=False)
     router = ObjectionRouter(config, include_opportunities=False)
 
     assert router._include_negatives is False
@@ -50,7 +50,7 @@ def test_router_omits_negative_route_when_disabled() -> None:
 
 
 def test_router_negative_toggle_overrides_config() -> None:
-    config = DetectorConfig(include_negatives=False)
+    config = DetectorConfig(call_language="nl", include_negatives=False)
     router = ObjectionRouter(config, include_opportunities=False, include_negatives=True)
 
     assert router._include_negatives is True
@@ -64,17 +64,13 @@ def test_negative_label_is_not_an_objection_category() -> None:
 def test_negative_utterance_returns_none_instead_of_forced_objection() -> None:
     """Structural fix: a generic non-objection utterance that a negatives-off
     router forces into the nearest objection category now returns no match."""
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
 
-    router_without_negatives = ObjectionRouter(
-        config, include_opportunities=True, include_negatives=False
-    )
+    router_without_negatives = ObjectionRouter(config, include_opportunities=True, include_negatives=False)
     baseline_match = router_without_negatives.classify(_LIVE_OVER_MATCH_UTTERANCE)
     assert baseline_match is not None  # reproduces the reported over-match
 
-    router_with_negatives = ObjectionRouter(
-        config, include_opportunities=True, include_negatives=True
-    )
+    router_with_negatives = ObjectionRouter(config, include_opportunities=True, include_negatives=True)
     fixed_match = router_with_negatives.classify(_LIVE_OVER_MATCH_UTTERANCE)
     assert fixed_match is None
 
@@ -89,7 +85,7 @@ def test_negative_utterance_returns_none_instead_of_forced_objection() -> None:
     ],
 )
 def test_representative_negatives_return_none(text: str) -> None:
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     router = ObjectionRouter(config, include_opportunities=True, include_negatives=True)
 
     assert router.classify(text) is None
@@ -98,7 +94,7 @@ def test_representative_negatives_return_none(text: str) -> None:
 def test_real_objection_still_classifies_with_negatives_enabled() -> None:
     """No regression: a genuine objection still routes correctly when the
     negative class is live."""
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     router = ObjectionRouter(config, include_opportunities=True, include_negatives=True)
 
     match = router.classify("het is te duur voor ons")
@@ -109,7 +105,7 @@ def test_real_objection_still_classifies_with_negatives_enabled() -> None:
 
 def test_real_opportunity_still_classifies_with_negatives_enabled() -> None:
     """No regression: opportunity routing keeps working alongside the negative class."""
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     router = ObjectionRouter(config, include_opportunities=True, include_negatives=True)
 
     match = router.classify("ik wil hier wel gevolg aan geven")
@@ -126,7 +122,7 @@ def test_pain_point_router_also_gets_the_negative_class_by_default() -> None:
     classified as pain point `rapportage` at a hardcoded 0.95). This
     supersedes the old assumption that PainPointRouter was untouched by the
     negative class — see scripts/eval_pain_point_precision.py."""
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     router = PainPointRouter(config)
 
     assert router._include_negatives is True
@@ -141,7 +137,7 @@ def test_pain_point_router_also_gets_the_negative_class_by_default() -> None:
 
 
 def test_pain_point_router_omits_negative_route_when_disabled() -> None:
-    config = DetectorConfig(include_negatives=False)
+    config = DetectorConfig(call_language="nl", include_negatives=False)
     router = PainPointRouter(config)
 
     assert router._include_negatives is False
@@ -151,7 +147,7 @@ def test_pain_point_router_omits_negative_route_when_disabled() -> None:
 
 
 def test_pain_point_router_negative_toggle_overrides_config() -> None:
-    config = DetectorConfig(include_negatives=True)
+    config = DetectorConfig(call_language="nl", include_negatives=True)
     router = PainPointRouter(config, include_negatives=False)
 
     assert router._include_negatives is False
@@ -163,7 +159,7 @@ async def test_detector_emits_no_event_for_negative_utterance(
     monkeypatch: pytest.MonkeyPatch,
     pro_feature_policy: FeaturePolicy,
 ) -> None:
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     detector = ObjectionDetector(
         config,
         WebSocketConfig(),
@@ -201,7 +197,7 @@ async def test_detector_emits_no_event_for_negative_utterance(
 async def test_detector_still_emits_objection_with_negatives_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     detector = ObjectionDetector(
         config,
         WebSocketConfig(),

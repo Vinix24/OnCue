@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.__main__ import _parse_call_config
-from sales_copilot.core import i18n
-from sales_copilot.core.config import build_module_configs
+from oncue.__main__ import _parse_call_config
+from oncue.core import i18n
+from oncue.core.config import build_module_configs
 
 EN_VOCAB = "config/transcription_vocabulary_en.yaml"
 NL_VOCAB = "config/transcription_vocabulary.yaml"
@@ -25,24 +25,27 @@ def _resolve(payload: dict) -> tuple[str, str, str]:
     return call.call_language, transcriber.language, transcriber.vocabulary_config
 
 
-def test_english_install_without_language_is_english_everywhere() -> None:
-    assert _resolve({}) == ("en", "en", EN_VOCAB)
+def test_install_without_a_choice_is_dutch_everywhere() -> None:
+    assert _resolve({}) == ("nl", "nl", NL_VOCAB)
 
 
 def test_call_language_nl_without_payload_language_is_dutch_everywhere(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("DEFAULT_CALL_LANGUAGE", "en")
     monkeypatch.setenv("CALL_LANGUAGE", "nl")
+    monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
     assert _resolve({}) == ("nl", "nl", NL_VOCAB)
 
 
-def test_payload_language_nl_on_english_install_gives_dutch() -> None:
+def test_payload_language_nl_on_english_install_gives_dutch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEFAULT_CALL_LANGUAGE", "en")
     assert _resolve({"language": "nl"}) == ("nl", "nl", NL_VOCAB)
 
 
 @pytest.mark.parametrize("payload", [{"language": ""}, {"language": "   "}, {"language": 5}])
 def test_empty_or_invalid_language_falls_back_to_configured(payload: dict) -> None:
-    assert _resolve(payload) == ("en", "en", EN_VOCAB)
+    assert _resolve(payload) == ("nl", "nl", NL_VOCAB)
 
 
 @pytest.mark.parametrize("payload", [{}, {"language": "nl"}, {"language": "en"}])

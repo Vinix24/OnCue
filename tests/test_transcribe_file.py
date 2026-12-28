@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 import transcribe_file  # noqa: E402
 from transcribe_file import _resolve_ggml_path  # noqa: E402
 
-from sales_copilot.core.config import TranscriberConfig  # noqa: E402
+from oncue.core.config import TranscriberConfig  # noqa: E402
 
 
 class _FakeBackend:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sales_copilot.core import consent
+from oncue.core import consent
 
 
 class _CaptureWriter:

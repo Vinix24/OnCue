@@ -1,0 +1,89 @@
+/* One card for the setup window and the in-app dialog. */
+body[data-standalone] { margin: 0; background: var(--shell-bg); }
+.fs-standalone[hidden], .fs-overlay[hidden], .fs-action[hidden], .fs-hidden { display: none !important; }
+.fs-standalone, .fs-overlay {
+  display: grid; place-items: center; padding: clamp(10px, 3vw, 24px);
+  box-sizing: border-box; font: 15px/1.5 var(--shell-sans);
+}
+.fs-standalone { min-height: 100vh; }
+.fs-overlay { position: fixed; inset: 0; z-index: 50; overflow: auto; background: var(--shell-scrim); }
+.fs-card, .fs-card * { box-sizing: border-box; min-width: 0; }
+.fs-card {
+  width: min(100%, 34rem); border: 1px solid var(--shell-border); border-radius: var(--shell-radius-lg);
+  padding: clamp(18px, 5vw, 32px); background: var(--shell-card); color: var(--shell-text);
+  box-shadow: var(--shell-shadow); overflow-wrap: anywhere;
+}
+.fs-overlay .fs-card { box-shadow: var(--shell-shadow-lg); }
+.fs-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 20px; }
+.fs-brand-mark { width: 30px; height: 30px; flex: none; }
+.fs-brand-name { font-size: 20px; letter-spacing: -.05em; font-weight: 800; }
+.fs-dots { display: flex; gap: 6px; margin-bottom: 24px; }
+.fs-dot {
+  height: 5px; flex: 1; background: var(--shell-soft);
+  border: 1px solid var(--shell-control); border-radius: var(--shell-pill);
+}
+.fs-dot.on { background: var(--shell-rust); border-color: var(--shell-rust); }
+.fs-dot.on:not(:has(+ .on)) { outline: 1px solid var(--shell-rust); outline-offset: 2px; }
+.fs-title {
+  margin: 0 0 18px; font: italic 465 clamp(26px, 6vw, 32px)/1.16 var(--shell-display);
+  letter-spacing: -.03em; color: var(--shell-rust); text-wrap: balance;
+}
+.fs-text, .fs-lines { color: var(--shell-body); margin: 0 0 14px; }
+.fs-lines { padding-inline-start: 1.15em; }
+.fs-lines li { margin-bottom: 10px; padding-inline-start: 4px; }
+.fs-lines li::marker { color: var(--shell-rust); }
+.fs-check, .fs-perm {
+  padding: 14px; background: var(--shell-soft); border: 1px solid var(--shell-border);
+  border-radius: var(--shell-radius);
+}
+.fs-check { color: var(--shell-text); font-size: 15px; display: flex; gap: 10px; align-items: flex-start; }
+.fs-check input { flex: none; margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--shell-accent-text); }
+.fs-check a, .fs-link { color: var(--shell-accent-text); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.fs-footer, .fs-secondary, .fs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fs-footer { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--shell-border); }
+.fs-secondary:empty { display: none; }
+.fs-primary, .fs-action {
+  max-width: 100%; padding: 9px 16px; border-radius: var(--shell-pill); border: 1px solid transparent;
+  white-space: normal; overflow-wrap: anywhere; font: 700 14px/1.4 var(--shell-sans); cursor: pointer;
+}
+.fs-primary {
+  margin-inline-start: auto; padding: 11px 22px; background: var(--shell-accent); color: var(--shell-on-accent);
+  box-shadow: var(--shell-button-shadow);
+}
+.fs-primary:hover { background: var(--shell-accent-hover); }
+.fs-action { border-color: var(--shell-control); background: var(--shell-card); color: var(--shell-text); }
+.fs-action:hover { background: var(--shell-soft); border-color: var(--shell-text); }
+.fs-primary:disabled, .fs-action:disabled {
+  color: var(--shell-muted); background: var(--shell-soft); border: 1px dashed var(--shell-control);
+  cursor: default; box-shadow: none;
+}
+.fs-perm { margin-bottom: 12px; }
+.fs-actions:not(:empty) { margin-top: 10px; }
+.fs-permission { margin: 0; color: var(--shell-warn); }
+.fs-permission::before { content: "…" / ""; margin-inline-end: 8px; }
+.fs-permission[data-state="granted"] { color: var(--shell-success); font-weight: 700; }
+.fs-permission[data-state="granted"]::before { content: "✓"; content: "✓" / ""; }
+.fs-permission:is([data-state="denied"], [data-state="restricted"]) { color: var(--shell-danger); }
+.fs-permission:is([data-state="denied"], [data-state="restricted"])::before { content: "!" / ""; font-weight: 800; }
+.fs-meter { height: 10px; margin: 18px 0 10px; background: var(--shell-soft); border-radius: var(--shell-pill); overflow: hidden; }
+.fs-meter span { display: block; height: 100%; width: 0; background: var(--shell-rust); transition: width .08s linear; }
+.fs-status, .fs-message { min-height: 20px; margin: 10px 0 0; color: var(--shell-muted); font-size: 14px; }
+.fs-ok { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0 0; color: var(--shell-success); font-weight: 700; }
+.fs-ok svg, .fs-check-icon { flex: none; margin-top: 2px; }
+.fs-fix { margin: 8px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid; color: var(--shell-danger); }
+.fs-field { display: block; margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--shell-body); }
+.fs-card .st-field { display: block; margin: 0 0 18px; font-size: 14px; font-weight: 600; color: var(--shell-body); }
+.fs-card .st-field [role="status"] { color: var(--shell-muted); }
+.fs-card .st-field select, .fs-field select, .fs-field input {
+  display: block; width: 100%; margin-top: 6px; padding: 9px 11px; border: 1px solid var(--shell-control);
+  border-radius: var(--shell-radius-sm); font: 400 15px/1.4 var(--shell-sans); color: var(--shell-text);
+  background: var(--shell-card); white-space: normal;
+}
+.fs-card select:disabled, .fs-card input:disabled {
+  opacity: 1; background: var(--shell-soft); color: var(--shell-muted); border-style: dashed;
+}
+.fs-card ::placeholder { opacity: 1; color: var(--shell-muted); }
+.fs-card :focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 2px; box-shadow: var(--shell-focus-ring); }
+@media (prefers-reduced-motion: reduce) {
+  .fs-meter span { transition: none; }
+}

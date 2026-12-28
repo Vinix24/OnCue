@@ -14,9 +14,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from sales_copilot.core.config import env_int, load_env
-from sales_copilot.core.llm_client import LLMClient
-from sales_copilot.core.outbound_policy import sanitize_for_outbound
+from oncue.core.config import env_int, load_env
+from oncue.core.llm_client import LLMClient
+from oncue.core.outbound_policy import sanitize_for_outbound
 
 
 class LabeledTurn(BaseModel):

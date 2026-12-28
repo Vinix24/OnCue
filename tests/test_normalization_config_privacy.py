@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core import context_docs
+from oncue.core import context_docs
 
 NORMALIZATION_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "transcript_normalization.yaml"
 

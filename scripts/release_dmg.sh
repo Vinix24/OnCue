@@ -20,12 +20,20 @@ die() {
 [ "$#" -eq 1 ] || die "usage: scripts/release_dmg.sh <path-to-dmg>"
 DMG="$1"
 [ -f "$DMG" ] || die "not a file: $DMG"
+NAME="$(basename "$DMG")"
+
+# A local test build (scripts/build_dmg.sh --local-test) is signed and smoke-tested but never
+# notarized. Refuse it by name before the version and staple checks, so the reason is explicit.
+case "$NAME" in
+  *local-test*)
+    die "'${NAME}' is a local test build (signed and smoke-tested, not notarized): not for release."
+    ;;
+esac
 
 VERSION="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${REPO_ROOT}/pyproject.toml" | head -n 1)"
 [ -n "$VERSION" ] || die "cannot read the version from ${REPO_ROOT}/pyproject.toml"
 
 EXPECTED="OnCue-${VERSION}-arm64.dmg"
-NAME="$(basename "$DMG")"
 if [ "$NAME" != "$EXPECTED" ]; then
   die "wrong file name '${NAME}': pyproject.toml says version ${VERSION}, so the file must be named ${EXPECTED}"
 fi

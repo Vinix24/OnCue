@@ -9,14 +9,14 @@ from unittest.mock import patch
 
 import pytest
 
-from sales_copilot.auth.license_format import FEATURE_AUTOSTART, FEATURE_CALLTAP
-from sales_copilot.wizard.cli import get_steps, run_wizard
-from sales_copilot.wizard.detectors import (
+from oncue.auth.license_format import FEATURE_AUTOSTART, FEATURE_CALLTAP
+from oncue.wizard.cli import get_steps, run_wizard
+from oncue.wizard.detectors import (
     detect_autostart_consent_arm,
     detect_calltap_setup,
 )
-from sales_copilot.wizard.state import WizardState
-from sales_copilot.wizard.steps import StepResult, WizardStep
+from oncue.wizard.state import WizardState
+from oncue.wizard.steps import StepResult, WizardStep
 
 
 def test_get_steps_includes_pro_steps_for_pro(pro_feature_policy: object) -> None:
@@ -41,10 +41,8 @@ def test_run_wizard_free_shows_upgrade_hint(
     free_feature_policy: object,
 ) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
-    monkeypatch.setattr(
-        "sales_copilot.wizard.cli.load_state", lambda path=None: WizardState()
-    )
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.load_state", lambda path=None: WizardState())
 
     fake_steps = [
         WizardStep(
@@ -60,7 +58,7 @@ def test_run_wizard_free_shows_upgrade_hint(
     ]
 
     output = io.StringIO()
-    with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+    with patch("oncue.wizard.detectors.Path.exists", return_value=True):
         _state, _results, all_ok = run_wizard(
             steps=fake_steps,
             state_path=state_path,
@@ -88,10 +86,8 @@ def test_run_wizard_pro_executes_pro_steps(
         nonlocal saved
         saved = state
 
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", _capture_save)
-    monkeypatch.setattr(
-        "sales_copilot.wizard.cli.load_state", lambda path=None: WizardState()
-    )
+    monkeypatch.setattr("oncue.wizard.cli.save_state", _capture_save)
+    monkeypatch.setattr("oncue.wizard.cli.load_state", lambda path=None: WizardState())
 
     fake_steps = [
         WizardStep(
@@ -118,7 +114,7 @@ def test_run_wizard_pro_executes_pro_steps(
         ),
     ]
 
-    with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+    with patch("oncue.wizard.detectors.Path.exists", return_value=True):
         _state, results, all_ok = run_wizard(
             steps=fake_steps,
             state_path=state_path,
@@ -140,10 +136,8 @@ def test_doctor_only_reverifies_w1_steps(
     pro_feature_policy: object,
 ) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
-    monkeypatch.setattr(
-        "sales_copilot.wizard.cli.load_state", lambda path=None: WizardState()
-    )
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.load_state", lambda path=None: WizardState())
 
     calls: list[str] = []
 
@@ -174,7 +168,7 @@ def test_doctor_only_reverifies_w1_steps(
         WizardStep("doctor", "Doctor", lambda: StepResult(ok=True, message="ok")),
     ]
 
-    with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+    with patch("oncue.wizard.detectors.Path.exists", return_value=True):
         _state, _results, all_ok = run_wizard(
             steps=fake_steps,
             state_path=state_path,
@@ -195,25 +189,73 @@ def test_doctor_only_reverifies_w1_steps(
 
 class TestDetectAutostartConsentArm:
     def test_missing_plist_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", tmp_path / "missing.plist")
+        monkeypatch.setattr(detectors, "_OLD_AUTOSTART_PLIST_PATH", tmp_path / "old-missing.plist")
         result = detect_autostart_consent_arm()
 
         assert result.ok is False
         assert "plist_missing" in result.details["error"]
 
+    def test_old_login_item_is_named_and_keeps_the_gate_armed(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        import oncue.wizard.detectors as detectors
+
+        old = tmp_path / "nl.vnx.sales-copilot.plist"
+        old.write_bytes(plistlib.dumps({"Label": "nl.vnx.sales-copilot", "RunAtLoad": True}))
+        monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", tmp_path / "new.plist")
+        monkeypatch.setattr(detectors, "_OLD_AUTOSTART_PLIST_PATH", old)
+        result = detect_autostart_consent_arm()
+
+        assert result.ok is True
+        assert result.details["error"] == "old_login_item"
+        assert "reinstall or replace" in result.message
+
+    def test_old_login_item_with_consent_tracking_off_fails(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        import oncue.wizard.detectors as detectors
+
+        old = tmp_path / "nl.vnx.sales-copilot.plist"
+        old.write_bytes(plistlib.dumps({"Label": "nl.vnx.sales-copilot", "RunAtLoad": True}))
+        (tmp_path / ".env").write_text("CONSENT_TRACKING_ENABLED=false\n")
+        monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", tmp_path / "new.plist")
+        monkeypatch.setattr(detectors, "_OLD_AUTOSTART_PLIST_PATH", old)
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("CONSENT_TRACKING_ENABLED", raising=False)
+        monkeypatch.delenv("CONSENT_TIER", raising=False)
+        monkeypatch.delenv("CONSENT_GATE_MODE", raising=False)
+        result = detect_autostart_consent_arm()
+
+        assert result.ok is False
+        assert result.details["error"] == "consent_tracking_disabled"
+
+    @pytest.mark.parametrize("content", [b"", b"not a plist", b"<plist><dict>"])
+    def test_unreadable_new_plist_fails_closed(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, content: bytes
+    ) -> None:
+        import oncue.wizard.detectors as detectors
+
+        new = tmp_path / "nl.vincentvandeth.oncue.plist"
+        new.write_bytes(content)
+        monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", new)
+        monkeypatch.setattr(detectors, "_OLD_AUTOSTART_PLIST_PATH", tmp_path / "old.plist")
+        result = detect_autostart_consent_arm()
+
+        assert result.ok is False
+        assert result.details["error"] == "plist_unreadable"
+
     def test_wrong_label_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         plist_path = tmp_path / "nl.vnx.sales-copilot.plist"
         with plist_path.open("wb") as handle:
             plistlib.dump({"Label": "wrong.label", "RunAtLoad": True}, handle)
 
         monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", plist_path)
-        monkeypatch.setattr(
-            "sales_copilot.core.consent.consent_tracking_enabled", lambda: True
-        )
+        monkeypatch.setattr("oncue.core.consent.consent_tracking_enabled", lambda: True)
 
         result = detect_autostart_consent_arm()
 
@@ -221,18 +263,14 @@ class TestDetectAutostartConsentArm:
         assert result.details["error"] == "label_mismatch"
 
     def test_run_at_load_disabled_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         plist_path = tmp_path / "nl.vnx.sales-copilot.plist"
         with plist_path.open("wb") as handle:
-            plistlib.dump(
-                {"Label": "nl.vnx.sales-copilot", "RunAtLoad": False}, handle
-            )
+            plistlib.dump({"Label": "nl.vincentvandeth.oncue", "RunAtLoad": False}, handle)
 
         monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", plist_path)
-        monkeypatch.setattr(
-            "sales_copilot.core.consent.consent_tracking_enabled", lambda: True
-        )
+        monkeypatch.setattr("oncue.core.consent.consent_tracking_enabled", lambda: True)
 
         result = detect_autostart_consent_arm()
 
@@ -240,18 +278,14 @@ class TestDetectAutostartConsentArm:
         assert result.details["error"] == "run_at_load_disabled"
 
     def test_consent_tracking_disabled_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         plist_path = tmp_path / "nl.vnx.sales-copilot.plist"
         with plist_path.open("wb") as handle:
-            plistlib.dump(
-                {"Label": "nl.vnx.sales-copilot", "RunAtLoad": True}, handle
-            )
+            plistlib.dump({"Label": "nl.vincentvandeth.oncue", "RunAtLoad": True}, handle)
 
         monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", plist_path)
-        monkeypatch.setattr(
-            "sales_copilot.core.consent.consent_tracking_enabled", lambda: False
-        )
+        monkeypatch.setattr("oncue.core.consent.consent_tracking_enabled", lambda: False)
 
         result = detect_autostart_consent_arm()
 
@@ -259,18 +293,14 @@ class TestDetectAutostartConsentArm:
         assert result.details["error"] == "consent_tracking_disabled"
 
     def test_valid_plist_and_consent_passes(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         plist_path = tmp_path / "nl.vnx.sales-copilot.plist"
         with plist_path.open("wb") as handle:
-            plistlib.dump(
-                {"Label": "nl.vnx.sales-copilot", "RunAtLoad": True}, handle
-            )
+            plistlib.dump({"Label": "nl.vincentvandeth.oncue", "RunAtLoad": True}, handle)
 
         monkeypatch.setattr(detectors, "_AUTOSTART_PLIST_PATH", plist_path)
-        monkeypatch.setattr(
-            "sales_copilot.core.consent.consent_tracking_enabled", lambda: True
-        )
+        monkeypatch.setattr("oncue.core.consent.consent_tracking_enabled", lambda: True)
 
         result = detect_autostart_consent_arm()
 
@@ -279,13 +309,11 @@ class TestDetectAutostartConsentArm:
 
     def test_env_consent_tracking_disabled_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """A .env with CONSENT_TRACKING_ENABLED=false must disarm the autostart check."""
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         plist_path = tmp_path / "nl.vnx.sales-copilot.plist"
         with plist_path.open("wb") as handle:
-            plistlib.dump(
-                {"Label": "nl.vnx.sales-copilot", "RunAtLoad": True}, handle
-            )
+            plistlib.dump({"Label": "nl.vincentvandeth.oncue", "RunAtLoad": True}, handle)
 
         env_path = tmp_path / ".env"
         env_path.write_text("CONSENT_TRACKING_ENABLED=false\n")
@@ -303,13 +331,11 @@ class TestDetectAutostartConsentArm:
 
     def test_consent_tier_off_disarms_autostart(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Autostart without a consent gate (tier=off) must not be considered armed."""
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         plist_path = tmp_path / "nl.vnx.sales-copilot.plist"
         with plist_path.open("wb") as handle:
-            plistlib.dump(
-                {"Label": "nl.vnx.sales-copilot", "RunAtLoad": True}, handle
-            )
+            plistlib.dump({"Label": "nl.vincentvandeth.oncue", "RunAtLoad": True}, handle)
 
         env_path = tmp_path / ".env"
         env_path.write_text("CONSENT_TIER=off\nCONSENT_TRACKING_ENABLED=true\n")
@@ -329,7 +355,7 @@ class TestDetectAutostartConsentArm:
 
 class TestDetectCalltapSetup:
     def test_missing_binary_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         missing_binary = tmp_path / "audiotee"
 
@@ -344,8 +370,8 @@ class TestDetectCalltapSetup:
         assert result.details["error"] == "binary_missing"
 
     def test_no_telephony_process_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.audio.capture as capture
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.audio.capture as capture
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("fake")
@@ -363,8 +389,8 @@ class TestDetectCalltapSetup:
         assert result.details["error"] == "no_telephony_process"
 
     def test_permission_proof_failure_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.audio.capture as capture
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.audio.capture as capture
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("fake")
@@ -378,9 +404,7 @@ class TestDetectCalltapSetup:
         monkeypatch.setattr(
             detectors,
             "_audiotee_run_proof",
-            lambda _path, extra_args=None: StepResult(
-                ok=False, message="permission denied"
-            ),
+            lambda _path, extra_args=None: StepResult(ok=False, message="permission denied"),
         )
 
         result = detect_calltap_setup()
@@ -389,8 +413,8 @@ class TestDetectCalltapSetup:
         assert result.details["error"] == "calltap_proof_failed"
 
     def test_valid_setup_passes(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.audio.capture as capture
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.audio.capture as capture
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("fake")
@@ -414,8 +438,8 @@ class TestDetectCalltapSetup:
 
     def test_calltap_uses_call_process_name_from_env(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """CALL_PROCESS_NAME from .env/env must override the hardcoded 'avconferenced'."""
-        import sales_copilot.audio.capture as capture
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.audio.capture as capture
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("fake")

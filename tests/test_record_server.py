@@ -1,13 +1,11 @@
-"""Tests for scripts/record_server.py: shared state, auto-transcribe, transcript endpoint."""
+"""The one server's notetaker: shared state, auto-transcribe, transcript endpoint, guards."""
 
+# ruff: noqa: F811  (fixtures come from tests.one_server and are used as arguments)
 from __future__ import annotations
 
-import importlib.util
 import json
 import logging
 import os
-import sys
-import wave
 from pathlib import Path
 
 import pytest
@@ -15,149 +13,37 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
-from sales_copilot.audio.recorder_engine import EngineSnapshot, StreamSnapshot
+from oncue.notetaker import api as nt_api
+from oncue.notetaker import i18n as nt_i18n
+from oncue.notetaker.sessions import session_tap_notes
+from oncue.server import transcription as server_transcription
+from tests.one_server import (  # noqa: F401  (client and rs are fixtures)
+    BASE,
+    EVIL_ORIGIN,
+    GOOD_ORIGIN,
+    PORT,
+    SESSION_ID,
+    WS_GOOD,
+    WS_HOST,
+    FakeBackend,
+    FakeEngine,
+    _write_wav,
+    can_reveal,
+    client,
+    jobs,
+    recv_until,
+    rs,
+    use_backend,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = REPO_ROOT / "scripts" / "record_server.py"
-
-SESSION_ID = "20261108-140300"
-PORT = 8780
-BASE = f"http://127.0.0.1:{PORT}"
-GOOD_ORIGIN = {"origin": BASE}
-# TestClient always sends Host "testserver" on websockets, whatever the base_url.
-WS_HOST = {"host": f"127.0.0.1:{PORT}"}
-WS_GOOD = {**GOOD_ORIGIN, **WS_HOST}
-EVIL_ORIGIN = {"origin": "http://evil.example"}
-
-
-def _load_module():
-    spec = importlib.util.spec_from_file_location("record_server_under_test", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _write_wav(path: Path) -> None:
-    with wave.open(str(path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(16000)
-        wf.writeframes(b"\x00\x00" * 1600)
-
-
-class FakeEngine:
-    """Stands in for RecorderEngine: no audio devices, writes a real session dir on stop."""
-
-    session_dir: Path
-    auto_stop_s: int | None = None
-
-    def __init__(self, **_kwargs) -> None:
-        self.elapsed = 12.3
-        self.paused = False
-        self._markers: list[int] = []
-
-    @property
-    def markers(self) -> list[int]:
-        return list(self._markers)
-
-    def pause(self) -> bool:
-        changed = not self.paused
-        self.paused = True
-        return changed
-
-    def resume(self) -> bool:
-        changed = self.paused
-        self.paused = False
-        return changed
-
-    def add_marker(self) -> bool:
-        self._markers.append(int(self.elapsed * 1000))
-        return True
-
-    def start(self) -> Path:
-        self.session_dir.mkdir(parents=True, exist_ok=True)
-        return self.session_dir
-
-    def snapshot(self) -> EngineSnapshot:
-        return EngineSnapshot(
-            recording=True,
-            elapsed_s=self.elapsed,
-            directory=str(self.session_dir),
-            streams=[
-                StreamSnapshot("prospect", -30.0, -20.0, False, True),
-                StreamSnapshot("self", -40.0, -25.0, False, True),
-            ],
-            paused=self.paused,
-            auto_stop_s=self.auto_stop_s,
-        )
-
-    def stop(self) -> Path:
-        self.session_dir.mkdir(parents=True, exist_ok=True)
-        _write_wav(self.session_dir / "self.wav")
-        _write_wav(self.session_dir / "prospect.wav")
-        metadata: dict = {"duration_ms": 754000}
-        if self.auto_stop_s is not None:
-            metadata["auto_stop"] = {"reason": "silence", "silence_s": self.auto_stop_s, "offset_ms": 754000}
-        (self.session_dir / "metadata.json").write_text(json.dumps(metadata))
-        return self.session_dir
-
-
-class FakeBackend:
-    def __init__(self, segments: dict[str, list[dict]] | None = None, error: Exception | None = None) -> None:
-        self.segments = segments or {}
-        self.error = error
-        self.stopped = False
-
-    async def transcribe_file_segments(self, path: Path) -> list[dict]:
-        if self.error is not None:
-            raise self.error
-        return self.segments.get(path.stem, [])
-
-    async def stop(self) -> None:
-        self.stopped = True
-
-
-@pytest.fixture
-def rs(tmp_path, monkeypatch):
-    module = _load_module()
-    sessions = tmp_path / "sessions"
-    sessions.mkdir()
-    monkeypatch.setattr(module, "OUT_DIR", str(sessions))
-    FakeEngine.session_dir = sessions / SESSION_ID
-    monkeypatch.setattr(module, "RecorderEngine", FakeEngine)
-    monkeypatch.setattr(module, "_language", lambda: "nl")
-    module._state.update({"engine": None, "starting": False, "broadcaster": None, "latest": None})
-    module._clients.clear()
-    monkeypatch.setattr(module, "_PORT", PORT)
-    monkeypatch.setattr(module.route_runtime, "resolve_app_support", lambda: tmp_path)
-    return module
-
-
-@pytest.fixture
-def client(rs):
-    with TestClient(rs.app, base_url=BASE, client=("127.0.0.1", 50000)) as c:
-        yield c
-
-
-def _use_backend(rs, monkeypatch, backend: FakeBackend) -> FakeBackend:
-    monkeypatch.setattr(rs, "_build_backend", lambda: backend)
-    return backend
-
-
-def _recv_until(ws, predicate, limit: int = 200) -> dict:
-    for _ in range(limit):
-        msg = ws.receive_json()
-        if predicate(msg):
-            return msg
-    raise AssertionError("expected message never arrived")
 
 
 def test_levels_reach_every_client_including_one_that_connects_mid_recording(rs, client) -> None:
     with client.websocket_connect("/ws", headers=WS_GOOD) as first:
         assert first.receive_json()["phase"] == "idle"
         first.send_json({"action": "start", "mic": None})
-        _recv_until(first, lambda m: m["type"] == "level")
+        recv_until(first, lambda m: m["type"] == "level")
 
         with client.websocket_connect("/ws", headers=WS_GOOD) as second:
             hello = second.receive_json()
@@ -165,32 +51,33 @@ def test_levels_reach_every_client_including_one_that_connects_mid_recording(rs,
             assert hello["phase"] == "recording"
             assert hello["elapsed_s"] == pytest.approx(12.3)
 
-            level_second = _recv_until(second, lambda m: m["type"] == "level")
-            level_first = _recv_until(first, lambda m: m["type"] == "level")
+            level_second = recv_until(second, lambda m: m["type"] == "level")
+            level_first = recv_until(first, lambda m: m["type"] == "level")
             for level in (level_first, level_second):
                 assert level["recording"] is True
                 assert {s["label"] for s in level["streams"]} == {"prospect", "self"}
 
             second.send_json({"action": "stop"})
-            _recv_until(first, lambda m: m["type"] == "stopped")
-        rs._jobs.join()
+            recv_until(first, lambda m: m["type"] == "stopped")
+        jobs(rs).join()
 
 
 def test_stop_transcribes_and_writes_labeled_transcript(rs, client, monkeypatch) -> None:
-    backend = _use_backend(
-        rs,
+    backend = use_backend(
         monkeypatch,
-        FakeBackend({
-            "self": [{"start": 1.0, "end": 3.0, "text": "Goedemiddag, met Vincent."}],
-            "prospect": [{"start": 65.0, "end": 68.0, "text": "Dag, ik heb een vraag over de prijs."}],
-        }),
+        FakeBackend(
+            {
+                "self": [{"start": 1.0, "end": 3.0, "text": "Goedemiddag, met Vincent."}],
+                "prospect": [{"start": 65.0, "end": 68.0, "text": "Dag, ik heb een vraag over de prijs."}],
+            }
+        ),
     )
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
         ws.send_json({"action": "stop"})
-        final = _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] in ("ready", "failed"))
+        final = recv_until(ws, lambda m: m["type"] == "state" and m["phase"] in ("ready", "failed"))
 
     assert final["phase"] == "ready"
     assert final["session"] == SESSION_ID
@@ -209,15 +96,16 @@ def test_english_language_uses_you_and_other(rs, monkeypatch) -> None:
     session.mkdir()
     _write_wav(session / "self.wav")
     _write_wav(session / "prospect.wav")
-    _use_backend(
-        rs,
+    use_backend(
         monkeypatch,
-        FakeBackend({
-            "self": [{"start": 0.0, "end": 2.0, "text": "Hello there."}],
-            "prospect": [{"start": 5.0, "end": 7.0, "text": "Hi, thanks for calling."}],
-        }),
+        FakeBackend(
+            {
+                "self": [{"start": 0.0, "end": 2.0, "text": "Hello there."}],
+                "prospect": [{"start": 5.0, "end": 7.0, "text": "Hi, thanks for calling."}],
+            }
+        ),
     )
-    monkeypatch.setattr(rs, "_language", lambda: "en")
+    monkeypatch.setattr(nt_i18n, "language", lambda: "en")
 
     rs.transcribe_session_dir(session)
 
@@ -228,7 +116,7 @@ def test_english_language_uses_you_and_other(rs, monkeypatch) -> None:
 
 
 def test_default_labels_of_other_callers_are_untouched() -> None:
-    from sales_copilot.modules.transcriber.postcall import DEFAULT_LABELS
+    from oncue.modules.transcriber.postcall import DEFAULT_LABELS
 
     assert DEFAULT_LABELS["self"] == "JIJ"
     assert DEFAULT_LABELS["prospect"] == "PROSPECT"
@@ -238,7 +126,7 @@ def test_silent_recording_still_writes_a_transcript(rs, monkeypatch) -> None:
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
     _write_wav(session / "self.wav")
-    _use_backend(rs, monkeypatch, FakeBackend({}))
+    use_backend(monkeypatch, FakeBackend({}))
 
     path = rs.transcribe_session_dir(session)
 
@@ -246,14 +134,14 @@ def test_silent_recording_still_writes_a_transcript(rs, monkeypatch) -> None:
 
 
 def test_failing_backend_reports_failed_state_and_logs(rs, client, monkeypatch, caplog) -> None:
-    _use_backend(rs, monkeypatch, FakeBackend(error=RuntimeError("whisper binary not found")))
-    caplog.set_level(logging.ERROR, logger="sales_copilot.record_server")
+    use_backend(monkeypatch, FakeBackend(error=RuntimeError("whisper binary not found")))
+    caplog.set_level(logging.ERROR, logger="oncue.record_server")
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
         ws.send_json({"action": "stop"})
-        final = _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] in ("ready", "failed"))
+        final = recv_until(ws, lambda m: m["type"] == "state" and m["phase"] in ("ready", "failed"))
 
     assert final["phase"] == "failed"
     assert final["reason"] == "RuntimeError: whisper binary not found"
@@ -270,13 +158,13 @@ def test_session_without_wavs_fails_loudly(rs) -> None:
 
 
 def test_client_connecting_after_failure_sees_latest_result(rs, client, monkeypatch) -> None:
-    _use_backend(rs, monkeypatch, FakeBackend(error=RuntimeError("boom")))
+    use_backend(monkeypatch, FakeBackend(error=RuntimeError("boom")))
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
         ws.send_json({"action": "stop"})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "failed")
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "failed")
 
     with client.websocket_connect("/ws", headers=WS_GOOD) as late:
         hello = late.receive_json()
@@ -292,7 +180,7 @@ def test_transcriptions_run_one_at_a_time_and_during_a_new_recording(rs, monkeyp
     guard = threading.Lock()
     gate = threading.Event()
 
-    def fake_transcribe(session_dir: Path) -> Path:
+    def fake_transcribe(session_dir: Path, _progress=None) -> Path:
         nonlocal running, peak
         with guard:
             running += 1
@@ -302,22 +190,22 @@ def test_transcriptions_run_one_at_a_time_and_during_a_new_recording(rs, monkeyp
             running -= 1
         return session_dir / "transcript.md"
 
-    monkeypatch.setattr(rs, "transcribe_session_dir", fake_transcribe)
+    monkeypatch.setattr(server_transcription, "transcribe_session_dir", fake_transcribe)
 
     class _Loop:
         def is_closed(self) -> bool:
             return True
 
-    monkeypatch.setattr(rs, "_publish_from_thread", lambda _loop: None)
+    monkeypatch.setattr(rs.runtime.transcription, "_publish", lambda _loop: None)
     for name in ("a", "b", "c"):
-        rs._enqueue_transcription(Path(rs.OUT_DIR) / name, _Loop())
-    assert rs._state_message()["phase"] == "transcribing"
-    assert rs._state_message()["transcribing"] == 3
+        rs.runtime.transcription.enqueue(Path(rs.OUT_DIR) / name, _Loop())
+    assert rs.runtime.state_message()["phase"] == "transcribing"
+    assert rs.runtime.state_message()["transcribing"] == 3
     gate.set()
-    rs._jobs.join()
+    jobs(rs).join()
 
     assert peak == 1
-    assert rs._state_message()["transcribing"] == 0
+    assert rs.runtime.state_message()["transcribing"] == 0
 
 
 def test_transcript_endpoint_serves_the_session_transcript(rs, client) -> None:
@@ -378,9 +266,9 @@ def test_transcript_endpoint_is_localhost_only(rs) -> None:
 
 
 def test_reveal_rejects_ids_that_escape_the_sessions_dir(rs, client, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: True)
+    can_reveal(rs, monkeypatch, True)
     calls: list = []
-    monkeypatch.setattr(rs.subprocess, "run", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(nt_api.subprocess, "run", lambda *a, **k: calls.append(a))
 
     for session in ("..", "../x", "/etc"):
         assert client.post("/reveal", headers=GOOD_ORIGIN, json={"session": session}).status_code in (400, 404)
@@ -388,12 +276,12 @@ def test_reveal_rejects_ids_that_escape_the_sessions_dir(rs, client, monkeypatch
 
 
 def test_reveal_runs_open_r_on_the_transcript(rs, client, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: True)
+    can_reveal(rs, monkeypatch, True)
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
     (session / "transcript.md").write_text("x", encoding="utf-8")
     calls: list = []
-    monkeypatch.setattr(rs.subprocess, "run", lambda cmd, **k: calls.append(cmd))
+    monkeypatch.setattr(nt_api.subprocess, "run", lambda cmd, **k: calls.append(cmd))
 
     res = client.post("/reveal", headers=GOOD_ORIGIN, json={"session": SESSION_ID})
 
@@ -402,7 +290,7 @@ def test_reveal_runs_open_r_on_the_transcript(rs, client, monkeypatch) -> None:
 
 
 def test_reveal_is_unavailable_off_macos(rs, client, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: False)
+    can_reveal(rs, monkeypatch, False)
     (Path(rs.OUT_DIR) / SESSION_ID).mkdir()
     assert client.post("/reveal", headers=GOOD_ORIGIN, json={"session": SESSION_ID}).status_code == 404
 
@@ -415,10 +303,10 @@ def _refused_websocket(client, headers) -> None:
 
 
 def test_websocket_with_foreign_origin_is_refused_and_cannot_record(rs, client) -> None:
-    for origin in ("http://evil.example", "http://127.0.0.1:9999", "https://127.0.0.1:8780", "null"):
+    for origin in ("http://evil.example", "http://127.0.0.1:9999", f"https://127.0.0.1:{PORT}", "null"):
         _refused_websocket(client, {"origin": origin, **WS_HOST})
-    assert rs._state["engine"] is None
-    assert rs._clients == set()
+    assert rs.state.recording.engine is None
+    assert rs.state.clients == set()
 
 
 def test_websocket_allows_localhost_origin_and_no_origin(rs, client) -> None:
@@ -433,18 +321,18 @@ def test_foreign_host_is_refused_for_get_routes(rs, path) -> None:
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
     (session / "transcript.md").write_text("x", encoding="utf-8")
-    with TestClient(rs.app, base_url="http://rebind.example:8780", client=("127.0.0.1", 50000)) as c:
+    with TestClient(rs.app, base_url=f"http://rebind.example:{PORT}", client=("127.0.0.1", 50000)) as c:
         assert c.get(path).status_code == 400
 
 
 def test_foreign_host_is_refused_for_reveal_and_websocket(rs, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: True)
+    can_reveal(rs, monkeypatch, True)
     (Path(rs.OUT_DIR) / SESSION_ID).mkdir()
-    with TestClient(rs.app, base_url="http://rebind.example:8780", client=("127.0.0.1", 50000)) as c:
+    with TestClient(rs.app, base_url=f"http://rebind.example:{PORT}", client=("127.0.0.1", 50000)) as c:
         res = c.post("/reveal", headers=GOOD_ORIGIN, json={"session": SESSION_ID})
         assert res.status_code == 400
-        _refused_websocket(c, {"host": "rebind.example:8780"})
-    assert rs._state["engine"] is None
+        _refused_websocket(c, {"host": f"rebind.example:{PORT}"})
+    assert rs.state.recording.engine is None
 
 
 def test_localhost_host_is_accepted(rs) -> None:
@@ -453,20 +341,20 @@ def test_localhost_host_is_accepted(rs) -> None:
 
 
 def test_reveal_rejects_foreign_origin(rs, client, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: True)
+    can_reveal(rs, monkeypatch, True)
     (Path(rs.OUT_DIR) / SESSION_ID).mkdir()
     calls: list = []
-    monkeypatch.setattr(rs.subprocess, "run", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(nt_api.subprocess, "run", lambda *a, **k: calls.append(a))
     res = client.post("/reveal", headers=EVIL_ORIGIN, json={"session": SESSION_ID})
     assert res.status_code == 403
     assert calls == []
 
 
 def test_reveal_rejects_non_json_content_type(rs, client, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: True)
+    can_reveal(rs, monkeypatch, True)
     (Path(rs.OUT_DIR) / SESSION_ID).mkdir()
     calls: list = []
-    monkeypatch.setattr(rs.subprocess, "run", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(nt_api.subprocess, "run", lambda *a, **k: calls.append(a))
     body = json.dumps({"session": SESSION_ID})
     for content_type in ("text/plain", "application/x-www-form-urlencoded", None):
         headers = {"content-type": content_type} if content_type else {}
@@ -476,10 +364,10 @@ def test_reveal_rejects_non_json_content_type(rs, client, monkeypatch) -> None:
 
 
 def test_reveal_without_origin_header_is_allowed(rs, client, monkeypatch) -> None:
-    monkeypatch.setattr(rs, "_can_reveal", lambda: True)
+    can_reveal(rs, monkeypatch, True)
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
-    monkeypatch.setattr(rs.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(nt_api.subprocess, "run", lambda *a, **k: None)
     assert client.post("/reveal", json={"session": SESSION_ID}).status_code == 200
 
 
@@ -499,7 +387,14 @@ def test_status_reports_an_idle_server(rs, client) -> None:
     res = client.get("/status")
     assert res.status_code == 200
     assert res.json() == {
-        "phase": "idle", "elapsed_s": 0.0, "paused": False, "session": None, "pid": os.getpid(),
+        "app": "oncue",
+        "phase": "idle",
+        "elapsed_s": 0.0,
+        "paused": False,
+        "session": None,
+        "coach": {"on": False, "armed": False, "session": None, "arm_reason": None},
+        "silence_prompt": None,
+        "pid": os.getpid(),
     }
 
 
@@ -507,13 +402,13 @@ def test_status_reports_a_recording_in_progress(rs, client) -> None:
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
         body = client.get("/status").json()
         assert body["phase"] == "recording"
         assert body["elapsed_s"] == pytest.approx(12.3)
         ws.send_json({"action": "stop"})
-        _recv_until(ws, lambda m: m["type"] == "stopped")
-    rs._jobs.join()
+        recv_until(ws, lambda m: m["type"] == "stopped")
+    jobs(rs).join()
 
 
 def test_status_origin_rule_matches_reveal(rs, client) -> None:
@@ -530,20 +425,37 @@ def test_status_is_refused_for_a_remote_client(rs) -> None:
 
 def test_state_message_keys_are_unchanged(rs, client) -> None:
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
-        assert set(ws.receive_json()) == {
-            "type", "phase", "elapsed_s", "directory", "transcribing", "session", "reason", "can_reveal",
-            "paused", "markers", "tap", "auto_stop_s",
+        state = ws.receive_json()
+        assert state["pending_consent"] is None
+        assert set(state) == {
+            "type",
+            "phase",
+            "pending_consent",
+            "elapsed_s",
+            "directory",
+            "transcribing",
+            "transcription_progress",
+            "waiting_for_model",
+            "session",
+            "reason",
+            "can_reveal",
+            "paused",
+            "markers",
+            "tap",
+            "auto_stop_s",
+            "coach",
+            "silence_prompt",
         }
 
 
 def test_silence_stops_the_recording_like_the_stop_button(rs, client, monkeypatch) -> None:
-    _use_backend(rs, monkeypatch, FakeBackend({"self": [{"start": 1.0, "end": 3.0, "text": "Tot ziens."}]}))
+    use_backend(monkeypatch, FakeBackend({"self": [{"start": 1.0, "end": 3.0, "text": "Tot ziens."}]}))
     monkeypatch.setattr(FakeEngine, "auto_stop_s", 120)
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})  # no stop is sent: silence ends it
-        stopped = _recv_until(ws, lambda m: m["type"] == "stopped")
-        final = _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] in ("ready", "failed"))
+        stopped = recv_until(ws, lambda m: m["type"] == "stopped")
+        final = recv_until(ws, lambda m: m["type"] == "state" and m["phase"] in ("ready", "failed"))
     assert stopped["auto_stop_s"] == 120
     assert final["phase"] == "ready"
     assert final["auto_stop_s"] == 120
@@ -551,25 +463,26 @@ def test_silence_stops_the_recording_like_the_stop_button(rs, client, monkeypatc
     assert transcript.rstrip().endswith("[12:34] (Opname automatisch gestopt na 120 s stilte)")
 
 
-def _state_after(ws, action: str) -> dict:
+def _state_after(ws, action: str, settled=lambda m: True) -> dict:
+    """The one server publishes one more state after a start; wait for the one that shows the action."""
     ws.send_json({"action": action})
-    return _recv_until(ws, lambda m: m["type"] == "state")
+    return recv_until(ws, lambda m: m["type"] == "state" and settled(m))
 
 
 def test_pause_mark_and_resume_change_the_state_message(rs, client) -> None:
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
-        assert _state_after(ws, "pause")["paused"] is True
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        assert _state_after(ws, "pause", lambda m: m["paused"])["paused"] is True
         assert client.get("/status").json()["paused"] is True
-        marked = _state_after(ws, "mark")
+        marked = _state_after(ws, "mark", lambda m: m["markers"])
         assert marked["markers"] == [{"offset_ms": 12300}]
-        assert _state_after(ws, "resume")["paused"] is False
+        assert _state_after(ws, "resume", lambda m: not m["paused"])["paused"] is False
         assert client.get("/status").json()["paused"] is False
         ws.send_json({"action": "stop"})
-        _recv_until(ws, lambda m: m["type"] == "stopped")
-    rs._jobs.join()
+        recv_until(ws, lambda m: m["type"] == "stopped")
+    jobs(rs).join()
 
 
 def test_actions_that_do_not_fit_are_ignored(rs, client) -> None:
@@ -578,25 +491,25 @@ def test_actions_that_do_not_fit_are_ignored(rs, client) -> None:
         for action in ("pause", "resume", "mark"):
             ws.send_json({"action": action})
         ws.send_json({"action": "start", "mic": None})
-        state = _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        state = recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
         assert state["paused"] is False
         assert state["markers"] == []
         ws.send_json({"action": "stop"})
-        _recv_until(ws, lambda m: m["type"] == "stopped")
-    rs._jobs.join()
+        recv_until(ws, lambda m: m["type"] == "stopped")
+    jobs(rs).join()
 
 
 def test_repeated_pause_is_ignored_when_the_engine_refuses(rs, client) -> None:
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         ws.receive_json()
         ws.send_json({"action": "start", "mic": None})
-        _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
-        _state_after(ws, "pause")
+        recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        _state_after(ws, "pause", lambda m: m["paused"])
         ws.send_json({"action": "pause"})
-        assert _state_after(ws, "resume")["paused"] is False
+        assert _state_after(ws, "resume", lambda m: not m["paused"])["paused"] is False
         ws.send_json({"action": "stop"})
-        _recv_until(ws, lambda m: m["type"] == "stopped")
-    rs._jobs.join()
+        recv_until(ws, lambda m: m["type"] == "stopped")
+    jobs(rs).join()
 
 
 @pytest.mark.audio_fixture
@@ -635,7 +548,7 @@ def _marker_session(rs, markers) -> Path:
 
 def test_markers_from_metadata_become_lines_in_the_transcript(rs, monkeypatch) -> None:
     session = _marker_session(rs, [30000, 100000])
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
 
     transcript = rs.transcribe_session_dir(session).read_text(encoding="utf-8")
 
@@ -650,7 +563,7 @@ def test_markers_from_metadata_become_lines_in_the_transcript(rs, monkeypatch) -
 
 def test_session_without_markers_gives_the_same_transcript_as_before(rs, monkeypatch) -> None:
     session = _marker_session(rs, None)
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
 
     transcript = rs.transcribe_session_dir(session).read_text(encoding="utf-8")
 
@@ -662,7 +575,7 @@ def test_session_without_metadata_file_has_no_markers(rs, monkeypatch) -> None:
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
     _write_wav(session / "self.wav")
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
 
     transcript = rs.transcribe_session_dir(session).read_text(encoding="utf-8")
 
@@ -671,8 +584,8 @@ def test_session_without_metadata_file_has_no_markers(rs, monkeypatch) -> None:
 
 def test_marker_label_is_english_for_english(rs, monkeypatch) -> None:
     session = _marker_session(rs, [30000])
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
-    monkeypatch.setattr(rs, "_language", lambda: "en")
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    monkeypatch.setattr(nt_i18n, "language", lambda: "en")
 
     transcript = rs.transcribe_session_dir(session).read_text(encoding="utf-8")
 
@@ -683,10 +596,10 @@ def test_marker_label_is_english_for_english(rs, monkeypatch) -> None:
 def test_enqueue_writes_the_pending_marker_before_the_job_runs(rs, monkeypatch) -> None:
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
-    monkeypatch.setattr(rs, "_ensure_worker", lambda: None)
-    rs._enqueue_transcription(session, None)
+    monkeypatch.setattr(rs.runtime.transcription, "ensure_worker", lambda: None)
+    rs.runtime.transcription.enqueue(session, None)
     assert (session / ".transcribe-pending").exists()
-    assert rs._jobs.get_nowait()[0] == session
+    assert jobs(rs).get_nowait()[0] == session
 
 
 @pytest.mark.parametrize("fails", [False, True])
@@ -694,15 +607,17 @@ def test_job_end_removes_the_marker_and_records_a_failure(rs, monkeypatch, fails
     session = Path(rs.OUT_DIR) / SESSION_ID
     session.mkdir()
     (session / ".transcribe-pending").touch()
-    monkeypatch.setattr(rs, "_publish_from_thread", lambda _loop: None)
-    def transcribe(d: Path) -> Path:
+    monkeypatch.setattr(rs.runtime.transcription, "_publish", lambda _loop: None)
+
+    def transcribe(d: Path, _progress=None) -> Path:
         if fails:
             raise RuntimeError("whisper binary not found")
         return d / "transcript.md"
-    monkeypatch.setattr(rs, "transcribe_session_dir", transcribe)
-    rs._jobs.put((session, None))
-    rs._jobs.get_nowait()
-    rs._run_job(session, None)
+
+    monkeypatch.setattr(server_transcription, "transcribe_session_dir", transcribe)
+    jobs(rs).put((session, None))
+    jobs(rs).get_nowait()
+    rs.runtime.transcription.run_job(session, None)
     assert not (session / ".transcribe-pending").exists()
     failed = session / "transcription-failed.txt"
     assert failed.exists() == fails
@@ -710,58 +625,12 @@ def test_job_end_removes_the_marker_and_records_a_failure(rs, monkeypatch, fails
         assert failed.read_text(encoding="utf-8") == "RuntimeError: whisper binary not found\n"
 
 
-def test_port_default_follows_recorder_port_and_falls_back(rs, monkeypatch) -> None:
-    monkeypatch.setattr("sales_copilot.core.config.load_env", lambda *a, **k: False)
-    monkeypatch.setenv("RECORDER_PORT", "8791")
-    assert rs._default_port() == 8791
-    monkeypatch.setenv("RECORDER_PORT", "abc")
-    assert rs._default_port() == 8780
-    monkeypatch.setenv("RECORDER_PORT", "0")
-    assert rs._default_port() == 8780
-    monkeypatch.delenv("RECORDER_PORT")
-    assert rs._default_port() == 8780
+def test_notetaker_labels_are_the_reports_neutral_labels():
+    from oncue.core.i18n import NEUTRAL_SPEAKER_LABELS
 
-
-def test_lifespan_writes_and_removes_the_notetaker_runtime_file(rs, tmp_path) -> None:
-    runtime = tmp_path / "data" / "run" / "notetaker.json"
-    with TestClient(rs.app, base_url=BASE, client=("127.0.0.1", 50000)):
-        assert json.loads(runtime.read_text()) == {"pid": os.getpid(), "port": PORT}
-    assert not runtime.exists()
-
-
-def test_lifespan_removes_the_runtime_file_after_the_shutdown(rs, tmp_path, monkeypatch) -> None:
-    runtime = tmp_path / "data" / "run" / "notetaker.json"
-    seen: list[bool] = []
-
-    async def fake_shutdown() -> None:
-        seen.append(runtime.exists())
-
-    monkeypatch.setattr(rs, "_shutdown", fake_shutdown)
-    with TestClient(rs.app, base_url=BASE, client=("127.0.0.1", 50000)):
-        pass
-    assert seen == [True]
-    assert not runtime.exists()
-
-
-def test_lifespan_removes_the_runtime_file_when_the_shutdown_raises(rs, tmp_path, monkeypatch) -> None:
-    runtime = tmp_path / "data" / "run" / "notetaker.json"
-
-    async def failing_shutdown() -> None:
-        raise RuntimeError("finishing the recording failed")
-
-    monkeypatch.setattr(rs, "_shutdown", failing_shutdown)
-    with pytest.raises(RuntimeError):
-        with TestClient(rs.app, base_url=BASE, client=("127.0.0.1", 50000)):
-            pass
-    assert not runtime.exists()
-
-
-def test_notetaker_labels_are_the_reports_neutral_labels(rs):
-    from sales_copilot.core.i18n import NEUTRAL_SPEAKER_LABELS
-
-    assert set(rs.NOTETAKER_LABELS) == set(NEUTRAL_SPEAKER_LABELS)
+    assert set(nt_i18n.NOTETAKER_LABELS) == set(NEUTRAL_SPEAKER_LABELS)
     for language, (own, other) in NEUTRAL_SPEAKER_LABELS.items():
-        labels = rs.NOTETAKER_LABELS[language]
+        labels = nt_i18n.NOTETAKER_LABELS[language]
         assert labels["self"] == labels["mic"] == own
         assert labels["prospect"] == labels["system"] == other
 
@@ -776,11 +645,11 @@ def test_state_and_level_payloads_carry_the_tap_state(rs, client, monkeypatch) -
     with client.websocket_connect("/ws", headers=WS_GOOD) as ws:
         assert ws.receive_json()["tap"] == {"state": "ok", "attempts": 0}
         ws.send_json({"action": "start", "mic": None})
-        state = _recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
-        level = _recv_until(ws, lambda m: m["type"] == "level")
+        state = recv_until(ws, lambda m: m["type"] == "state" and m["phase"] == "recording")
+        level = recv_until(ws, lambda m: m["type"] == "level")
         ws.send_json({"action": "stop"})
-        _recv_until(ws, lambda m: m["type"] == "stopped")
-    rs._jobs.join()
+        recv_until(ws, lambda m: m["type"] == "stopped")
+    jobs(rs).join()
     assert state["tap"] == {"state": "lost", "attempts": 2}
     assert level["tap"] == {"state": "lost", "attempts": 2}
 
@@ -800,7 +669,7 @@ def test_tap_events_become_lost_and_reattached_lines_in_the_transcript(rs, monke
         {"t": 85.0, "event": "no_system_audio"},
     ]
     session = _tap_session(rs, events)
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
 
     body = rs.transcribe_session_dir(session).read_text(encoding="utf-8").splitlines()[-4:]
 
@@ -814,8 +683,8 @@ def test_tap_events_become_lost_and_reattached_lines_in_the_transcript(rs, monke
 
 def test_tap_note_text_follows_the_transcript_language(rs, monkeypatch) -> None:
     session = _tap_session(rs, [{"t": 30.0, "event": "lost"}])
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
-    monkeypatch.setattr(rs, "_language", lambda: "en")
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    monkeypatch.setattr(nt_i18n, "language", lambda: "en")
 
     transcript = rs.transcribe_session_dir(session).read_text(encoding="utf-8")
 
@@ -825,7 +694,7 @@ def test_tap_note_text_follows_the_transcript_language(rs, monkeypatch) -> None:
 @pytest.mark.parametrize("bad", [None, "x", [{"event": "lost"}], [{"t": "soon", "event": "lost"}], [None]])
 def test_unreadable_tap_events_add_no_lines_and_do_not_break_the_transcript(rs, monkeypatch, bad) -> None:
     session = _tap_session(rs, bad)
-    _use_backend(rs, monkeypatch, FakeBackend(_MARKER_SEGMENTS))
+    use_backend(monkeypatch, FakeBackend(_MARKER_SEGMENTS))
 
     transcript = rs.transcribe_session_dir(session).read_text(encoding="utf-8")
 
@@ -834,4 +703,4 @@ def test_unreadable_tap_events_add_no_lines_and_do_not_break_the_transcript(rs, 
 
 
 def test_session_without_metadata_has_no_tap_notes(rs) -> None:
-    assert rs._session_tap_notes(Path(rs.OUT_DIR) / "missing", "en") == []
+    assert session_tap_notes(Path(rs.OUT_DIR) / "missing", "en") == []

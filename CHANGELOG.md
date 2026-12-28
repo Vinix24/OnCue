@@ -4,6 +4,536 @@
 
 Unreleased changes live in `changelog.d/` until the next release (see `changelog.d/README.md`).
 
+## [1.1.0] — 2026-12-28
+
+### Highlights
+
+- One Mac app with its own windows, so no browser tab is needed: the library, the settings and the first start open in the app (this section, "First start opens in a small centred app window" and "Settings open in their own window with tabs").
+- A library of recordings with search, folders, trash, import and downloads (this section, "The library now lists recording folders with counts" and "The library page has an Import button").
+- Summaries in a form you choose: short, full or action items (this section, "The library detail view lets you choose a summary form").
+- Several AI services, each with its own key, and a choice per recording (this section, "A recording started with a chosen AI service" and "The AI tab of the settings window now manages the register of AI services").
+- A first-start setup with a privacy statement and a voice test (this section, "On first start OnCue walks you through a short setup").
+- A progress bar while a recording is transcribed, and you can record again in the meantime (this section, "While a recording is transcribed" and "Record can be started again").
+- One language per recording (this section, "The notetaker now picks one language per recording").
+- Five screen languages: English and Dutch, plus German, French and Spanish in beta (this section, "Add complete German message and dashboard catalogs", "Add complete French message catalogs" and "Added Spanish translation catalogs").
+
+### Known issues
+
+- The live transcript in the Live coach goes by loudness to tell speech from silence, because the
+  speech model does not accept the app's chunks of sound there. Background noise can end up in the
+  transcript. The talk-time meter does use the speech model. The fix is planned for 1.1.1.
+
+### Added
+
+- A recording started with a chosen AI service (or "None") keeps that choice for its summaries and its post-call report.
+  A removed or less private service refuses the work instead of falling back to another one.
+- The library and the bar let you choose the AI service of a recording when it starts (or "None"); a failed change in the AI tab now shows the stored default again. The docs describe AI services.
+- The settings window gets API routes to add an AI service and to set or remove its key; answers never hold a key or submitted input.
+- The settings window gets an API to list, remove and choose AI services; answers never hold a key or submitted input.
+- On the first start the AI services register is built from the existing `.env` setting, and every start repairs `.env` against it (orphan keys, the mirrored default). A gemini default now keeps both key names in step.
+- OnCue gets a local register module for AI services (storage only; nothing reads it yet).
+- OnCue discovers installed translations, lets you choose the app and call languages, and detects the preferred language during first start. After-call transcription detects speech automatically until a call language is selected.
+- The Mac shell saves downloads through a save panel (Downloads folder as start, failures shown in an alert) and opens a file picker for file inputs.
+- First start opens in a small centred app window; persisted completion opens the bar and library. The browser keeps its setup overlay.
+- Retry checks a running runtime again after a transient readiness failure.
+- First start shows live microphone permission from the shell and offers access, retry and Microphone settings actions without a recording.
+- Added opt-in assembly, signing and smoke checks for one OnCue shell app with its Python runtime.
+- The app shows the recording consent prompt in a small window of its own, without taking focus.
+  It is meant to stay above a full-screen call; that is not yet confirmed in a real call.
+  The bar keeps its fallback prompt; the first valid answer wins.
+- Consent answers authenticate to the server; the panel ignores mouse clicks for its first half-second.
+- Groundwork for OnCue as its own Mac app: the app window for your recordings starts the engine itself. Not switched on yet.
+- Add native login-item registration for the installed OnCue Mac app, with macOS approval
+  guidance and a hidden library at login. The app setting will connect to it in a later update.
+- Cmd+, opens the settings in their own small window in the Mac app, and Cmd+K (View >
+  Search Recordings) brings the library forward and opens the recordings search.
+- The app shell shows the silence question in a small window above a call, with the server's
+  countdown and translated Keep recording / Stop now actions from `/silence`. It hides when resolved or disconnected.
+- The recording bar now answers the single autostart prompt: it sees an open prompt on connect, hears when it opens and resolves, and its Yes or No goes through the same functions as the dashboard's confirm and decline.
+- Add the optional `AUTOSTART_NAME_FROM_BROWSER_TITLE` setting (off by default): the
+  autostart question names the meeting service in the front window title of the
+  browser using the microphone, read through macOS Automation.
+- Add the optional `CALENDAR_CONTEXT_ENABLED` switch (off by default, Recording tab "Use calendar for names"): the server holds the next call items from the Mac shell in memory only.
+- On Windows a private ICS calendar link (a secret, kept in `.env`) can be stored. While "Use calendar for names" is on, it is fetched every 5 minutes (https only) and a new recording is named after the matching call.
+- On Windows a new recording is named after the matching call from the private calendar link (Teams, Google Meet, Zoom or Proton Meet link; recurring and moved events included). Only title, start, end and the call service are kept; the description, location, attendees and link are never read further or stored.
+- On Windows the Recording tab has a field for the private ICS calendar link (a password: it is stored in `.env`, never shown again and never logged), with Save and Remove. Removing or replacing the link drops the names taken from it at once.
+- With "Use calendar for names" on, a new recording is named after the matching calendar item.
+  The name is read once at the start; renaming afterwards still works and wins.
+- The Mac app reads the calendars on this Mac when "Use calendar for names" is on and hands call items (title, start, end, call service) to the server, so a new call recording is named after its calendar item. Notes, attendees and location stay in the app. The Calendars permission is asked only while the switch is on.
+- Live coach can be switched on before a call. It waits for the recording and joins it when it starts.
+- The OnCue app can show the autostart question as a macOS notification with the offered choices.
+  Off by default; turning it on in Settings is the only moment OnCue asks macOS for permission.
+- On first start OnCue walks you through a short setup: the privacy statement, a voice test
+  that also asks macOS for the microphone and call audio, and an optional AI service for
+  summaries. Recording starts after the setup is finished.
+- Add complete German message and dashboard catalogs, marked as a beta translation pending native-speaker review. Language selection follows separately.
+- Added Spanish translation catalogs, marked as beta until reviewed by a native speaker.
+- Add complete French message catalogs, marked as beta pending native-speaker review.
+- An export archive is validated completely before anything is extracted: unsafe names, links, encrypted members, zip bombs and duplicate paths are refused.
+  Caps: `IMPORT_ARCHIVE_MAX_MEMBERS`, `_MAX_FILE_BYTES`, `_MAX_TOTAL_BYTES`, `_MAX_RATIO`.
+- The library can download a recording's audio: both tracks mixed into one file, an .m4a on macOS and a .wav elsewhere. It is unavailable once the audio was removed after transcription.
+- The library detail view has a table of contents next to the summary (above it on narrow windows) and two download buttons for the transcript and the summary shown; `GET /api/sessions/{id}/summary.md?form=<id>` downloads a stored summary form as Markdown.
+- The local library API can download a stored recording's complete transcript as UTF-8 text and its summary as Markdown, with safe attachment filenames and no caching.
+- The recording detail view exports the transcript as .txt, .md and .docx and the summary as .md and .docx
+  (for the shown summary form too), and has Copy buttons for the transcript and the summary. The Word files
+  are written without a new dependency.
+- The library now lists recording folders with counts, filters by folder or unfiled recordings, and supports creating, renaming, deleting and moving through keyboard-accessible inline controls. Folder deletion keeps recordings; the running recording stays at the top of every view.
+- The library page has an Import button that adds a recording from a WAV, MP3 or M4A file, or a Fireflies JSON or Markdown transcript, and shows a translated message when the import fails.
+- On macOS the library also imports mp3 and m4a recordings: they are converted to 16 kHz mono WAV with the
+  built-in `afconvert`. The format is read from the file's first bytes, not its name. Windows stays WAV-only.
+  Set `IMPORT_CONVERT_TIMEOUT_S` to change the conversion time limit.
+- The local library API can import a Fireflies transcript as a recording without audio (`POST /api/library/import/transcript`, JSON or Markdown download). The file is judged by its content, refused with a reason code when it is anything else, capped by `NOTETAKER_TRANSCRIPT_IMPORT_MAX_BYTES` (default 20 MB), and listed as ready at once; nothing is transcribed.
+- The local library API can import a WAV recording (`POST /api/library/import`, 16 kHz 16-bit mono PCM). The file is checked by its header, capped by `NOTETAKER_IMPORT_MAX_BYTES` (default 2 GB), and queued for transcription like a finished recording.
+- Open a running recording's live view from the library in the existing Mac app window or
+  browser tab, using a click, Enter or Space. The row announces the elapsed time and keeps
+  keyboard focus during refreshes; opening it leaves recording and Live coach state unchanged.
+- The app library keeps a translated microphone warning visible until access is granted, with a button opening Microphone settings.
+- Settings open in their own window with tabs: appearance, recording, AI service, what's new and about OnCue.
+- The library detail view lets you choose a summary form (report summary, short, full, action items), shows a stored form section by section, and makes a missing one on request with progress and a clear message when it fails or another summary is running. Also fixes a slow folder read closing an open New folder form, and the list error overwriting the connection-lost message.
+- Your recordings are a table you can filter by type and search with Cmd+K; recordings without a title get one automatically, and you can rename them.
+- Deleted recordings go to a trash first; you can restore them, and OnCue empties the trash after 30 days.
+- Groundwork for OnCue as its own Mac app: a window for your recordings, without a browser. Not switched on yet.
+- The MCP bridge can list past recordings and return a recording's transcript,
+  so your own assistant can summarise it.
+  The past-recordings tools are part of Pro, like the live tools: every MCP
+  bridge tool needs FEATURE_MCP_BRIDGE (Pro or Enterprise).
+- Add a microphone-use trigger adapter with start and release debounce, app/helper
+  matching and video, browser and phone labels. Failed reads preserve the active
+  call. Connecting this adapter to the running server is a separate change.
+- Optional automatic start for the notetaker: when a call app starts using the microphone,
+  OnCue asks whether to record. Off by default.
+- Internal: OnCue can run the notetaker and Live coach in one server (`python -m oncue.server`). It is not the default yet.
+- OnCue asks "Is the call over?" when the other side has been quiet for 3 minutes while the microphone still
+  picks up sound, for example a forgotten recording of a finished Teams call. Set
+  `RECORDER_PROSPECT_QUIET_ASK_SECONDS` to change the wait; `0` switches it off.
+- The local library API can create, rename and delete recording folders, assign or unfile recordings, and filter by folder. Trashing and restoring preserve folder assignments; deleting a folder keeps every recording.
+- Check a finished notetaker session with `scripts/check_recording_integrity.py` for
+  long-call system audio dropouts, tap recovery events, and missing recording evidence.
+- A finished recording can now be summarised in a chosen form (short report, full report or action items only).
+  The result is stored next to the recording and moves to the trash and is erased with it; the report summary is unchanged.
+  The API and the library screen for it follow.
+- OnCue.app runs the speed check once in the background after the first model download and stores the result, so later starts skip it. The app only runs its bundled model, so there the check decides between live and the notetaker. When live transcription is too slow, "Live coach" and the launcher open the notetaker instead, with one line why and a way to try live anyway (`ONCUE_LIVE_ANYWAY=1`).
+- The speed check recognises a model you chose yourself: only a `WHISPER_MODEL` marked `WHISPER_MODEL_SOURCE=installer` (or written by the check) can be replaced, so a hand-typed default is kept. With mlx-whisper the speed check and the live transcriber use the configured model instead of the default repo.
+- The Mac app's Appearance settings now offer “Open OnCue at login”, with native status,
+  approval guidance and errors. This explicit choice is separate from automatic call detection.
+- After 10 minutes of silence during a coached call, OnCue asks whether to keep recording. Without an answer it stops after 2 minutes and keeps the audio.
+- Summary forms can now be listed, read and generated through the local API.
+  Generation runs as a background job, one at a time; a stored summary whose fields do not match its form is reported as corrupt instead of being served.
+- First-start system audio can be checked with a short tone and an in-memory probe; silence never shows permission as granted, and checks defer during capture.
+- While a recording is transcribed, the library, the recording view and the bar show a progress
+  bar and "about N min left", measured from the speed of that run.
+- The Windows build now includes two calendar libraries, `icalendar` (BSD-2-Clause) and
+  `recurring-ical-events` (LGPL-3.0-or-later, an unmodified separate package whose licence
+  text ships in the installer), for reading the private calendar link.
+- On Windows OnCue opens in its own Microsoft Edge app window (no tabs, no address bar). Without Edge it opens in the default browser, as before.
+- CI builds the Windows installer on a Windows runner, installs it for the current user, starts OnCue, checks `/api/status` and uninstalls it, keeping files the user added to the install folder and the user-data directory. `ONCUE_SKIP_MODEL_DOWNLOAD=1` lets that job start without fetching the speech model.
+- Windows payloads identify packaged installs with a versioned manifest and select the pinned `large-v3-turbo-q8_0` speech model in user data. The macOS model is unchanged.
+- Add a per-user Windows installer with upgrade-in-place, optional desktop shortcut and
+  preserved user data on uninstall, plus a manifest-validated build command and SHA-256 sidecar.
+- Add a Windows runtime payload builder with verified embedded Python, whisper.cpp and app-local
+  Microsoft runtime DLLs, the constrained notetaker dependencies, and a native import check.
+- The Windows starter seeds user data and first-run settings, preserves custom settings when the install moves, and starts the one server with model download progress and the default browser.
+- The Mac app now contains the license texts of OnCue itself and of all the open source software in it.
+
+### Changed
+
+- Keys of AI services are stored per service in `.env` (`ONCUE_SERVICE_<ID>_KEY`), and the default service is mirrored into the existing `.env` names under one lock. Nothing calls this yet.
+- A route follows the default AI service: the client is built from the service's own fields and key (no redirects), and the privacy ceiling, the check before every call and the PII redaction use its tier.
+- The AI tab of the settings window now manages the register of AI services: see them with their privacy tier, choose the default or none, add, remove and set keys.
+- The wizard's provider key save now goes through the AI services register: it updates the default's key or adds and defaults a service of the chosen kind, and `.env` follows as a mirror. Azure without an endpoint and Vertex without a project are refused up front, OpenAI, Groq and Gemini can no longer be added, and without a register the save is refused.
+- The OnCue executable now starts the shell by default, so the installed app starts as one app; the standalone bar for source and tarball installs is unchanged (it is asked for with `--bar-only`).
+- OnCue's own Mac app finds the one server through its single endpoint file and no longer looks at the old run files; a start at login opens no window.
+- In the app, Record in the library starts recording in the bar with both audio meters.
+  The bar stays visible while recording, paused or disconnected, then hides after Stop;
+  the library shows transcription progress. Browser links and the standalone bar are unchanged.
+- The macOS app is one app: the .dmg always ships the native shell, with no browser tab or separate recording bar process.
+- OnCue.app opens straight in the transcription module: the recordings list with a Record button and the recording bar, with no start dialog. A **Live coach** button in that window switches to the dashboard, and the dashboard's **Transcription** button switches back. Switching waits while a recording, a transcription or a call is running, so nothing is lost.
+- The autostart prompt now asks the choice between notes and notes with the assistant on every surface: the dashboard and the consent window show one button per offered layer plus No, and the recording bar can pick the assistant too. A plain Yes never starts the assistant, and the bar's `layer` is checked against the two known layers before the same start the REST route uses.
+- The recording bar has a close button that quits OnCue, and its quit questions follow the app language.
+- Internal: the localhost and privacy checks also cover the new one-server package.
+- CI runs the public export (all four gates) on every push to main, so an export-only failure shows up before the release build.
+- Full test runs are serialized on one machine with a file lock
+  (`scripts/with_full_test_lock.py`), used by both `scripts/ci.sh` and the
+  GitHub CI pytest step. A second full run waits for the first one to finish;
+  set `ONCUE_FULL_TEST_LOCK` to move the lock file.
+- The Windows smoke and installer checks run weekly and by hand (including before a release),
+  no longer on every pull request or push.
+- Internal: Live coach can join and leave a running notetaker recording without restarting it; the silence auto-stop stays off for the rest of that recording once the layer was on. Not reachable from the app yet.
+- Internal: Live coach checks setup, model, licence and your privacy setting before it joins a recording. Not reachable from the app yet.
+- Live coach switches on and off inside the app without a restart. After 10 minutes of silence during a coached call, OnCue asks whether to keep recording.
+- With strict consent on, OnCue refuses to start a recording without a recorded Yes.
+- The record question reminds you that the others must agree.
+- The silence window says the recording stops when the timer reaches 0.
+- Internal: the notetaker's recording engine can take a phone call as the other side, with the same licence check as Live coach. Not switched on yet.
+- The permission step of the first start shows one block per permission with only the buttons that fit its state.
+- A summary that cannot be made is explained in readable text, with room above the button.
+- The AI service choice next to Record looks like the other buttons and shows its full text; the bar says "No AI".
+- Internal: the first-start routes moved into the notetaker package. Nothing changes for you.
+- The library page now shows the AI service choice as a small labelled control next to Record, preset to the default from Settings, instead of a full-width select under the heading.
+- The empty library explains how to start a recording, and a disabled Record button says why.
+- Plainer texts in settings and the menu, and each AI service shows where it runs.
+- The settings window can no longer be emptied with × or Escape.
+- Legacy sessions can now be trashed and restored. Permanent deletion and expiry erase linked session data, retaining failed entries for retry.
+- Live coaching is in Dutch until you choose a call language. `DEFAULT_CALL_LANGUAGE`
+  (`en`, `nl` or `de`, default `nl`) changes that default. A `CALL_LANGUAGE` in `.env`
+  without `CALL_LANGUAGE_SOURCE=user` no longer counts as a choice.
+- Internal: Live coach's transcription, talk time and reports can listen to the notetaker's recording. Nothing changes for you yet.
+- `scripts/build_dmg.sh --local-test` builds a test .dmg that is signed with the Developer ID and
+  smoke-tested on the signed app under Hardened Runtime, but not signed, notarized or stapled. The
+  file is named `OnCue-<version>-arm64-local-test.dmg` and `scripts/release_dmg.sh` refuses it, so
+  a test build cannot be mistaken for a release. `--dry-run-plan` prints the steps for the given
+  flags and environment without building anything.
+- The recordings pages have the same look as Live coach and an app menu;
+  Pro features show with a lock in the menu.
+- The notetaker keeps its two WAV tracks by default. Set `NOTETAKER_KEEP_AUDIO=false`
+  to delete them after `transcript.md` has been written; metadata and the library record
+  the removal.
+- Notetaker WAV files and session folders are explicitly owner-only (0600/0700), also
+  after start-up recovery.
+- The `DATA_RETENTION_DAYS` sweep now also removes notetaker session folders older than
+  the window, except sessions that are still recording or waiting for transcription.
+  Each removed folder writes one content-free `purge` line (reason `retention`) to the
+  local audit ledger before it is deleted; a folder's timestamp is compared using the
+  UTC offset valid on that folder's date, so a daylight-saving change cannot purge it
+  an hour early.
+- Every WAV deletion made by `NOTETAKER_KEEP_AUDIO=false` writes one content-free
+  `audio_removed` line (session id and file names only) to the same local audit ledger.
+- Internal: the notetaker's server code moved into the OnCue package. Nothing changes for you.
+- Internal: the notetaker's routes are served from the OnCue package. Nothing changes for you.
+- New OnCue logo: the O now carries a conductor's baton from its centre, so it reads as an O and a Q.
+- OnCue's login item now starts the one server. Installing this version removes the old login item.
+- OnCue now runs as one program on port 8760 for both the notetaker and Live coach. If you open
+  it by its old address on port 8780, use http://127.0.0.1:8760/ instead.
+- Internal: the notetaker and Live coach share one state object. Nothing changes for you.
+- Live coach now writes one report per recording, also when you switch it on and off, and a stop always saves the transcript before the report.
+- OnCue has a lighter, fresher look: one palette for all pages, with a graphite dark mode.
+- The public export no longer ships internal references: private design-note
+  paths, internal decision phrasing, Dutch developer comments and local tooling
+  remarks are removed or translated.
+- `scripts/export_public.sh` gains a fast content gate before GATE 1, runs its
+  pytest stage through `scripts/with_full_test_lock.py`, cleans up its
+  temporary export folder on exit, and its `--selftest` covers the new gate.
+- OnCue now keeps its data in `~/Library/Application Support/OnCue`. An existing
+  `SalesCopilot` folder is moved there on first start and its settings are renamed to `ONCUE_*`;
+  the `SalesCopilot` folder is never deleted. When both folders exist and `OnCue` is unused and
+  holds no recordings while `SalesCopilot` does, the empty `OnCue` is set aside as
+  `OnCue.unused-<time>` and `SalesCopilot` moves in its place; an empty `OnCue` next to a
+  `SalesCopilot` still in use leaves both alone and uses `SalesCopilot`; otherwise `OnCue` is used.
+  The folder stays put while an older OnCue still runs, and two launches never move it at once.
+- Settings are now called `ONCUE_*` (for example `ONCUE_LICENSE`, and `ONCUE_CERT_ID` and
+  `ONCUE_NOTARY_PROFILE` for a build). The old `SALES_COPILOT_*` names still work for one release
+  and log a deprecation warning.
+- The Python package, the project and the command are now called `oncue`. The old command
+  `sales-copilot` is gone: use `oncue start`, and `python -m oncue` for the server. Reinstall
+  an existing install so the new command and module are in place. If you registered the MCP bridge, register it again with
+  the new module name `oncue.mcp_bridge`: it is started with `python -m oncue.mcp_bridge`.
+- The notetaker's recording engine can now share its audio with other parts of OnCue while it records. Nothing changes for you yet.
+- Notarization keeps polling `notarytool info` after the submit wait times out instead
+  of stopping the release. Poll every `ONCUE_NOTARY_POLL_SECONDS` (default 300)
+  until final or `ONCUE_NOTARY_MAX_WAIT` (default 4h).
+- Release notes and the install templates point to
+  https://github.com/Vinix24/OnCue/issues instead of a private e-mail address.
+- Each recording now gets a unique id, so two recordings started in the same second never mix.
+- The app smoke test now transcribes a planted recording and waits for real words, not only for
+  `/status` and the start page. `scripts/build_dmg.sh` runs it on the signed app before the `.dmg`
+  is made, so a crashing app no longer becomes a release and no longer waits through notarization.
+  `SMOKE_TRANSCRIBE=0` turns the transcription stage off, `SMOKE_MODEL` points at the whisper.cpp
+  model (a missing model fails, it is never downloaded), `SMOKE_RECORD=1` records a real session on
+  a permitted Mac, and `ONCUE_SKIP_SMOKE=1` skips the smoke in the build with a loud warning.
+- Source-built Mac launchers open the library directly and reuse the running server without a restart question.
+  Choose note-taking or Live coach inside the app. The `dashboard` and `record` launcher arguments,
+  speed-based mode question, and `ONCUE_LIVE_ANYWAY` override have been removed.
+  The one server manages the recording bar and still honors `BAR_HOTKEY`.
+- The recordings trash now follows the retention policy: recordings expire at the earlier
+  of 30 days after deletion and their own retention deadline. Client retention settings
+  override the global setting; without a deadline, the trash keeps its 30-day limit.
+- The trash actions stay inside the window, the download rows line up, and the settings window
+  gets a heading and a width limit per tab, with a real Save button.
+- The folder actions Rename and Delete moved into a small per-folder menu.
+- The AI service list starts with "None", selected when no service is set.
+- Texts that said "this Mac" now say "this computer", because they also appear on Windows.
+- On Windows the installer now points at http://localhost:8760/ for the library and /record for recording. The notetaker profile no longer asks you to switch AI detection off.
+- The Mac app is now built with the same package versions that are tested.
+- The first start now leads you through a sound test: it says that you will hear a short tone, tells you when the sound of your Mac is off, and enables Continue after a good test of the microphone and the system audio. Skip goes on without one.
+- The app has a new look on every screen, in light and dark. The buttons and settings you know are still there.
+- In the Live coach, the two talk-time percentages now always add up to 100, and you can open an insight with the keyboard.
+- After an update the app shows its new screens right away. Before, the Live coach could keep its old screen for a while.
+
+### Fixed
+
+- The AI service choice at the start of a recording no longer stays hidden for the whole page
+  lifetime when its first read fails: saving a service in the AI tab or refocusing the window
+  retries the read and shows the list.
+- The AI service list in the settings no longer shows empty when the provider is `none` or a provider the list does not offer; Save stays enabled for None.
+- A failed call through an AI service no longer puts the server's error body in a log line or an exception: the error names the service, the status and the error type only, and no service client takes its address from the environment.
+- In the installed app, the hidden bar now stays visible while transcribing and comes forward for eight
+  seconds when a recording is done or unfinished, a start or recording fails, or it stops by itself.
+- The bar logo opens the library window instead of a browser, the record, pause and mark buttons have
+  translated accessible names, and the recording pulse stops when reduced motion is on.
+- The setup window waits 1.5 seconds during startup, avoiding a brief flash when a returning user's runtime is ready within that grace period. Startup errors still appear immediately.
+- The Mac app shell host now handles a closed ready pipe and refuses a symlinked single-instance lock file.
+- Cmd+, in the Mac app shows the settings again after Escape or the dialog's x closed them, instead of a blank window.
+- The app shows a taken port correctly when the runtime reports it and exits immediately.
+  Exit handling waits for the final output, with a one-second fallback if a descendant keeps stdout open.
+- Autostart shutdown and switching Off stop waiting after two seconds, even during a slow microphone poll. Macs without microphone detection log once and do not poll.
+- The call-detection prompt offers notes without a licence and after a licence degrades to free. The assistant still requires the autostart entitlement and an installed Live coach.
+- The autostart prompt no longer offers the Live coach on an install without the detector extra.
+- Accepting a phone-call prompt now records the caller through the call tap.
+  Video and manual recordings keep their existing audio source; the call tap retains its licence check and warnings.
+- The bar shows the Live coach state and the silence question, so a recording with Live coach on no longer stops unanswered when only the bar is open.
+- The recording bar now closes when OnCue stops unexpectedly, instead of staying on screen.
+- The app language no longer sets the language of your calls. "Language of your calls" stays on
+  "Detect automatically" until you choose one, so a Dutch call is no longer transcribed as English
+  when the app is in English. An app-written `CALL_LANGUAGE` from an older install counts as no choice.
+- Isolate chain preflight tests from inherited hub host and port settings while preserving explicit test overrides.
+- The Windows installer check no longer goes red when the artifact storage quota is full.
+  A failed upload of the diagnostic copy is ignored and the copy is kept for one day instead of seven.
+- CI limits the test job to 45 minutes and Windows smoke checks to 20 minutes,
+  preventing a hanging test from occupying the single self-hosted runner for hours.
+- CI and the pre-push gate now compile the OnCueBar app target after the Swift
+  tests, catching app compilation errors before release builds.
+- The recorder page shows "Live coach on, waiting for a recording" while the coach is switched on before a call, and the Live coach button then switches it off. A profile tightened after switching on is applied when the recording starts, and a second start no longer drops the wait.
+- The Live coach records its on decision before attaching, writes coach_layer_failed when the attach fails, and records off under the coach lock with the layer's own session; a failing audit write no longer keeps the layer on.
+- The Live coach on/off route now applies the client klant.yaml ceiling and the transcription ceiling, records an off decision, and reads the recording once.
+- OnCue asks for consent again for every recording instead of reusing an earlier Yes, and the call prompt starts Live coach only when you choose it.
+- Detections now respect the phase of the call: low-confidence matches in the first two minutes (small talk) are dampened, and scheduling talk (weekdays, parts of the day, clock times, "next week", English and Dutch) can no longer produce buying signals or timing/authority objections. Confident detections in the opening always pass. The same rules gate both the local (embedding) detector and, when a cloud LLM is configured, the window classifier's detections. Thresholds and patterns live in config/phases.yaml; every suppression is logged at debug level and counted.
+- The packaged macOS app no longer crashes on its first transcription.
+- `docs/INDEX.md` no longer links to the technical design document, which the
+  public export keeps private. GATE 4 of the public export resolves again and
+  `scripts/build_dmg.sh` builds from a clean main.
+- The email capture (`/api/v1/license/request`) no longer mints a legacy `SC-` key that the verifier rejects since 2026-09-01: it records the lead and says that the free version needs no key and that Pro keys come from the website. The startup grace message and the dashboard license banner and modal no longer send users to the email capture for a key.
+- The Pro link in the dashboard and in the Python license messages now points to the live Pro page at https://vincentvandeth.nl/oncue (previously a parked domain).
+- Saving two settings quickly no longer loses one of them.
+- Internal build fix: the public export passes its content gate again, so a `.dmg` can be built.
+- The public export leaves out the MCP recordings test, so the export build no longer stops on a missing `oncue.mcp_bridge` module.
+- The first-start card no longer lets you continue while system audio is being checked, and no longer reports a failed check before you have checked.
+- First start no longer downloads the speech model twice: a missing whisper.cpp GGML model (binary present) no longer falls back to mlx-whisper unless its weights are already cached (OI-133).
+- The one server removes a leftover first-start voice-test recording when it starts.
+- The voice test in the first start can be skipped and leaves no recording behind.
+- The download status in the first start no longer jumps.
+- The system audio row on the first-start card shows its text again instead of a bare key ("not checked yet", "checking...").
+- After an upgrade from 1.0.0 the app showed raw text keys (such as `menu.recordings`) instead of text, and kept the old detection settings from the first install. The text and the product files (pain points, objections, opportunities, their responses, conversation phases, the list of AI models, the model prices and the sample call) now always come from the app itself, not from a copy made at the first install.
+- A damaged language file no longer stops the language list and the pages that use it.
+  OnCue skips the damaged file and logs a warning; English remains required.
+- Two overlapping saves in the Recording settings tab can no longer leave `NOTETAKER_KEEP_AUDIO` in `.env` different from the value the running app uses.
+- With Keep audio off, OnCue now waits until the Live coach report has read the recording before it removes the audio.
+- The library waits for its translation catalog before filling the type filter, column headers, and other initial labels, so slow catalog loading no longer leaves raw translation keys on screen.
+- A corrupt, symlinked or unknown-version folder index no longer breaks the library list and the recording detail: they answer without folders and flag `folders_unavailable`, while folder changes still refuse so the file is never overwritten.
+- In the recordings table the "…" menu button stays in its own cell, the row lines no longer break, and the Dutch table fits the default window.
+- The Live coach button in the library now opens the coach screen, and **Open coach screen** leads
+  back to it while the coach stays on.
+- Start Call on the coach screen now starts a recording with the Live coach attached, or attaches to
+  the running one. The coach screen also shows a recording that started from Record.
+- Detection payloads now carry an explicit `response_locked` boolean, so the dashboard
+  styles the Pro-lock teaser from that flag instead of matching the (language-dependent)
+  teaser text.
+- `PainPointRouter` and `ObjectionRouter` default to the configured call language and
+  fall back to English, instead of always loading Dutch routes when no language is passed.
+- Answering no to the autostart question now also removes a login item that was already
+  installed, and answering yes loads it once, so the server the login item starts is not
+  stopped again straight away.
+- The installer now carries an earlier autostart opt-in over to the new login item, keeps the
+  run file of a route that is still running, and the call prompt stays armed until then.
+- The OnCue login item no longer comes back after an explicit no to autostart, a failed load of the new login item is a warning instead of a failed install, and the call prompt stays unarmed with consent tracking off on an old login item.
+- On macOS, recordings using the system default microphone check for changes at most once per second
+  and follow a newly selected headset after a one-second debounce. If the headset disconnects, recording
+  continues on the new default. Switching gaps are filled with silence to keep the recording aligned.
+  Other platforms keep their existing microphone behavior without live default checks.
+- Recordings started from an accepted autostart prompt finish when all call apps release the microphone, keeping the audio and report. Manual recordings keep running, and failed microphone reads do not count as release.
+- The menu bar and window titles of the Mac app now follow the app language.
+- The notetaker now transcribes a stopped recording with the mlx-whisper and
+  Groq backends too, so it keeps working when whisper.cpp is unavailable and
+  WHISPER_BACKEND selects Groq. Groq uploads above its file-size limit are split
+  into chunks with offset timestamps.
+- Live mlx-whisper transcription and the report's post-call re-transcription now
+  follow `WHISPER_MODEL` through the existing alias table instead of a hard-coded
+  model, and the notetaker logs once which backend transcribed a session.
+- The notetaker now picks one language per recording when you did not choose one. A Dutch meeting is
+  no longer partly translated into English on the weaker track. With mlx-whisper or Groq the default
+  call language (Dutch) is used.
+- A recording where one track is silent (a muted microphone or no system audio)
+  no longer aborts the notetaker transcription of the whole session. The silent
+  track contributes no segments and the other track still writes `transcript.md`.
+  Only a fully silent recording still ends without a transcript and keeps its audio.
+- `oncue start` starts OnCue, as the README and INSTALL describe.
+- The app's server serves the first-start setup again: the privacy card, the voice test,
+  the AI-service form and Done no longer fail with "not found".
+- A recording does not start while the speech model is still downloading; the bar shows why.
+- When an older OnCue still runs or a second one server is started, the app now says so in a dialog (and the shell gets one `ONCUE_START_REFUSED:` line) instead of closing without a word.
+- The one server's `/api/config` carries the app version again, so the Settings window's About and What's new tabs show it.
+- A client's privacy setting can no longer loosen the stricter privacy choice made for a call.
+- A call prompt answered Yes before the speech model is ready or first-start setup is complete
+  now expires without accepting consent or starting a recording, so the next call can prompt again.
+- If recording refuses after consent is accepted, the prompt's accepted outcome is corrected to expired,
+  the refusal is audited and the monitor returns to idle so it can prompt again.
+- A licence state cached before the rename is still honoured.
+- Record can be started again while the previous recording is still being transcribed, in the bar and in the library; the new recording's transcription waits behind the first.
+- The main recorder now honors `WINDOWS_ENDPOINT_FOLLOW` and `AUDIO_WASAPI_ENDPOINT_NAME`,
+  matching the standalone modules. Endpoint follow remains off by default.
+- Server: audio and the trash guard stay until a late Live coach report is really done; recovery queues a finished-but-unqueued folder on Windows, keeps `.recording` when the pending marker cannot be written, and clears `.report-pending` leftovers at start.
+- Retention CLIs now erase expired trash and its linked data using the app's trash sweep, preserve unexpired trash and dry runs, and continue after a bulk session failure while reporting its ID, failure count and a non-zero exit status. Ordinary retention passes now skip trashed sessions, and a session whose erasure failed keeps its folder for the next run.
+- OnCue runs the `DATA_RETENTION_DAYS` retention sweep at every start again, in the background.
+  A recording that is still running or waits for transcription is never removed.
+- The license revocation check now phones the deployed Cloudflare Worker at
+  `https://license-worker.vincentvandeth.workers.dev` instead of the parked
+  `license.salescopilot.app` domain, which answered NXDOMAIN and made every Pro
+  and Enterprise key lose entitlement after the 24-hour grace window. Release
+  builds still cannot override the endpoint; the dev-build
+  `ONCUE_LICENSE_CHECK_URL` override is unchanged.
+- Requests to the license worker and the central audit now send
+  `User-Agent: OnCue/<version>`; Cloudflare rejected Python's default agent with
+  HTTP 403, which made every check fail (a 403 is logged once, never a revocation).
+- The running server detects macOS calls by microphone use, asking once per call. Opening a browser or meeting app alone no longer prompts. The autostart setting starts and stops detection; Off also withdraws an open question.
+- Script tracking finds its script file in the packaged app.
+- OnCue starts on the default Windows install, which has no detector extra. The notetaker's
+  autostart prompt still starts a recording; Live coach is not offered and the coach status
+  reports `available: false`.
+- The Mac setup permissions card no longer repeats the system-audio test tone every five seconds. The check and try-again buttons and returning to the app still check system audio.
+- OnCue.app now carries the four fixed clips the first-start speed check measures, so the check
+  can actually run in the packaged app and route a too-slow computer to the notetaker. A missing
+  clip is one log line and no longer uses up one of the three attempts.
+- The Mac setup permissions card silently refreshes microphone access every five seconds while visible. System-audio tone checks run only on request or native app activation after a prior check or opening its Settings pane. Rechecks follow revocations and new grants, and show checking without probing during a recording.
+- Live coach waits for the first speech on either track before counting silence. It still
+  asks whether to keep recording after 10 minutes of silence and stops after 2 minutes
+  without an answer. The note-taker's automatic stop stays unchanged.
+- The silence question ignores clicks for half a second after it appears, preventing accidental answers while clicking in another window. Showing it again restarts the wait, using the same guard as the consent panel.
+- The app smoke test (`scripts/smoke_app.sh`) now explains a failed wait: its diagnostics print
+  whether the app process is alive, the process tree with state, the listeners on the port and
+  the last curl error, so a missing `/status` no longer hides why. The fake app used by the tests
+  writes a start line and a listening line to the app log.
+- The CI test job can be dispatched on a chosen runner label (`workflow_dispatch` input
+  `runner`); normal push and pull-request runs keep using the `CI_RUNNER` default.
+- The fake app in the smoke tests binds without `socket.getfqdn()`. `http.server.HTTPServer`
+  resolves the bound address there, and on a GitHub-hosted macOS runner that reverse lookup
+  stalls past the timeout with the socket bound but not listening, so the tests failed on
+  hosted runners only. A regression test refuses the lookup and shows the server still starts.
+- The app smoke now stops the app's whole process tree when the app ignores SIGTERM, so no
+  child of the copied app keeps running after the smoke ends.
+- The app smoke test no longer fails on a `/var` versus `/private/var` path spelling when it
+  checks that the runtime is a child of the shell, so the signed build reaches the .dmg step.
+- The app build no longer fails its smoke test when the first launch of a freshly signed `OnCue.app` is slow: the `--shell-version` check waits up to 60 seconds (`SMOKE_SHELL_VERSION_TIMEOUT`) instead of 5, reports a timeout as one `FAIL` line, and prints how long the call took.
+- The first-start speed check also runs when OnCue.app starts in **Live coach**
+  mode. Live coach fetches the speech model itself, and the check waits for it
+  in the background, so a computer that is too slow for live transcription is
+  routed to the notetaker there too. The check still runs at most once, also
+  when both modes run at the same time.
+- The recorder's "system default" microphone now stays the system default; the saved microphone applies only when a start message names no microphone.
+- Under strict consent, a recording whose consent record cannot be stored is now removed instead of
+  kept and transcribed; it counts as never started.
+- Summary without an AI service answers `no_ai_service` (409, no job) and the recording view offers to set one up; the settings window can open on a given tab.
+- A recording or call that starts while OnCue switches between the transcription
+  module and Live coach is refused with a message instead of being cut off.
+- The Mac app's first-start system audio settings button opens Privacy & Security > Screen & System Audio Recording.
+- Tests no longer leave an empty message catalog in the cache after a fake frozen app, which made later tests see raw message keys.
+- The test suite no longer reads or writes the repository's `data/cases.db`: every test gets its own case database path, and the session fails if a test creates the repository file.
+- In the Mac app, transcription no longer fails with a `UnicodeDecodeError` on Dutch text with accents: subprocess output is decoded as UTF-8, and the app bundle sets `PYTHONUTF8=1`.
+- The Markdown transcript export no longer shows a backslash before a numbered paragraph.
+- Silence no longer produces invented lines such as "Thank you." in the transcript. A silent track
+  is not transcribed (`TRANSCRIBE_SILENT_TRACK_PEAK_DBFS`, default -60), and on the other side's
+  track a line on a quiet stretch is dropped (`RECORDER_AUTOSTOP_PROSPECT_DB`). Lines from your
+  own microphone are never dropped this way.
+- A recording that waits for transcription while the speech model is still missing (first-start
+  download running or failed) now waits for the model and is shown as waiting, instead of being
+  marked failed and dropped from the queue (OI-140).
+  The wait looks at the model file the transcriber loads (`WHISPER_CPP_MODEL_PATH` or
+  `WHISPER_MODEL`), and the recording bar keeps Record disabled while the model is not ready.
+- The retention cron job now expires the 30-day trash even when `DATA_RETENTION_DAYS=0`.
+  A trash entry that cannot be erased is reported by id, stays in the trash for the next
+  run, and makes the purge commands exit non-zero.
+- The purge commands wait a bounded time for a locked data file and then fail with one line
+  instead of a traceback; an `OSError` on `--session-id` and `--email` is reported the same way.
+  A symlinked trash folder stops the run before anything is deleted.
+- The recordings trash now empties after 30 days in the app server too, shows when it cannot load, only takes notetaker recordings, and no longer blocks deleting a crashed recording.
+- The trash expiry sweep no longer deletes a recording that was restored and trashed again while it ran, and one item that cannot be removed no longer blocks the rest.
+- The WASAPI no_tap outage test now waits on the reader thread reaching the
+  post-grace re-open instead of polling a state that only exists for
+  microseconds, so it no longer depends on thread interleaving or machine load.
+- The CI workflow resolves one effective runner for the job, so a manual
+  `-f runner=self-hosted` run on a repo whose `CI_RUNNER` is not self-hosted
+  runs the self-hosted setup only instead of both setups.
+- The recorder tap-watchdog threshold test pumps just past the 30 s boundary
+  instead of exactly on it, because `(t0 + 32) - (t0 + 2)` can round a few ULP
+  below 30.0 on some hosts.
+- The What's new tab works in an installed app, and shows "Nothing to show" when the changelog is missing.
+- On Windows, the loopback now notices a changed default output within 2 seconds instead of 30, so a call that moves to other headphones is no longer lost for up to 30 seconds.
+- The Windows app no longer exits at start on a fresh install: the launcher now creates and
+  seeds the user-data folder before it loads the server, instead of at import time.
+- On Windows a rooted path such as `\tmp\x` no longer passes the relative-path check.
+- OnCue starts on Windows: the one-server lock and the speed-check lock no longer import `fcntl`.
+- Preserve user-added files in the Windows install folder on uninstall and disable
+  runtime bytecode writes. Limit upgrade close prompts to executables and native libraries.
+- An audit record or lead written while `purge_session.py` rewrites the file is no longer lost. If the
+  file stays locked, the write fails visibly and the lead request can be retried.
+- Two audit rotations within the same second no longer overwrite each other.
+- The question to record, when a call app starts using the microphone, now shows in the Mac app and stays readable in the recording bar.
+- The Live coach and report screens no longer mix English into the Dutch texts, and the phase
+  names in the Live coach follow the chosen language. The names on the recording bar never show
+  an internal code.
+- The system audio check in the first start now says to turn on the sound of your Mac when no sound is received.
+- The system audio check in the first start now turns green when sound is received.
+- In the Mac app, the setup screen shows the presets again, and Live coach uses its list of
+  ordinary remarks again, so those are less likely to be flagged. Live coach also no longer
+  sometimes fails to warm up at the start of a call with "Please install transformers".
+- A Live coach that is refused now says why in words instead of an internal code.
+- The talk-time meter in Live coach did not work in the 1.0.0 app for Mac, and now does.
+- During a call, Start Call can no longer switch the running coach to another transcription
+  service, such as from local to cloud. It is refused, like a change of the privacy choice.
+- The microphone could keep recording for up to 5 seconds after Stop when the system audio
+  was slow to close. It now stops at once.
+- The recording bar now names the two sound tracks in your language instead of showing internal names.
+- The Mac app now closes on Cmd-Q and on SIGTERM instead of hanging after the runtime has stopped.
+- The "keep recording?" question for silence now comes only once per recording, also after a
+  question about the other side being quiet.
+- The talk-time bar in Live coach now gives each speaker their own share; it showed the other one's, also in 1.0.0.
+
+### Security
+
+- Raised the filelock floor to 4.3.0, which fixes CVE-2026-144333 to CVE-2026-144405.
+- Updated the license worker's development dependencies to clear seven npm audit
+  findings.
+- Cleared the remaining five high-severity npm audit findings in the license
+  worker's development dependencies with Wrangler 4.171.0 and Workers types 5.
+  The worker's runtime code is unchanged.
+- The dependency audit accepts two advisories in code OnCue does not run or use:
+  CVE-2026-145808 (`transformers serve`) and CVE-2026-137940 (pillow `ImageMath`).
+
+### Removed
+
+- The separate notetaker server on port 8780 is gone. The launcher and the stop script start and stop the one OnCue server on port 8760.
+- The old notetaker runner `scripts/record_server.py` is gone; the one server (`python -m oncue`) serves the notetaker routes.
+- The route switch between the notetaker and Live coach is removed: Live coach is a toggle inside the one server.
+  OnCue refuses to start while an older OnCue is still running and says how to stop it.
+
+### Documentation
+
+- ADR-010 and ADR-011 no longer point at internal plan files, so the public export passes its content gate.
+- ADR-012 fixes the Windows installer payload, app-local runtime, data and model paths, upgrades, release route and acceptance gate before implementation.
+- The public autostart docs (features, FAQ, licence contract, ADR-007, functional spec, config) now describe microphone-use detection, the free question and notes layer, the Pro assistant layer, the stop on microphone release, the opt-in notification and browser-title naming as merged.
+- README, install guide, known issues and feature list describe 1.1.0, with a "What's new" section.
+- `scripts/library_screenshots.py` takes the library pictures from invented recordings.
+- README, FEATURES, FUNCTIONAL_SPEC, USE_CASES and PRD describe the 1.0 product: the notetaker and its library, free live coaching, English default, the speed check, phase gating, AI services, the .dmg route as far as the repo builds and signs it, and Windows as experimental. FEATURES holds the one tier table; FUNCTIONAL_SPEC links to it and to PRIVACY.md. PRD carries a dated pre-1.0 note.
+- Docs: TTD section 7 no longer describes a second route or the removed record server, the Live coach condition for the assistant layer of the autostart prompt is named, and ADR-001 and ADR-002 record where their parts live in the one server.
+- New `docs/MODELS.md`: every model OnCue runs (transcription, VAD, embeddings, diarization, LLM per task), the default, the keys, what decides the choice, the measurements, the setup speed check and the known gaps.
+- `docs/CONFIG.md`, `docs/TTD.md` (model, LLM and configuration sections) and `docs/INDEX.md` brought in line with 1.0: defaults, setup payload, the full `WHISPER_MODEL` alias table including `large-v3-turbo-q8_0`, language and port keys, language labels and the missing docs.
+- The FAQ now describes 1.0: new entries for the notetaker and library, the recording bar, auto-stop, the .dmg, the speech model per Mac and AI services; the templated answers, `rg` commands and the two unrelated entries are gone.
+- `KNOWN_ISSUES.md` mentions the `.dmg` release and `INSTALL.md` says that pain-point detection needs no LLM.
+- The last 34 generic FAQ answers are replaced by real ones or removed, and five entries are new: pause and markers, system-audio warnings, custom vocabulary, per-person speaker labels, and the "Open questions" block with the PDF download.
+- TROUBLESHOOTING, SETUP_EXPECTATIONS and INSTALL_WITH_AI follow 1.0: the `.dmg` route, the first-start model download, the speed check, auto-stop, tap warnings, one server on port 8760 and the current log files. The beta tester guide is marked superseded.
+- The one-server plan and ADR-010 record one process, one port (8760) and Live coach as a
+  layer on one recording, including the layer consent contract, the collision-safe session id
+  and the 10-minute silence question.
+- The docs use the OnCue names: the data folder, the `ONCUE_*` settings and the
+  `oncue.mcp_bridge` module. If you registered the MCP bridge under the old module name,
+  register it again.
+- README and `docs/LICENSING.md` say which integrations need a commercial licence and which are free.
+- The release documentation (technical design, install guide, features, configuration, launcher README, troubleshooting and the decision records) now describes the product as merged: one server on port 8760, the Mac app shell as the main route (the browser for Windows and for starting from source), the library as the home screen with folders, trash, summary forms, import and downloads, and login startup as an explicit setting. ADR-004 points 7 and 8 are marked as superseded by the one server, and ADR-005, ADR-010 and ADR-011 carry a dated implementation status. Real-device acceptance (the signed .dmg on a clean Mac, the one server on a real Mac, Windows on hardware) is stated as pending.
+- `INSTALL.md` now leads Windows users to the unsigned `OnCue-<version>-x64.exe` installer, with plain notes on
+  SmartScreen, antivirus alerts and checking the `.sha256` file. The `install.ps1` route moved under a
+  developer heading. `docs/WINDOWS_TESTPLAN.md` has a protocol for the installer.
+- Mark Windows support as preview with Mac as the main platform and a signed Windows installer planned.
+  Document the IDP.Generic antivirus alert, genuine-script checks and recovery, plus Phone Link headset and re-pairing advice.
+- The README now says that the notetaker uploads the recorded tracks to Groq when `WHISPER_BACKEND=groq` is set.
+
 ## [1.0.0] — 2026-11-20
 
 ### Highlights
@@ -720,17 +1250,17 @@ post-ASR transcript normalization layer.
 - feat(release): calltap binary-gating besluit — ADR Accepted (optie C + soft-gate-nudge), bin/audiotee uit git-tracking, README Sales Pro notitie voor telefonie-capture
 
 - feat(dashboard): whisper.cpp als standaard transcript-backend, medium-dropdown (prospect_source per gesprek: Teams/Meet of Telefoon), cache-bust v1.1.0 (PR-V3-UI-MEDIUM)
-- docs(analyse): refactor-kaart (`claudedocs/2026-06-06-REFACTOR-KAART.md`, 9 bevindingen met file:regel + S/M/L + gefaseerde volgorde t.o.v. fresh-repo) + ADR calltap pro-gating (`claudedocs/ADR-CALLTAP-PRO-GATING.md`, drie opties + AGPL-weging, aanbeveling C binary-gating) (PR-V3-DEEPDIVE)
+- docs(analyse): refactor-kaart (9 bevindingen met file:regel + S/M/L + gefaseerde volgorde t.o.v. fresh-repo) + ADR calltap pro-gating (drie opties + AGPL-weging, aanbeveling C binary-gating) (PR-V3-DEEPDIVE)
 - docs(roadmap): V3.3 — telefonie-doorbraak, security verified, release-pad herzien (V3.2 gearchiveerd)
 
 - chore(hygiene): .gitignore aangevuld (*.bak-*, excalidraw.log, .env.verify*, data/tmp/) + calltap experiment WAVs verwijderd uit data/tmp/ (PR-V3-DOCS-C)
 
 - docs: actualiseer naar stand 2026-06-05 — ARCHITECTURE.md (calltap drie-routes + security F01-F04), INTEGRATIONS.md (Vertex AI, Groq quota, whisper.cpp recommended, mlx known issue), FAQ.md (calltap, dashboard file://, mlx issue), README.md (status, PROSPECT_SOURCE config, roadmap), INDEX.md (PR-V3-DOCS-A)
 - feat(audio): `PROSPECT_SOURCE=audiotee_call` capture-route voor telefonie (PR-V3-CALLTAP-INT). Nieuwe `CallTapStream` (`src/sales_copilot/audio/calltap.py`) tapt de prospect-audio van een telefoongesprek (iPhone-relay/FaceTime) dat de virtuele audio-devices omzeilt: `pgrep avconferenced` → PID → AudioTee-subprocess `--include-processes <pid> --sample-rate 16000`, stdout-chunks door hetzelfde `AudioStream`-protocol als `BlackHoleStream` (recorder, talk-time VAD en `check_streams_liveness` consumeren het onveranderd). `PROSPECT_SOURCE` (env-default `blackhole`) is de schakelaar, ook per gesprek overschrijfbaar via het start_call-config-veld `prospect_source`; bestaand Teams/Zoom-gedrag via BlackHole verandert niet zonder expliciete keuze. Procesbeheer: supervisor-thread start/stopt de subprocess netjes (geen zombies), stderr → `logger.debug`, crash → één re-resolve + tap-herstart, daarna `audio_warning` (zelfde coaching-kanaal als de liveness-check), nooit de orchestrator omlaag. PID-resolutie-fout (geen `avconferenced`) of ontbrekende binary → `audio_warning` + gedegradeerde stilte, geen crash. Nieuwe env-vars `PROSPECT_SOURCE` + `CALL_PROCESS_NAME`. Docs: `docs/SETUP_EXPECTATIONS.md` sectie "Telefoongesprekken (iPhone-relay)". Bekende grens: een idle `avconferenced` levert stille-maar-lopende chunks, dus de chunk-tellende liveness-check waarschuwt alleen bij volledig ontbrekende audio, niet bij stilte-tijdens-verbinding.
-- feat(experiment): `scripts/experiment_call_tap.py` — standalone meetscript dat tijdens een actief telefoongesprek de AudioTee Core-Audio-tap (macOS 14.2+) op kandidaat-processen richt (`FaceTime`, `Phone`, `avconferenced`, `callservicesd`, `coreaudiod` + system-wide referentie) en per kandidaat 10s opneemt naar `data/tmp/calltap_<proc>.wav` (16kHz mono int16). Meet RMS + peak op int16-schaal (drempels: RMS > 500 = call-audio, < 100 = stilte) en schrijft een tabel-rapport naar `data/tmp/calltap_report.txt` met integrale `audiotee --help`. Beantwoordt nuance #10 uit `claudedocs/2026-06-05-deepresearch-telefonie-audio-capture.md` empirisch: tapt de huidige AudioTee-build telefonie-audio? Non-invasief (read-only taps, geen device-claim) — veilig naast een actieve copilot-server. Per-proces timeout 15s, totale runtime < 2,5 min. Geen wijzigingen aan `src/sales_copilot/`. Dry-run rapporteert correct RMS 0 + diagnostische stderr-note (`error: Failed to translate process IDs to audio objects` voor idle FaceTime/coreaudiod) (PR-V3-CALLTAP-EXP).
+- feat(experiment): `scripts/experiment_call_tap.py` — standalone meetscript dat tijdens een actief telefoongesprek de AudioTee Core-Audio-tap (macOS 14.2+) op kandidaat-processen richt (`FaceTime`, `Phone`, `avconferenced`, `callservicesd`, `coreaudiod` + system-wide referentie) en per kandidaat 10s opneemt naar `data/tmp/calltap_<proc>.wav` (16kHz mono int16). Meet RMS + peak op int16-schaal (drempels: RMS > 500 = call-audio, < 100 = stilte) en schrijft een tabel-rapport naar `data/tmp/calltap_report.txt` met integrale `audiotee --help`. Beantwoordt nuance #10 empirisch: tapt de huidige AudioTee-build telefonie-audio? Non-invasief (read-only taps, geen device-claim) — veilig naast een actieve copilot-server. Per-proces timeout 15s, totale runtime < 2,5 min. Geen wijzigingen aan `src/sales_copilot/`. Dry-run rapporteert correct RMS 0 + diagnostische stderr-note (`error: Failed to translate process IDs to audio objects` voor idle FaceTime/coreaudiod) (PR-V3-CALLTAP-EXP).
 - fix(audio): re-enumerate PortAudio devices at session start + mic/prospect stream sanity check (PR-V3-AUDIO-DEVICE-FIX). `sd._terminate()`/`sd._initialize()` runs once before stream-open when no streams are open (Bluetooth A2DP↔HFP flaps left stale device indices pointing at dead CoreAudio objects, causing `-10851 Invalid Property Value` and segfaults on end-call→start-call). Stream teardown now swallows dead-device exceptions on `stop()`/`close()` so they never escape to the orchestrator. After warmup the transcriber checks each stream for liveness within 2s; a silent stream broadcasts `{"type":"audio_warning","stream":"self|prospect",...}` on the coaching channel instead of hard-failing the call.
-- docs(security): git-history scan rapport `claudedocs/2026-05-20-git-history-scan.md` (PR-V3-SEC-HISTORY) — 5 scan-categorieen op 862 commits, 22 gitleaks-hits geverifieerd, 6 echte secrets gevonden (GitHub PAT, Perplexity, Brave, n8n JWT, License/Audit HMAC + Shutdown Token in commit 080f020 van vandaag, SEOcrawler dev key). Verdict: **REQUIRES_FRESH_REPO**. Kant-en-klare squash + revoke-commands meegeleverd. 996 `.venv/`-files in commit 3293461 bevestigd als bloat (geen extra secrets).
-- test(security): integration tests `tests/integration/test_pii_pre_llm_e2e.py` for F01 PII-pre-LLM redactie — 6 nieuwe tests die met BSN + IBAN payload bewijzen dat `DetectionPipeline.process` én `WindowClassifier._call_model_sync` geredacteerde tekst naar router/LLM sturen. Verificatie-evidence in `claudedocs/2026-05-19-sec-verify-evidence.md` (PR-V3-SEC-VERIFY).
+- docs(security): git-history scan rapport (PR-V3-SEC-HISTORY) — 5 scan-categorieen op 862 commits, 22 gitleaks-hits geverifieerd, 6 echte secrets gevonden (GitHub PAT, Perplexity, Brave, n8n JWT, License/Audit HMAC + Shutdown Token in commit 080f020 van vandaag, SEOcrawler dev key). Verdict: **REQUIRES_FRESH_REPO**. Kant-en-klare squash + revoke-commands meegeleverd. 996 `.venv/`-files in commit 3293461 bevestigd als bloat (geen extra secrets).
+- test(security): integration tests `tests/integration/test_pii_pre_llm_e2e.py` for F01 PII-pre-LLM redactie — 6 nieuwe tests die met BSN + IBAN payload bewijzen dat `DetectionPipeline.process` én `WindowClassifier._call_model_sync` geredacteerde tekst naar router/LLM sturen. Verificatie-evidence (PR-V3-SEC-VERIFY).
 - feat(testing): replay audio fixture harness (PR-106). Adds `ReplayAudioStream` — a drop-in sync `AudioStream` implementation that replays a 16 kHz mono WAV at test speed. Adds `WebSocketEventCollector` for asserting hub events. Three test categories: synthetic smoke tests (committed, CI-safe), real-call replay tests (`@pytest.mark.audio_fixture`, skipped in CI), and a sliding-window detector e2e test with mocked `WindowClassifier` that fires `pain_point` events from injected Dutch transcripts. Adds `docs/REPLAY_TESTING.md` and registers `audio_fixture` + `live_llm` pytest markers.
 - feat(detector): sliding-window + multi-task LLM classification (PR-105). Replace per-fragment embedding + single-task LLM path with a `SlidingWindowBuffer` (deque of last N prospect chunks, default 5) and a single `WindowClassifier` call that returns all pain_point, objection, buying_signal, and doubt detections in one structured response. Debounces re-classification at 5 s. Phase-aware system prompt (discovery/pitch/closing). 10+ negative examples reduce false positives on backchanneling. Adds `/ws/buying-signals` and `/ws/coaching` (doubt) publish paths. Config: `DETECTOR_WINDOW_SIZE`, `DETECTOR_MIN_CHUNKS`, `DETECTOR_DEBOUNCE_S`.
 

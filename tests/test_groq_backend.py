@@ -4,8 +4,8 @@ import httpx
 import numpy as np
 import pytest
 
-from sales_copilot.modules.transcriber.backends import create_backend
-from sales_copilot.modules.transcriber.backends.groq_backend import (
+from oncue.modules.transcriber.backends import create_backend
+from oncue.modules.transcriber.backends.groq_backend import (
     GROQ_DEFAULT_BASE_URL,
     GROQ_WHISPER_MODEL,
     GroqBackend,
@@ -47,7 +47,7 @@ class _FakeAsyncClient:
 
 
 def _patch_async_client(monkeypatch: pytest.MonkeyPatch, fake_client: _FakeAsyncClient) -> None:
-    import sales_copilot.modules.transcriber.backends.groq_backend as groq_backend_module
+    import oncue.modules.transcriber.backends.groq_backend as groq_backend_module
 
     monkeypatch.setattr(groq_backend_module.httpx, "AsyncClient", lambda **kwargs: fake_client)
 
@@ -92,7 +92,7 @@ def test_create_backend_groq_without_httpx_raises_actionable_runtime_error(
     """
     monkeypatch.setenv("GROQ_API_KEY", "gk-test")
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.backends.GroqBackend",
+        "oncue.modules.transcriber.backends.GroqBackend",
         None,
     )
 
@@ -121,6 +121,13 @@ async def test_groq_backend_posts_to_correct_endpoint_and_model(
     assert call["headers"]["Authorization"] == "Bearer gk-test"
     assert "file" in call["files"]
     assert fake_client.closed is True
+
+
+async def test_groq_backend_leaves_language_out_for_auto(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict] = []
+    _patch_async_client(monkeypatch, _FakeAsyncClient(calls))
+    await GroqBackend(api_key="gk-test", language="auto").transcribe(np.zeros(16000, dtype=np.float32))
+    assert "language" not in calls[0]["data"]
 
 
 async def test_groq_backend_network_error_raises_clearly(monkeypatch: pytest.MonkeyPatch) -> None:

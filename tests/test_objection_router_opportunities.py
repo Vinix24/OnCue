@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.core.preset import load_preset
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.eval_utils import OPPORTUNITY_ROUTE_NAMES, is_objection_category
-from sales_copilot.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.core.preset import load_preset
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.eval_utils import OPPORTUNITY_ROUTE_NAMES, is_objection_category
+from oncue.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
 
 # The curated response packs are Pro content and are absent from the OSS
 # export; tests that assert on their content only run where the pack exists.
@@ -46,7 +46,7 @@ class _FakeDebouncer(PainPointDebouncer):
 
 
 def test_router_loads_only_objections_by_default() -> None:
-    config = DetectorConfig(include_opportunities=False, include_negatives=False)
+    config = DetectorConfig(call_language="nl", include_opportunities=False, include_negatives=False)
     router = ObjectionRouter(config)
 
     assert len(router.routes) == 5
@@ -55,7 +55,7 @@ def test_router_loads_only_objections_by_default() -> None:
 
 
 def test_router_loads_opportunity_routes_when_toggled() -> None:
-    config = DetectorConfig(include_opportunities=True, include_negatives=False)
+    config = DetectorConfig(call_language="nl", include_opportunities=True, include_negatives=False)
     router = ObjectionRouter(config)
 
     assert len(router.routes) == 9  # 5 objections + 4 opportunity routes
@@ -68,7 +68,7 @@ def test_router_loads_opportunity_routes_when_toggled() -> None:
 
 
 def test_router_opportunity_toggle_overrides_config() -> None:
-    config = DetectorConfig(include_opportunities=False, include_negatives=False)
+    config = DetectorConfig(call_language="nl", include_opportunities=False, include_negatives=False)
     router = ObjectionRouter(config, include_opportunities=True)
 
     assert router._include_opportunities is True
@@ -83,7 +83,7 @@ def test_opportunity_labels_are_not_objection_categories() -> None:
 
 
 def test_router_routes_readiness_signal_to_opportunity() -> None:
-    config = DetectorConfig(include_opportunities=True)
+    config = DetectorConfig(call_language="nl", include_opportunities=True)
     router = ObjectionRouter(config)
 
     match = router.classify("ik wil hier wel gevolg aan geven")
@@ -93,7 +93,7 @@ def test_router_routes_readiness_signal_to_opportunity() -> None:
 
 
 def test_router_without_opportunities_may_overmatch_readiness_as_objection() -> None:
-    config = DetectorConfig(include_opportunities=False)
+    config = DetectorConfig(call_language="nl", include_opportunities=False)
     router = ObjectionRouter(config)
 
     match = router.classify("ik wil hier wel gevolg aan geven")
@@ -110,7 +110,7 @@ async def test_detector_emits_opportunity_as_buying_signal(
     monkeypatch: pytest.MonkeyPatch,
     pro_feature_policy: FeaturePolicy,
 ) -> None:
-    config = DetectorConfig(include_opportunities=True)
+    config = DetectorConfig(call_language="nl", include_opportunities=True)
     detector = ObjectionDetector(
         config,
         WebSocketConfig(),
@@ -147,7 +147,7 @@ async def test_detector_emits_opportunity_as_buying_signal(
 async def test_detector_still_emits_objections_with_opportunities_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    config = DetectorConfig(include_opportunities=True)
+    config = DetectorConfig(call_language="nl", include_opportunities=True)
     detector = ObjectionDetector(
         config,
         WebSocketConfig(),
@@ -183,7 +183,7 @@ async def test_detector_still_emits_objections_with_opportunities_enabled(
 def test_router_loads_opportunity_routes_alongside_preset_objections() -> None:
     preset = load_preset("sales")
     router = ObjectionRouter(
-        DetectorConfig(include_opportunities=True, include_negatives=False),
+        DetectorConfig(call_language="nl", include_opportunities=True, include_negatives=False),
         objections=preset.objections,
         include_opportunities=True,
     )
@@ -200,7 +200,7 @@ def test_router_loads_opportunity_routes_alongside_preset_objections() -> None:
 def test_preset_sales_readiness_routes_to_opportunity() -> None:
     preset = load_preset("sales")
     router = ObjectionRouter(
-        DetectorConfig(include_opportunities=True),
+        DetectorConfig(call_language="nl", include_opportunities=True),
         objections=preset.objections,
         include_opportunities=True,
     )
@@ -214,7 +214,7 @@ def test_preset_sales_readiness_routes_to_opportunity() -> None:
 def test_preset_sales_price_remains_objection() -> None:
     preset = load_preset("sales")
     router = ObjectionRouter(
-        DetectorConfig(include_opportunities=True),
+        DetectorConfig(call_language="nl", include_opportunities=True),
         objections=preset.objections,
         include_opportunities=True,
     )
@@ -229,7 +229,7 @@ def test_preset_sales_price_remains_objection() -> None:
 def test_preset_acquisitie_readiness_routes_to_opportunity() -> None:
     preset = load_preset("acquisitie")
     router = ObjectionRouter(
-        DetectorConfig(include_opportunities=True),
+        DetectorConfig(call_language="nl", include_opportunities=True),
         objections=preset.objections,
         include_opportunities=True,
     )
@@ -244,7 +244,7 @@ def test_preset_acquisitie_readiness_routes_to_opportunity() -> None:
 def test_preset_acquisitie_budget_remains_objection() -> None:
     preset = load_preset("acquisitie")
     router = ObjectionRouter(
-        DetectorConfig(include_opportunities=True),
+        DetectorConfig(call_language="nl", include_opportunities=True),
         objections=preset.objections,
         include_opportunities=True,
     )
@@ -260,7 +260,7 @@ async def test_detector_in_preset_mode_emits_readiness_as_buying_signal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     preset = load_preset("sales")
-    config = DetectorConfig(include_opportunities=True)
+    config = DetectorConfig(call_language="nl", include_opportunities=True)
     detector = ObjectionDetector(
         config,
         WebSocketConfig(),
@@ -280,9 +280,7 @@ async def test_detector_in_preset_mode_emits_readiness_as_buying_signal(
 
     monkeypatch.setattr(detector, "_ensure_ws_buying_signals", _fake_ensure_ws_buying_signals)
 
-    event = await detector.process_transcript(
-        "ik wil hier wel gevolg aan geven", "prospect", 123
-    )
+    event = await detector.process_transcript("ik wil hier wel gevolg aan geven", "prospect", 123)
 
     assert event is not None
     assert event.category == "koopsignaal"
@@ -310,7 +308,7 @@ async def test_detector_emits_each_opportunity_category(
     pro_feature_policy: FeaturePolicy,
 ) -> None:
     """Every opportunity route produces a buying_signal with a real response."""
-    config = DetectorConfig(include_opportunities=True)
+    config = DetectorConfig(call_language="nl", include_opportunities=True)
     detector = ObjectionDetector(
         config,
         WebSocketConfig(),

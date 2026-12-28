@@ -17,12 +17,12 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.preset import Preset, load_preset
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import RouteMatch
-from sales_copilot.modules.detector.window_classifier import (
+from oncue.core.config import DetectorConfig
+from oncue.core.preset import Preset, load_preset
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import RouteMatch
+from oncue.modules.detector.window_classifier import (
     WindowAnalysis,
     WindowClassifier,
 )

@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sales_copilot.__main__ import _parse_call_config
-from sales_copilot.core import context_docs
-from sales_copilot.websocket import hub_core
+from oncue.__main__ import _parse_call_config
+from oncue.core import context_docs
+from oncue.websocket import hub_core
 
 
 def _write_klant_yaml(root: Path, slug: str, content: str) -> None:
@@ -400,3 +400,60 @@ class TestPrivacyGateHttpStatus:
             assert hub_core.status_state() == "waiting_for_config"
         finally:
             hub_core.reset_config_state()
+
+
+class TestStricterPrivacyWins:
+    """The caller's privacy and the client's klant.yaml ceiling: the stricter one wins."""
+
+    @staticmethod
+    def _client(tmp_path: Path, monkeypatch, privacy: str) -> None:
+        monkeypatch.setattr(context_docs, "UPLOAD_ROOT", tmp_path)
+        monkeypatch.delenv("LLM_PROVIDER", raising=False)
+        monkeypatch.delenv("WHISPER_BACKEND", raising=False)
+        _write_klant_yaml(tmp_path, "acme-corp", f"bedrijf: Acme Corp B.V.\nprivacy: {privacy}\n")
+
+    def test_caller_local_beats_client_public_and_refuses_cloud_transcriber(self, tmp_path: Path, monkeypatch) -> None:
+        self._client(tmp_path, monkeypatch, "public")
+
+        config = hub_core.extract_start_call_config({"config": {"privacy": "local", "client_slug": "acme-corp"}})
+        assert config["privacy"] == "local"
+
+        with pytest.raises(ValueError, match="acme-corp"):
+            hub_core.extract_start_call_config(
+                {
+                    "config": {
+                        "privacy": "local",
+                        "client_slug": "acme-corp",
+                        "transcript": {"backend": "groq"},
+                    }
+                }
+            )
+
+    def test_client_local_beats_caller_public(self, tmp_path: Path, monkeypatch) -> None:
+        self._client(tmp_path, monkeypatch, "local")
+
+        config = hub_core.extract_start_call_config({"config": {"privacy": "public", "client_slug": "acme-corp"}})
+
+        assert config["privacy"] == "local"
+
+    def test_client_alone_still_sets_privacy(self, tmp_path: Path, monkeypatch) -> None:
+        self._client(tmp_path, monkeypatch, "tenant")
+
+        config = hub_core.extract_start_call_config({"config": {"client_slug": "acme-corp"}})
+
+        assert config["privacy"] == "tenant"
+
+    def test_caller_alone_is_kept_without_klant_privacy(self, tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setattr(context_docs, "UPLOAD_ROOT", tmp_path)
+        monkeypatch.delenv("LLM_PROVIDER", raising=False)
+        _write_klant_yaml(tmp_path, "acme-corp", "bedrijf: Acme Corp B.V.\n")
+
+        config = hub_core.extract_start_call_config({"config": {"privacy": "tenant", "client_slug": "acme-corp"}})
+
+        assert config["privacy"] == "tenant"
+
+    def test_unknown_caller_value_is_still_refused(self, tmp_path: Path, monkeypatch) -> None:
+        self._client(tmp_path, monkeypatch, "public")
+
+        with pytest.raises(ValueError, match="privacy"):
+            hub_core.extract_start_call_config({"config": {"privacy": "bogus", "client_slug": "acme-corp"}})

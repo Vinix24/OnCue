@@ -1,14 +1,9 @@
-# Kansen / koopsignaal / readiness route-set. Live gewired in ObjectionRouter
-# wanneer INCLUDE_OPPORTUNITIES=true (default). Gedetecteerde matches worden
-# als buying_signal over /ws/buying-signals gepubliceerd.
-# Zie claudedocs/2026-07-06-kans-taxonomie.md voor de rationale per categorie.
-# Schema mirrort config/objections.yaml 1-op-1 zodat dit drop-in bruikbaar is
-# voor dezelfde semantic-router (PainPointRouter / ObjectionRouter-achtige lader).
-#
-# Categorieen volgen een verkoopgesprek-methodiek (gap, intentie, bewijs, DMU)
-# en zijn bewust DISTINCT van de bezwaarcategorieen in objections.yaml: waar een
-# bezwaar een verdedigingsmechanisme is (pushen-triggger), is een kans een moment
-# waarop de prospect zelf een gat, intentie, vraag om bewijs, of DMU-opening blootgeeft.
+# Opportunity / buying-signal / readiness route set, live-wired in ObjectionRouter
+# when INCLUDE_OPPORTUNITIES=true (default). Matches are published as buying_signal
+# over /ws/buying-signals. Schema mirrors config/objections.yaml 1:1.
+# Categories (gap, intent, proof, DMU) are deliberately DISTINCT from objections:
+# an objection is a defence mechanism, while an opportunity is a moment where the
+# prospect reveals a gap, intent, request for proof or a DMU opening.
 routes:
   - name: gap-behoefte
     utterances:

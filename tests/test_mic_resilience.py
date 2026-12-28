@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import sales_copilot.audio.capture as cap
-from sales_copilot.audio.capture import AudioConfig, MicStream
-from sales_copilot.audio.tap_health import TapAttachState
+import oncue.audio.capture as cap
+from oncue.audio.capture import AudioConfig, MicStream
+from oncue.audio.tap_health import TapAttachState
 
 CHUNK_S = 0.1  # 1600 frames at 16 kHz
 
@@ -28,7 +28,7 @@ class _FakeInputStream:
     def __init__(self, owner: _FakeSd, *, callback, device) -> None:  # noqa: ANN001
         self.owner = owner
         self.callback = callback
-        self.device = device
+        self.device = owner.default.device[0] if device is None else device
         self.started = False
         self.closed = False
 
@@ -59,9 +59,11 @@ class _FakeSd:
         self.streams: list[_FakeInputStream] = []
         self.fail_opens = 0
         self.on_start = None  # runs inside stream.start(), like an early PortAudio callback
+        self.reinits = 0
 
     def _terminate(self) -> None:
-        pass
+        self.reinits += 1
+        assert all(s.closed for s in self.streams)
 
     def _initialize(self) -> None:
         pass
@@ -91,6 +93,7 @@ def _dev(index: int, name: str) -> dict:
 def _reset(monkeypatch):
     monkeypatch.setattr(cap, "_active_stream_count", 0, raising=False)
     monkeypatch.setattr(cap, "_live_input_names", lambda: None)
+    monkeypatch.setattr(cap, "_live_default_input_name", lambda: None)
     yield
     monkeypatch.setattr(cap, "_active_stream_count", 0, raising=False)
 

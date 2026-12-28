@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.auth.license_format import (
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.auth.license_format import (
     ENTERPRISE_FEATURES,
     FEATURE_AUTOSTART,
     FEATURE_CALLTAP,
@@ -24,7 +24,7 @@ from sales_copilot.auth.license_format import (
     FREE_FEATURES,
     PRO_FEATURES,
 )
-from sales_copilot.websocket import hub_core
+from oncue.websocket import hub_core
 
 STILL_PRO = [
     FEATURE_CALLTAP,
@@ -42,8 +42,8 @@ STILL_PRO = [
 
 @pytest.fixture
 def free_policy(monkeypatch: pytest.MonkeyPatch, tmp_path) -> FeaturePolicy:
-    monkeypatch.setenv("SALES_COPILOT_DEV_TIER", "free")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+    monkeypatch.setenv("ONCUE_DEV_TIER", "free")
+    monkeypatch.setenv("ONCUE_LICENSE", "")
     monkeypatch.setattr(hub_core, "_feature_policy", None, raising=False)
     return FeaturePolicy()
 
@@ -71,8 +71,8 @@ def test_unknown_feature_is_refused_on_free(free_policy: FeaturePolicy) -> None:
 
 def test_grace_expired_keeps_live_coaching(monkeypatch: pytest.MonkeyPatch) -> None:
     """After the grace period the tool degrades to free; live coaching stays on."""
-    monkeypatch.setenv("SALES_COPILOT_DEV_TIER", "free")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+    monkeypatch.setenv("ONCUE_DEV_TIER", "free")
+    monkeypatch.setenv("ONCUE_LICENSE", "")
     policy = FeaturePolicy()
     assert policy.current_tier() == "free"
     assert policy.allows(FEATURE_LIVE_COACHING) is True
@@ -82,8 +82,8 @@ def test_grace_expired_keeps_live_coaching(monkeypatch: pytest.MonkeyPatch) -> N
 def test_coaching_broadcast_reaches_subscriber_without_license(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SALES_COPILOT_DEV_TIER", "free")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+    monkeypatch.setenv("ONCUE_DEV_TIER", "free")
+    monkeypatch.setenv("ONCUE_LICENSE", "")
     policy = FeaturePolicy()
     assert policy.current_tier() == "free"
     monkeypatch.setattr(hub_core, "_get_feature_policy", lambda: policy)
@@ -98,8 +98,8 @@ def test_coaching_broadcast_reaches_subscriber_without_license(
 
 
 def test_other_gated_channel_still_suppressed_on_free(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SALES_COPILOT_DEV_TIER", "free")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+    monkeypatch.setenv("ONCUE_DEV_TIER", "free")
+    monkeypatch.setenv("ONCUE_LICENSE", "")
     policy = FeaturePolicy()
     monkeypatch.setattr(hub_core, "_get_feature_policy", lambda: policy)
 

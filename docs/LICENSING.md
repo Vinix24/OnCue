@@ -15,6 +15,10 @@ exception is in [`../LICENSE-COMMERCIAL.md`](../LICENSE-COMMERCIAL.md). The
 Contributor License Agreement that makes dual-licensing possible is in
 [`../CLA.md`](../CLA.md).
 
+## Integrations
+
+Building an integration inside OnCue that you want to keep closed, resell or embed in your own product? That needs a [commercial licence](../LICENSE-COMMERCIAL.md). Integrations through the MCP bridge or the exports are free. Want to deploy OnCue for your clients? [Become a partner](../LICENSE-COMMERCIAL.md).
+
 ## Why AGPL-3.0
 
 The code is open. The moat is not in the code. The moat is in the curated

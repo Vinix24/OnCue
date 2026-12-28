@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import SlidesConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.detector.pipeline import PainPointEvent
-from sales_copilot.modules.slides.case_db import Case
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import SlidesConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.detector.pipeline import PainPointEvent
+from oncue.modules.slides.case_db import Case
 
 
 class _FakeWebSocket:
@@ -50,7 +50,7 @@ async def test_process_transcript_returns_none_when_no_pain_point(monkeypatch: p
     async def fail_connect(url: str) -> _FakeWebSocket:
         raise AssertionError(f"unexpected websocket connect to {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fail_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fail_connect)
 
     result = await injector.process_transcript("hello", "prospect", 1234)
     assert result is None
@@ -97,7 +97,7 @@ async def test_emits_pain_point_and_slide_control_when_case_found(
             return sockets["slide-control"]
         raise AssertionError(f"unexpected url {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("text", "prospect", 4567)
 
@@ -141,7 +141,7 @@ async def test_emits_pain_point_without_slide_control_when_no_case(
             return pain_socket
         raise AssertionError(f"unexpected websocket connect to {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("text", "prospect", 999)
 

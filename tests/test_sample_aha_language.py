@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.sample_aha.player import default_sample_path, sample_path_for_language
+from oncue.sample_aha.player import default_sample_path, sample_path_for_language
 
 
 @pytest.mark.parametrize(
@@ -28,7 +28,7 @@ def test_sample_path_for_language(language: str, filename: str) -> None:
 @pytest.mark.parametrize(
     ("call_language", "filename"),
     [
-        (None, "sample-aha_en.json"),
+        (None, "sample-aha.json"),
         ("en", "sample-aha_en.json"),
         ("nl", "sample-aha.json"),
         ("fr", "sample-aha_en.json"),
@@ -42,6 +42,7 @@ def test_default_sample_path_follows_call_language(
         monkeypatch.delenv("CALL_LANGUAGE", raising=False)
     else:
         monkeypatch.setenv("CALL_LANGUAGE", call_language)
+        monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
     path = Path(default_sample_path())
     assert path.name == filename
     assert path.exists()

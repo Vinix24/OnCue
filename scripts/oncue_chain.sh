@@ -7,7 +7,7 @@
 #
 # Repo root is resolved from this script's own location (never assume
 # ~/Development/sales-copilot — this repo is cloned/worktreed in more than one
-# place). Port/host come from the app's own config (sales_copilot.core.config
+# place). Port/host come from the app's own config (oncue.core.config
 # .WebSocketConfig), never hardcoded, so a custom WS_HUB_PORT in .env is
 # respected automatically.
 #
@@ -77,12 +77,12 @@ _check_venv() {
             "cd $REPO_ROOT && ./scripts/setup.sh"
         return 0
     fi
-    if "$PYTHON" -c "import sales_copilot" >/dev/null 2>&1; then
+    if "$PYTHON" -c "import oncue" >/dev/null 2>&1; then
         STATUS_VENV="OK"
-        _report OK "1. Repo + venv" ".venv/bin/python bestaat en importeert sales_copilot"
+        _report OK "1. Repo + venv" ".venv/bin/python bestaat en importeert oncue"
     else
         STATUS_VENV="FAIL"
-        _report FAIL "1. Repo + venv" ".venv/bin/python bestaat maar kan sales_copilot niet importeren" \
+        _report FAIL "1. Repo + venv" ".venv/bin/python bestaat maar kan oncue niet importeren" \
             "cd $REPO_ROOT && ./scripts/setup.sh"
     fi
     return 0
@@ -143,13 +143,13 @@ EOF
 
 # Sets HUB_HOST/HUB_PORT from the app's own config (WS_HUB_HOST/WS_HUB_PORT
 # via .env), falling back to the app's own defaults (127.0.0.1:8760) when the
-# venv is unusable -- those are the same defaults sales_copilot.core.config
+# venv is unusable -- those are the same defaults oncue.core.config
 # .WebSocketConfig itself falls back to.
 _resolve_hub_config() {
     if [[ "$STATUS_VENV" == "OK" ]]; then
         local out
         if out="$(cd "$REPO_ROOT" && "$PYTHON" -c '
-from sales_copilot.core.config import load_env, WebSocketConfig
+from oncue.core.config import load_env, WebSocketConfig
 load_env()
 c = WebSocketConfig.from_env()
 print(f"{c.host}|{c.port}")
@@ -223,7 +223,7 @@ EOF
 
 _check_mcp() {
     local fix
-    fix="claude mcp add oncue -s user -e MCP_BRIDGE_ENABLED=true -- /bin/sh -c \"cd $REPO_ROOT && exec .venv/bin/python -m sales_copilot.mcp_bridge\""
+    fix="claude mcp add oncue -s user -e MCP_BRIDGE_ENABLED=true -- /bin/sh -c \"cd $REPO_ROOT && exec .venv/bin/python -m oncue.mcp_bridge\""
     if ! command -v claude >/dev/null 2>&1; then
         STATUS_MCP="FAIL"
         _report FAIL "4. MCP-registratie" "'claude' commando niet gevonden op PATH" "$fix"
@@ -254,7 +254,7 @@ _check_meeting_apps() {
     fi
     local candidates running=0 found="" name all=""
     candidates="$("$PYTHON" -c "
-from sales_copilot.audio.capture import MEETING_APP_CANDIDATES
+from oncue.audio.capture import MEETING_APP_CANDIDATES
 for n in MEETING_APP_CANDIDATES:
     print(n)
 " 2>/dev/null)" || candidates=""
@@ -288,7 +288,7 @@ _check_detector_default() {
     local out name value
     out="$(cd "$REPO_ROOT" && "$PYTHON" -c "
 import yaml
-from sales_copilot.core.paths import resolve_app_path
+from oncue.core.paths import resolve_app_path
 data = yaml.safe_load(open(resolve_app_path('config/presets.yaml'))) or {}
 presets = data.get('presets', data)
 if isinstance(presets, list) and presets:
@@ -334,12 +334,12 @@ _check_logs() {
     # LOG_DIR wins over the default, exactly as core/logging.py resolves it.
     logs_dir="$(cd "$REPO_ROOT" && "$PYTHON" -c "
 import os
-from sales_copilot.core.paths import resolve_app_path
+from oncue.core.paths import resolve_app_path
 print(os.environ.get('LOG_DIR') or resolve_app_path('data/logs'))
 " 2>/dev/null)" || logs_dir=""
     [[ -n "$logs_dir" ]] || logs_dir="$REPO_ROOT/data/logs"
 
-    app_log_name="$(_log_name_from_source sales_copilot.core.logging LOG_FILE_NAME)"
+    app_log_name="$(_log_name_from_source oncue.core.logging LOG_FILE_NAME)"
     [[ -n "$app_log_name" ]] || app_log_name="copilot.log"
     app_log="$logs_dir/$app_log_name"
 
@@ -368,10 +368,10 @@ print(os.environ.get('LOG_DIR') or resolve_app_path('data/logs'))
     # only trace was Claude Code's stdio capture directory, which is what this
     # check used to look at; that directory belongs to the host, not to us, so
     # it is now a secondary line and never decides the verdict.
-    # src/sales_copilot/mcp_bridge/ is excluded from the public export, so an
+    # src/oncue/mcp_bridge/ is excluded from the public export, so an
     # OSS checkout has no such module: say so calmly instead of failing.
     local mcp_log_name mcp_log
-    mcp_log_name="$(_log_name_from_source sales_copilot.mcp_bridge.server _LOG_FILE_NAME)"
+    mcp_log_name="$(_log_name_from_source oncue.mcp_bridge.server _LOG_FILE_NAME)"
     if [[ -z "$mcp_log_name" ]]; then
         _report OK "7b. MCP-bridge-log" "MCP-brug niet aanwezig in deze checkout (Pro-only) -- geen actie nodig"
     else
@@ -451,7 +451,7 @@ cmd_up() {
         echo "MCP-server 'oncue' is al geregistreerd -- niet opnieuw."
     else
         echo "MCP-server 'oncue' registreren..."
-        claude mcp add oncue -s user -e MCP_BRIDGE_ENABLED=true -- /bin/sh -c "cd $REPO_ROOT && exec .venv/bin/python -m sales_copilot.mcp_bridge"
+        claude mcp add oncue -s user -e MCP_BRIDGE_ENABLED=true -- /bin/sh -c "cd $REPO_ROOT && exec .venv/bin/python -m oncue.mcp_bridge"
     fi
 
     echo "Wachten tot de hub antwoordt op /api/status (max 60s)..."

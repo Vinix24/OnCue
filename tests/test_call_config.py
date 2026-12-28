@@ -1,9 +1,9 @@
 import pytest
 import yaml
 
-from sales_copilot.__main__ import _enabled_modules, _parse_call_config
-from sales_copilot.core.config import CallConfig, build_module_configs
-from sales_copilot.core.paths import resolve_app_path
+from oncue.__main__ import _enabled_modules, _parse_call_config
+from oncue.core.config import CallConfig, build_module_configs
+from oncue.core.paths import resolve_app_path
 
 
 def test_notetaker_preset_runs_only_transcriber_and_reports() -> None:

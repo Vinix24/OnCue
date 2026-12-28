@@ -1,0 +1,114 @@
+<!doctype html><html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OnCue</title><link rel="stylesheet" href="/css/shell-tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 14px 16px; border: 1px solid var(--shell-control);
+      background: var(--shell-card); color: var(--shell-text); font: 14px/1.35 var(--shell-sans);
+      display: grid; align-content: center; overflow-wrap: anywhere;
+    }
+    main { min-width: 0; }
+    p { margin: 0 0 8px; }
+    button {
+      max-width: 100%; padding: 7px 12px; border: 1px solid var(--shell-control);
+      border-radius: var(--shell-pill); background: var(--shell-card); color: var(--shell-text);
+      font: 700 14px/1.25 var(--shell-sans); white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+    }
+    button:hover { background: var(--shell-soft); }
+    button:focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 2px; box-shadow: var(--shell-focus-ring); }
+    button:disabled {
+      background: var(--shell-soft); color: var(--shell-muted); border-style: dashed; cursor: default;
+    }
+    #text { font-size: 15px; font-weight: 700; }
+    #consequence { color: var(--shell-body); }
+    #countdown {
+      width: fit-content; padding: 1px 9px; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums;
+      color: var(--shell-warn); background: var(--shell-warn-soft); border-radius: var(--shell-radius-xs);
+    }
+    #error { color: var(--shell-danger); font-weight: 650; }
+    #error:not(:empty)::before { content: "! " / ""; }
+    #keep { margin-inline-end: 4px; }
+    #keep:enabled { color: var(--shell-on-accent); background: var(--shell-accent); border-color: transparent; }
+    #keep:enabled:hover { background: var(--shell-accent-hover); }
+    #stop:enabled { color: var(--shell-danger); border-color: currentColor; }
+    #stop:enabled:hover { background: var(--shell-danger-soft); }
+    @media (max-width: 320px) { #stop { margin-top: 8px; } }
+  </style></head>
+<body>
+  <main id="question" role="alertdialog" aria-labelledby="text" aria-describedby="consequence countdown error" hidden>
+    <p id="text">The recording is still running. Keep recording?</p>
+    <p id="consequence">No answer? The recording stops when the timer reaches 0.</p>
+    <p id="countdown" role="timer"></p><p id="error" role="alert"></p>
+    <button id="keep">Keep recording</button> <button id="stop">Stop now</button></main>
+  <script>window.__configPromise = fetch("/api/config").then(r => r.json());</script>
+  <script src="/js/i18n.js"></script>
+  <script>
+    const box = document.getElementById("question"), error = document.getElementById("error");
+    const keep = document.getElementById("keep"), stop = document.getElementById("stop");
+    let pending = null, ws, busy = false, failed = false, errorTimer;
+    const tr = (key, fallback) => { const value = window.t("recorder." + key); return value === "recorder." + key ? fallback : value; };
+    function render() {
+      const quiet = pending && pending.reason === "prospect_quiet";
+      const quietText = quiet ? window.t("recorder.silence_prospect_quiet", { minutes: pending.minutes }) : "";
+      document.getElementById("text").textContent = quiet && quietText !== "recorder.silence_prospect_quiet"
+        ? quietText
+        : quiet ? `The other side has been quiet for ${pending.minutes} minutes. Is the call over?`
+        : tr("silence_question", "The recording is still running. Keep recording?");
+      document.getElementById("consequence").textContent = tr("silence_consequence", "No answer? The recording stops when the timer reaches 0.");
+      keep.textContent = tr("silence_keep", "Keep recording");
+      stop.textContent = tr("silence_stop_now", "Stop now");
+      const seconds = pending ? Math.max(0, Math.floor(pending.deadline - Date.now() / 1000)) : 0;
+      document.getElementById("countdown").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      keep.disabled = stop.disabled = !pending || busy || failed || seconds === 0;
+    }
+    function show(prompt) {
+      const opening = !pending && prompt;
+      pending = prompt; box.hidden = !prompt;
+      if (!prompt) { clearTimeout(errorTimer); busy = false; }
+      render();
+      window.webkit?.messageHandlers?.oncueShell?.postMessage({ type: "silenceState", pending });
+      if (opening) keep.focus();
+    }
+    // Same pending predicate and positive answer acknowledgement as the bar; all policy stays on the server.
+    async function answerSilence(answer) {
+      if (!pending || busy || keep.disabled) return;
+      const question = pending, connection = ws;
+      busy = true; render();
+      try {
+        const res = await fetch("/api/recording/silence-answer", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer }),
+        });
+        const body = await res.json();
+        if (!res.ok || body?.ok !== true) throw new Error(String(res.status));
+        // Only the server's next state hides a successfully answered question.
+      } catch (e) {
+        if (ws !== connection || pending?.asked_at !== question.asked_at) return;
+        failed = true;
+        error.textContent = tr("silence_failed", "The answer did not reach OnCue.");
+        errorTimer = setTimeout(() => show(null), Math.min(3000, Math.max(0, question.deadline * 1000 - Date.now())));
+      } finally { busy = false; render(); }
+    }
+    keep.addEventListener("click", () => answerSilence("keep"));
+    stop.addEventListener("click", () => answerSilence("stop"));
+    function connect() {
+      failed = false; error.textContent = "";
+      ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+      ws.onmessage = ev => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { console.error("Invalid silence state", e); show(null); return; }
+        if (msg?.type === "stopped") show(null);
+        if (msg?.type !== "state") return;
+        const prompt = msg.silence_prompt;
+        if (msg.phase !== "recording" || prompt?.state !== "pending" || !Number.isFinite(prompt.deadline)) {
+          failed = false; error.textContent = ""; show(null);
+        } else if (!failed) show(prompt);
+      };
+      ws.onerror = () => { show(null); ws.close(); };
+      ws.onclose = () => { show(null); setTimeout(connect, 2000); };
+    }
+    window.OnCueI18n.ready.then(render); setInterval(render, 250);
+    show(null); connect();
+  </script>
+</body></html>

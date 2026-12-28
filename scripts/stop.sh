@@ -28,7 +28,7 @@ if [[ -f "$PID_PATH" ]]; then
   rm -f "$PID_PATH"
 fi
 
-pkill -f "python -m sales_copilot" >/dev/null 2>&1 || true
+pkill -f "python -m oncue" >/dev/null 2>&1 || true
 
 if command -v SwitchAudioSource >/dev/null 2>&1 && [[ -f "$PREV_OUTPUT_PATH" ]]; then
   prev_output="$(cat "$PREV_OUTPUT_PATH")"

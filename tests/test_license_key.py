@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from sales_copilot.auth.email_capture import (
+from oncue.auth.email_capture import (
     LeadRequest,
     capture_lead,
 )
-from sales_copilot.auth.license_key import (
+from oncue.auth.license_key import (
     LICENSE_PREFIX,
     LicenseKey,
     _decode_key_bytes,
@@ -24,7 +24,7 @@ from sales_copilot.auth.license_key import (
     validate_key,
     validate_key_with_email,
 )
-from sales_copilot.auth.startup_check import (
+from oncue.auth.startup_check import (
     _LICENSE_ENV,
     LicenseStatus,
     check_license_at_startup,
@@ -216,12 +216,13 @@ def test_generate_key_unicode_email_does_not_crash() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
-def tmp_leads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+@pytest.fixture(params=["ONCUE_LICENSE_SECRET", "SALES_COPILOT_LICENSE_SECRET"])
+def tmp_leads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Path:
     leads = tmp_path / ".vnx-data" / "leads.ndjson"
-    import sales_copilot.auth.email_capture as ec_module
+    import oncue.auth.email_capture as ec_module
+
     monkeypatch.setattr(ec_module, "LEADS_FILE", leads)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE_SECRET", _SECRET)
+    monkeypatch.setenv(request.param, _SECRET)
     return leads
 
 
@@ -233,8 +234,7 @@ async def test_capture_lead_writes_to_ndjson(tmp_leads: Path) -> None:
     assert tmp_leads.exists()
     record = json.loads(tmp_leads.read_text(encoding="utf-8").strip())
     assert record["email"] == "lead@test.com"
-    assert "license_key" in record
-    assert record["license_key"].startswith("SC-")
+    assert "license_key" not in record
 
 
 @pytest.mark.asyncio
@@ -277,7 +277,8 @@ def _clean_grace_marker() -> None:
 
 
 def test_startup_check_missing_env_returns_grace(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    import sales_copilot.auth.startup_check as sc_module
+    import oncue.auth.startup_check as sc_module
+
     monkeypatch.setenv(_LICENSE_ENV, "")
     monkeypatch.setattr(sc_module, "_GRACE_MARKER", tmp_path / "grace_marker")
     status, msg = check_license_at_startup()
@@ -291,7 +292,7 @@ def test_startup_check_valid_env_returns_valid(monkeypatch: pytest.MonkeyPatch) 
     # license_format.py) or the server-side Ed25519 signer this client
     # checkout does not hold. license_id="" mirrors what SC- keys decode to,
     # so check_revoked() short-circuits to ENTITLED without a network call.
-    import sales_copilot.auth.startup_check as sc_module
+    import oncue.auth.startup_check as sc_module
 
     monkeypatch.setenv(_LICENSE_ENV, "SCP-TEST-PLACEHOLDER")
     valid_license = LicenseKey(
@@ -308,15 +309,14 @@ def test_startup_check_valid_env_returns_valid(monkeypatch: pytest.MonkeyPatch) 
     assert "valid" in msg.lower()
 
 
-def test_startup_check_expired_grace_marker(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    import sales_copilot.auth.startup_check as sc_module
+def test_startup_check_expired_grace_marker(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import oncue.auth.startup_check as sc_module
 
     marker = tmp_path / "grace_marker"
     marker.touch()
     # Fake the mtime to 15 days ago
     import time
+
     old_mtime = time.time() - (15 * 86400)
     os.utime(marker, (old_mtime, old_mtime))
 

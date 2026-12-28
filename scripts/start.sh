@@ -41,7 +41,7 @@ else
   echo "Warning: SwitchAudioSource not installed; skipping output switch."
 fi
 
-"$ROOT_DIR/.venv/bin/python" -m sales_copilot > "$LOG_PATH" 2>&1 &
+"$ROOT_DIR/.venv/bin/python" -m oncue > "$LOG_PATH" 2>&1 &
 pid=$!
 echo "$pid" > "$PID_PATH"
 

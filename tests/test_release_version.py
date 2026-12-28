@@ -2,7 +2,7 @@
 
 The version in ``pyproject.toml`` is not decoration: pip decides whether to
 reinstall by comparing it. Cut a release without bumping it and
-``pipx upgrade live-sales-copilot`` prints "already at latest version" and
+``pipx upgrade oncue`` prints "already at latest version" and
 installs nothing -- no new code, and no wrapper in ``bin/`` for any command the
 new version added under ``[project.scripts]``, because pip writes those at
 install time only. That second half is completely silent: the command is simply
@@ -35,10 +35,8 @@ def _build_fake_repo(tmp_path: Path, *, pyproject_version: str, package_version:
     script_copy = tmp_path / "scripts" / "build_release.sh"
     script_copy.write_text(BUILD_RELEASE.read_text())
 
-    (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nname = "live-sales-copilot"\nversion = "{pyproject_version}"\n'
-    )
-    package = tmp_path / "src" / "sales_copilot"
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nname = "oncue"\nversion = "{pyproject_version}"\n')
+    package = tmp_path / "src" / "oncue"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text(f'__version__ = "{package_version}"\n')
     return script_copy
@@ -57,10 +55,10 @@ def test_package_version_matches_pyproject() -> None:
     """Two hardcoded copies of the version exist; they must not drift.
 
     ``setup_app.py`` reads pyproject for the .app bundle version while the
-    running app logs ``sales_copilot.__version__``. A release that bumps one and
+    running app logs ``oncue.__version__``. A release that bumps one and
     not the other ships a build that misreports which version it is.
     """
-    from sales_copilot import __version__
+    from oncue import __version__
 
     assert __version__ == _declared_version()
 

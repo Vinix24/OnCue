@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from base64 import b64encode
 from html.parser import HTMLParser
 from pathlib import Path
@@ -12,13 +13,15 @@ from unittest.mock import patch
 import httpx
 import pytest
 import websockets
+from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 
-from sales_copilot.websocket import hub
-from sales_copilot.wizard.cli import _DOCTOR_STEP_DEFINITION, _PRO_STEP_DEFINITIONS
-from sales_copilot.wizard.serialize import get_step_descriptors
-from sales_copilot.wizard.state import WizardState, load_state, save_state
-from sales_copilot.wizard.steps import StepResult, WizardStep
+from oncue.core import ai_services, ai_services_sync
+from oncue.websocket import hub, hub_wizard
+from oncue.wizard.cli import _DOCTOR_STEP_DEFINITION, _PRO_STEP_DEFINITIONS
+from oncue.wizard.serialize import get_step_descriptors
+from oncue.wizard.state import WizardState, load_state, save_state
+from oncue.wizard.steps import StepResult, WizardStep
 
 # ---------------------------------------------------------------------------
 # Serialization tests
@@ -54,7 +57,7 @@ def test_step_descriptors_unlock_pro_steps_for_pro(pro_feature_policy: object) -
 
 def test_step_descriptors_never_duplicate_definitions() -> None:
     """The descriptor list must derive from the same objects used by get_steps."""
-    from sales_copilot.wizard.cli import _CORE_STEP_DEFINITIONS
+    from oncue.wizard.cli import _CORE_STEP_DEFINITIONS
 
     descriptors = get_step_descriptors()
     source_ids = [s.step_id for s in (*_CORE_STEP_DEFINITIONS, *_PRO_STEP_DEFINITIONS, _DOCTOR_STEP_DEFINITION)]
@@ -68,14 +71,12 @@ def test_step_descriptors_never_duplicate_definitions() -> None:
 
 def _patch_policy(monkeypatch: pytest.MonkeyPatch, policy: object) -> None:
     """Patch get_feature_policy in every module that imported it directly."""
-    monkeypatch.setattr("sales_copilot.auth.feature_policy.get_feature_policy", lambda: policy)
-    monkeypatch.setattr("sales_copilot.websocket.hub_wizard.get_feature_policy", lambda: policy)
-    monkeypatch.setattr("sales_copilot.wizard.serialize.get_feature_policy", lambda: policy)
+    monkeypatch.setattr("oncue.auth.feature_policy.get_feature_policy", lambda: policy)
+    monkeypatch.setattr("oncue.websocket.hub_wizard.get_feature_policy", lambda: policy)
+    monkeypatch.setattr("oncue.wizard.serialize.get_feature_policy", lambda: policy)
 
 
-def test_get_wizard_steps_endpoint(
-    monkeypatch: pytest.MonkeyPatch, free_feature_policy: object
-) -> None:
+def test_get_wizard_steps_endpoint(monkeypatch: pytest.MonkeyPatch, free_feature_policy: object) -> None:
     _patch_policy(monkeypatch, free_feature_policy)
     client = TestClient(hub.app)
     response = client.get("/api/v1/wizard/steps")
@@ -115,7 +116,7 @@ def test_get_wizard_steps_endpoint_shows_unlocked_pro_for_pro(
 def test_get_wizard_state_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     state_path = tmp_path / "wizard_state.json"
     save_state(WizardState(completed=["mic"], results={"mic": {"ok": True, "message": "ok"}}), state_path)
-    monkeypatch.setattr("sales_copilot.wizard.state.DEFAULT_STATE_PATH", state_path)
+    monkeypatch.setattr("oncue.wizard.state.DEFAULT_STATE_PATH", state_path)
 
     client = TestClient(hub.app)
     response = client.get("/api/v1/wizard/state")
@@ -140,7 +141,7 @@ def test_restart_wizard_endpoint_clears_state(
 ) -> None:
     state_path = tmp_path / "wizard_state.json"
     save_state(WizardState(completed=["mic"], results={"mic": {"ok": True}}), state_path)
-    monkeypatch.setattr("sales_copilot.wizard.state.DEFAULT_STATE_PATH", state_path)
+    monkeypatch.setattr("oncue.wizard.state.DEFAULT_STATE_PATH", state_path)
 
     response = authed_client.post("/api/v1/wizard/restart")
     assert response.status_code == 200
@@ -158,7 +159,7 @@ def test_run_wizard_step_endpoint_runs_and_persists(
     authed_client: TestClient,
 ) -> None:
     state_path = tmp_path / "wizard_state.json"
-    monkeypatch.setattr("sales_copilot.wizard.state.DEFAULT_STATE_PATH", state_path)
+    monkeypatch.setattr("oncue.wizard.state.DEFAULT_STATE_PATH", state_path)
 
     fake_step = WizardStep(
         step_id="route",
@@ -166,7 +167,7 @@ def test_run_wizard_step_endpoint_runs_and_persists(
         auto_detect=lambda: StepResult(ok=True, message="route OK"),
     )
 
-    with patch("sales_copilot.websocket.hub_wizard.get_steps", return_value=[fake_step]):
+    with patch("oncue.websocket.hub_wizard.get_steps", return_value=[fake_step]):
         response = authed_client.post("/api/v1/wizard/run/route")
 
     assert response.status_code == 200
@@ -181,7 +182,7 @@ def test_run_wizard_step_endpoint_runs_and_persists(
 
 
 def test_run_unknown_wizard_step_returns_error(authed_client: TestClient) -> None:
-    with patch("sales_copilot.websocket.hub_wizard.get_steps", return_value=[]):
+    with patch("oncue.websocket.hub_wizard.get_steps", return_value=[]):
         response = authed_client.post("/api/v1/wizard/run/no-such-step")
 
     assert response.status_code == 200
@@ -196,7 +197,7 @@ def test_run_wizard_step_endpoint_stops_on_failure(
     authed_client: TestClient,
 ) -> None:
     state_path = tmp_path / "wizard_state.json"
-    monkeypatch.setattr("sales_copilot.wizard.state.DEFAULT_STATE_PATH", state_path)
+    monkeypatch.setattr("oncue.wizard.state.DEFAULT_STATE_PATH", state_path)
 
     fake_step = WizardStep(
         step_id="mic",
@@ -206,7 +207,7 @@ def test_run_wizard_step_endpoint_stops_on_failure(
         proof=lambda **kwargs: StepResult(ok=True, message="proof should not run"),
     )
 
-    with patch("sales_copilot.websocket.hub_wizard.get_steps", return_value=[fake_step]):
+    with patch("oncue.websocket.hub_wizard.get_steps", return_value=[fake_step]):
         response = authed_client.post("/api/v1/wizard/run/mic")
 
     assert response.status_code == 200
@@ -232,10 +233,10 @@ async def test_run_mic_step_streams_meter_samples(
     """The mic proof forwards dBFS samples to /ws/wizard while it runs."""
 
     state_path = tmp_path / "wizard_state.json"
-    monkeypatch.setattr("sales_copilot.wizard.state.DEFAULT_STATE_PATH", state_path)
+    monkeypatch.setattr("oncue.wizard.state.DEFAULT_STATE_PATH", state_path)
     monkeypatch.setenv("SHUTDOWN_TOKEN", "test-shutdown-token-32-chars-ok!")
 
-    from sales_copilot.websocket.hub_auth import get_hub_token
+    from oncue.websocket.hub_auth import get_hub_token
 
     def _fake_proof(*, emitter=None, **kwargs):
         if emitter is not None:
@@ -256,7 +257,7 @@ async def test_run_mic_step_streams_meter_samples(
     token = get_hub_token()
     credentials = b64encode(f"token:{token}".encode()).decode()
 
-    with patch("sales_copilot.websocket.hub_wizard.get_steps", return_value=[fake_step]):
+    with patch("oncue.websocket.hub_wizard.get_steps", return_value=[fake_step]):
         async with websockets.connect(
             ws_uri,
             origin="http://localhost:8760",
@@ -318,24 +319,195 @@ def test_doctor_step_reuses_persisted_results(
         def _detect() -> StepResult:
             detector_calls.append(step_id)
             return StepResult(ok=True, message=f"{step_id} live")
+
         return _detect
 
     steps = [
         WizardStep(step_id="mic", title="Microfoon", auto_detect=_make_detector("mic")),
         WizardStep(step_id="route", title="Route", auto_detect=_make_detector("route")),
-        WizardStep(step_id="doctor", title="Doctor", auto_detect=lambda results, steps, detectors: StepResult(
-            ok=True,
-            message=f"doctor saw {sorted(results)} and re-ran {detector_calls}",
-        )),
+        WizardStep(
+            step_id="doctor",
+            title="Doctor",
+            auto_detect=lambda results, steps, detectors: StepResult(
+                ok=True,
+                message=f"doctor saw {sorted(results)} and re-ran {detector_calls}",
+            ),
+        ),
     ]
 
-    with patch("sales_copilot.websocket.hub_wizard.get_steps", return_value=steps):
+    with patch("oncue.websocket.hub_wizard.get_steps", return_value=steps):
         response = authed_client.post("/api/v1/wizard/run/doctor")
 
     assert response.status_code == 200
     data = response.json()
     assert data["ok"] is True
     assert "doctor saw" in data["message"]
+
+
+# ---------------------------------------------------------------------------
+# Provider key through the AI services register (real .env and register in tmp)
+# ---------------------------------------------------------------------------
+
+_NAMES = "LLM_PROVIDER LLM_MODEL OPENROUTER_API_KEY GEMINI_API_KEY GROQ_API_KEY GOOGLE_API_KEY".split()
+_NAMES += "GCP_PROJECT GCP_LOCATION".split()
+_NAMES += "AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_KEY AZURE_OPENAI_API_VERSION OLLAMA_BASE_URL".split()
+_KEY = "-".join(["synthetic", "value", "123456"])
+
+
+@pytest.fixture
+def reg_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    from oncue.core import ai_services
+
+    path = tmp_path / ".env"
+    path.write_text("OTHER=1\n", encoding="utf-8")
+    monkeypatch.setattr("oncue.core.env_writer._default_env_path", lambda: path)
+    monkeypatch.setattr("oncue.core.env_writer._default_example_path", lambda: tmp_path / ".env.example")
+    monkeypatch.setattr(ai_services, "_path", lambda: tmp_path / "ai_services.json")
+    for name in _NAMES:
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
+    return path
+
+
+def _seed(env: Path, kind: str = "gemini", **extra: str) -> str:
+    """Register with one default service of ``kind``, built by the real migration."""
+    values = {"LLM_PROVIDER": kind, "LLM_MODEL": "m-seed", **extra}
+    env.write_text(env.read_text() + "".join(f"{k}={v}\n" for k, v in values.items()), encoding="utf-8")
+    for k, v in values.items():
+        os.environ[k] = v
+    assert ai_services_sync.migrate_from_env()
+    return ai_services.load()["default"]
+
+
+def _save(value: str, provider: str | None = None) -> dict:
+    return asyncio.run(hub_wizard.save_provider_key(value, provider=provider))
+
+
+def test_another_kind_adds_and_defaults_a_service_and_mirrors_it(reg_env: Path) -> None:
+    old = _seed(reg_env)
+    result = _save(_KEY, "openrouter")
+    data = ai_services.load()
+    new = next(s for s in data["services"] if s["id"] == data["default"])
+    assert result["reason"] == "saved" and result["provider"] == "openrouter" and result["model"] == new["model"]
+    assert new["id"] != old and (new["kind"], new["label"], len(data["services"])) == ("openrouter", "OpenRouter", 2)
+    values = dotenv_values(reg_env)
+    assert (values["LLM_PROVIDER"], values["LLM_MODEL"]) == ("openrouter", "anthropic/claude-haiku-4.5")
+    assert values["OPENROUTER_API_KEY"] == _KEY and values[f"ONCUE_SERVICE_{new['id'].upper()}_KEY"] == _KEY
+    assert values["OTHER"] == "1" and hub_wizard.provider_options()["key_present"] is True
+
+
+def test_same_kind_updates_only_the_default_and_never_a_second_service(reg_env: Path) -> None:
+    first = _seed(reg_env, "openrouter", OPENROUTER_API_KEY="old-key-000000")
+    second = ai_services_sync.transact(
+        lambda d: ai_services.add_offered_service(d, "openrouter", "other", {"model": "m2"}), "second-key-0000"
+    )
+    ai_services_sync.set_default(first)
+    before = ai_services.load()
+    assert _save(_KEY, "openrouter")["model"] == "m-seed" and _save(_KEY)["reason"] == "saved"
+    values = dotenv_values(reg_env)
+    assert ai_services.load() == before and values["OPENROUTER_API_KEY"] == _KEY
+    assert values[f"ONCUE_SERVICE_{first.upper()}_KEY"] == _KEY
+    assert values[f"ONCUE_SERVICE_{second.upper()}_KEY"] == "second-key-0000"
+
+
+@pytest.mark.parametrize(
+    ("provider", "reason", "text"),
+    [("azure", "endpoint_required", "AZURE_OPENAI_ENDPOINT"), ("vertex", "project_required", "GCP_PROJECT")],
+)
+def test_azure_without_endpoint_and_vertex_without_project_are_refused(
+    reg_env: Path, provider: str, reason: str, text: str
+) -> None:
+    _seed(reg_env, "openrouter")
+    before_env, before_reg = reg_env.read_text(), ai_services.load()
+    result = _save(_KEY, provider)
+    assert result["status"] == 400 and result["reason"] == reason and text in result["message"]
+    assert reg_env.read_text() == before_env and ai_services.load() == before_reg
+
+
+def test_new_services_take_env_fields_with_build_client_defaults(reg_env: Path) -> None:
+    _seed(reg_env, "openrouter", AZURE_OPENAI_ENDPOINT="https://tenant.example.com", GCP_PROJECT="proj-synthetic")
+    assert _save(_KEY, "azure")["ok"] and _save(_KEY, "vertex")["ok"]
+    assert _save("", "ollama")["reason"] == "no_key_needed"
+    by_kind = {s["kind"]: s for s in ai_services.load()["services"]}
+    azure, vertex = by_kind["azure"], by_kind["vertex"]
+    assert (azure["endpoint"], azure["api_version"]) == ("https://tenant.example.com", "2024-10-21")
+    assert (vertex["project"], vertex["location"]) == ("proj-synthetic", "europe-west4")
+    assert by_kind["ollama"]["base_url"] == "http://localhost:11434/v1"
+
+
+def test_migration_only_kinds_cannot_be_added_but_a_default_keeps_its_key_update(
+    reg_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed(reg_env, "openrouter")
+    before = (reg_env.read_text(), ai_services.load())
+    assert _save(_KEY, "openai")["reason"] == "no_default_model"
+    monkeypatch.setattr(hub_wizard, "_default_model", lambda provider: "some-model")
+    for kind in ("groq", "gemini", "openai"):
+        result = _save(_KEY, kind)
+        assert result["status"] == 400 and result["reason"] == "provider_not_offered"
+    assert (reg_env.read_text(), ai_services.load()) == before
+    ai_services_sync.transact(lambda d: d.update(default=ai_services.add_migrated_service(
+        d, "groq", "Groq", {"model": "g"})) or d["default"])
+    assert _save(_KEY, "groq")["ok"] is True
+
+
+def test_no_or_corrupt_register_gives_409_and_writes_nothing(reg_env: Path) -> None:
+    before = reg_env.read_text()
+    for provider in ("openrouter", "ollama"):
+        result = _save(_KEY, provider)
+        assert result["status"] == 409 and result["reason"] == "register_unavailable"
+        assert reg_env.read_text() == before and not ai_services._path().exists()
+    ai_services._path().write_text("{not json", encoding="utf-8")
+    assert _save(_KEY, "openrouter")["reason"] == "register_unavailable"
+    assert ai_services._path().read_text() == "{not json" and reg_env.read_text() == before
+
+
+def test_a_failed_register_write_keeps_env_and_register_in_agreement_and_leaks_no_key(
+    reg_env: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _seed(reg_env, "gemini", GEMINI_API_KEY="gem-key-000000")
+    before_reg, before_env = ai_services.load(), reg_env.read_text()
+
+    def boom(data: dict) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(ai_services, "_write", boom)
+    with caplog.at_level("DEBUG"):
+        result = _save(_KEY, "openrouter")
+    assert (result["status"], result["reason"], result["provider"]) == (500, "save_failed", "gemini")
+    assert ai_services.load() == before_reg and reg_env.read_text() == before_env
+    assert _KEY not in caplog.text and _KEY not in str(result)
+
+
+# ---------------------------------------------------------------------------
+# Provider picker: offer only the providers config/llm_models.yaml can set up
+# ---------------------------------------------------------------------------
+
+
+def test_provider_choices_are_the_providers_in_the_models_config() -> None:
+    from oncue.core.config import load_yaml
+    from oncue.core.paths import resolve_app_path
+    from oncue.websocket import hub_wizard
+
+    providers = load_yaml(resolve_app_path("config/llm_models.yaml"))["providers"]
+    with_models = [name for name, entry in providers.items() if entry.get("models")]
+    assert [choice["id"] for choice in hub_wizard.provider_choices()] == with_models
+
+
+def test_a_provider_outside_the_config_is_not_offered_but_still_loads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from oncue.websocket import hub_wizard
+
+    monkeypatch.setattr(hub_wizard, "_configured_provider", lambda: "openai")
+    monkeypatch.setattr(hub_wizard, "read_env_value", lambda name: None)
+
+    picker = hub_wizard.provider_options()
+
+    # The existing .env keeps working, but no option matches, so the select
+    # shows nothing selected and .env is never rewritten.
+    assert picker["provider"] == "openai"
+    assert "openai" not in [option["id"] for option in picker["options"]]
 
 
 # ---------------------------------------------------------------------------

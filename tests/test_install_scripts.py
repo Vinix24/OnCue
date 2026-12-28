@@ -73,6 +73,14 @@ def _base_env(tmp_path: Path) -> dict[str, str]:
         }
     )
     env.pop("DEVELOPER_DIR", None)
+    # A launchctl stub first on PATH: the installer must never reach the real
+    # launchctl in the real gui domain. Calls land in tmp_path/launchctl.log.
+    stub_dir = tmp_path / "launchctl-stub"
+    stub_dir.mkdir(exist_ok=True)
+    stub = stub_dir / "launchctl"
+    stub.write_text(f'#!/bin/sh\necho "$@" >> "{tmp_path / "launchctl.log"}"\nexit 0\n')
+    stub.chmod(0o755)
+    env["PATH"] = f"{stub_dir}:{env['PATH']}"
     return env
 
 
@@ -102,9 +110,9 @@ def _git(repo: Path, *args: str, env: dict[str, str]) -> str:
 def _make_source_repo(tmp_path: Path, env: dict[str, str]) -> Path:
     """A local git repo that has the markers of an OnCue checkout."""
     src = tmp_path / "source"
-    (src / "src" / "sales_copilot").mkdir(parents=True)
+    (src / "src" / "oncue").mkdir(parents=True)
     (src / "scripts").mkdir()
-    (src / "src" / "sales_copilot" / "__main__.py").write_text("print('oncue')\n")
+    (src / "src" / "oncue" / "__main__.py").write_text("print('oncue')\n")
     (src / "scripts" / "install.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
     (src / ".gitignore").write_text(".env\ndata/\n")
     assert _run(["git", "init", "-q", "-b", "main", str(src)], env).returncode == 0
@@ -393,6 +401,25 @@ def test_dry_run_describes_update_for_an_existing_checkout(tmp_path: Path) -> No
 
 
 @darwin_only
+def test_checkout_from_before_the_rename_is_fast_forwarded(tmp_path: Path) -> None:
+    env = _base_env(tmp_path)
+    src = _make_source_repo(tmp_path, env)
+    _git(src, "mv", "src/oncue", "src/sales_copilot", env=env)
+    _git(src, "commit", "-q", "-m", "old layout", env=env)
+    dest = tmp_path / "oncue"
+    assert _run(["git", "clone", "-q", str(src), str(dest)], env).returncode == 0
+    _git(src, "mv", "src/sales_copilot", "src/oncue", env=env)
+    _git(src, "commit", "-q", "-m", "rename the package", env=env)
+    env.update(ONCUE_REPO_URL=str(src), ONCUE_SKIP_INSTALL="1")
+
+    result = _run(["bash", str(BOOTSTRAP)], env)
+
+    assert result.returncode == 0, _out(result)
+    assert _git(dest, "rev-parse", "HEAD", env=env) == _git(src, "rev-parse", "HEAD", env=env)
+    assert (dest / "src" / "oncue" / "__main__.py").is_file()
+
+
+@darwin_only
 def test_dry_run_reports_the_missing_clt_without_installing(tmp_path: Path) -> None:
     env = _base_env(tmp_path)
     stubs = tmp_path / "stubs"
@@ -425,7 +452,7 @@ def test_first_run_clones_and_logs(tmp_path: Path) -> None:
     result = _run(["bash", str(BOOTSTRAP)], env)
 
     assert result.returncode == 0, _out(result)
-    assert (tmp_path / "oncue" / "src" / "sales_copilot" / "__main__.py").is_file()
+    assert (tmp_path / "oncue" / "src" / "oncue" / "__main__.py").is_file()
     logs = list((tmp_path / "logs").glob("install-*.log"))
     assert len(logs) == 1
     log_text = logs[0].read_text()

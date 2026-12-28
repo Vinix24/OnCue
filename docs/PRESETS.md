@@ -18,9 +18,9 @@ Presets adapt the detector to a specific conversation type. Each preset defines:
 Set the `PRESET` environment variable when starting:
 
 ```bash
-PRESET=coach .venv/bin/python -m sales_copilot
-PRESET=sales .venv/bin/python -m sales_copilot       # default
-PRESET=recruitment .venv/bin/python -m sales_copilot
+PRESET=coach .venv/bin/python -m oncue
+PRESET=sales .venv/bin/python -m oncue       # default
+PRESET=recruitment .venv/bin/python -m oncue
 ```
 
 Without `PRESET`, the system falls back to the `sales` preset.

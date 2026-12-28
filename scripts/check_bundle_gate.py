@@ -22,13 +22,13 @@ import zipfile
 from pathlib import Path
 
 # Private deep-lane: always checked, also if the export script's list ever loses them.
-DEEP_LANE = ("src/sales_copilot/modules/insight", "src/sales_copilot/mcp_bridge")
+DEEP_LANE = ("src/oncue/modules/insight", "src/oncue/mcp_bridge")
 # "bin" in FORBIDDEN_PATHS means the export's top-level bin/ directory. A directory of that
 # name is normal elsewhere in a bundle (torch/bin, the whisper.cpp build/bin), so it only
 # counts at the place where the export root lands in the bundle.
 ANCHORED = {"bin": ("Contents", "Resources", "bin")}
 # The one legitimate file under that directory: the prebuilt AudioTee program the bundle
-# ships (src/sales_copilot/audio/capture.py resolves it).
+# ships (src/oncue/audio/capture.py resolves it).
 ALLOWED = frozenset({"Contents/Resources/bin", "Contents/Resources/bin/audiotee"})
 DEFAULT_EXPORT_SCRIPT = Path(__file__).resolve().parent / "export_public.sh"
 
@@ -131,7 +131,7 @@ def _names(bundle: Path):
 def scan(bundle: Path, forbidden: list[str]) -> list[str]:
     if not bundle.is_dir():
         raise GateError(f"{bundle} is not a directory")
-    entries = [*forbidden, *DEEP_LANE]
+    entries = [*forbidden, *DEEP_LANE, "Contents/Helpers/OnCue Bar.app"]
     hits = []
     for rel in _names(bundle):
         if rel in ALLOWED:

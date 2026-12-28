@@ -17,22 +17,22 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.__main__ import _parse_call_config
-from sales_copilot.core import paths
-from sales_copilot.core.config import DetectorConfig, build_module_configs
-from sales_copilot.modules.reports import enrichment as enrichment_mod
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.__main__ import _report_roles
-from sales_copilot.modules.reports.enrichment import (
+from oncue.__main__ import _parse_call_config
+from oncue.core import paths
+from oncue.core.config import DetectorConfig, build_module_configs
+from oncue.modules.reports import enrichment as enrichment_mod
+from oncue.modules.reports import generator
+from oncue.modules.reports.__main__ import _report_roles
+from oncue.modules.reports.enrichment import (
     NeutralReportEnrichment,
     ReportEnrichment,
     SpeakerRoles,
     enrich_report,
 )
-from sales_copilot.modules.reports.term_corrections import TERM_CORRECTION_PROMPT
-from sales_copilot.modules.transcriber.normalize import default_normalization_lists
-from sales_copilot.modules.transcriber.vocabulary import default_vocabulary_config
-from sales_copilot.websocket import hub_core
+from oncue.modules.reports.term_corrections import TERM_CORRECTION_PROMPT
+from oncue.modules.transcriber.normalize import default_normalization_lists
+from oncue.modules.transcriber.vocabulary import default_vocabulary_config
+from oncue.websocket import hub_core
 
 # ---------------------------------------------------------------------------
 # 1. An empty model pick keeps .env

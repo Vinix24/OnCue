@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from sales_copilot.websocket import hub
+from oncue.websocket import hub
 
 
 def test_llm_models_endpoint_returns_provider_model_mapping() -> None:

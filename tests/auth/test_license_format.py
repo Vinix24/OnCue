@@ -9,7 +9,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from sales_copilot.auth.license_format import (
+from oncue.auth.license_format import (
     ENTERPRISE_FEATURES,
     FEATURE_CALLTAP,
     FEATURE_CENTRAL_AUDIT,

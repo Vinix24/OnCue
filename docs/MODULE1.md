@@ -14,11 +14,11 @@ Pipeline (runtime order):
 - WebSocket publisher to hub channels
 
 Components and locations:
-- AudioCapture: `src/sales_copilot/audio/capture.py`
-- VADProcessor: `src/sales_copilot/modules/talk_time/vad.py`
-- TalkTimeTracker: `src/sales_copilot/modules/talk_time/tracker.py`
-- TalkTimePublisher: `src/sales_copilot/modules/talk_time/publisher.py`
-- WebSocketHub: `src/sales_copilot/websocket/hub.py`
+- AudioCapture: `src/oncue/audio/capture.py`
+- VADProcessor: `src/oncue/modules/talk_time/vad.py`
+- TalkTimeTracker: `src/oncue/modules/talk_time/tracker.py`
+- TalkTimePublisher: `src/oncue/modules/talk_time/publisher.py`
+- WebSocketHub: `src/oncue/websocket/hub.py`
 
 ## Configuration (.env)
 
@@ -49,7 +49,7 @@ WebSocket hub:
 From repo root (macOS/Linux shell):
 
 ```bash
-PYTHONPATH=src python -m sales_copilot.modules.talk_time
+PYTHONPATH=src python -m oncue.modules.talk_time
 ```
 
 On Windows (PowerShell), set `PYTHONPATH` as a separate step since the
@@ -57,7 +57,7 @@ On Windows (PowerShell), set `PYTHONPATH` as a separate step since the
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m sales_copilot.modules.talk_time
+python -m oncue.modules.talk_time
 ```
 
 Startup banner prints configuration, then starts the WebSocket hub and publisher. The module reads mic audio and optionally system audio (AudioTee on macOS, WASAPI loopback on Windows) and emits talk-time and coaching updates.
@@ -76,5 +76,5 @@ Normative spec (exact field types, Protocol interfaces, and JSON schemas for
 
 ## Certification Evidence (PR-18)
 - CI gate: `bash scripts/ci.sh`
-- Standalone run: `python -m sales_copilot.modules.talk_time`
+- Standalone run: `python -m oncue.modules.talk_time`
 - End-to-end tests: `tests/test_module1_e2e.py`

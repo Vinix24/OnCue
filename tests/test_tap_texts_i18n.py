@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sales_copilot.audio import tap_health
-from sales_copilot.audio.tap_health import TapHealthTracker, signal_lost_marker
-from sales_copilot.core import i18n
+from oncue.audio import tap_health
+from oncue.audio.tap_health import TapHealthTracker, signal_lost_marker
+from oncue.core import i18n
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = REPO_ROOT / "config" / "i18n"
@@ -101,8 +101,8 @@ def test_gave_up_text_no_longer_tells_the_operator_to_end_the_call() -> None:
 def test_tap_health_and_bar_carry_no_dutch_literal() -> None:
     nl, en = _section("nl", "audio"), _section("en", "audio")
     nl_rec, en_rec = _section("nl", "recorder"), _section("en", "recorder")
-    source = (REPO_ROOT / "src/sales_copilot/audio/tap_health.py").read_text(encoding="utf-8")
-    capture = (REPO_ROOT / "src/sales_copilot/audio/capture.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "src/oncue/audio/tap_health.py").read_text(encoding="utf-8")
+    capture = (REPO_ROOT / "src/oncue/audio/capture.py").read_text(encoding="utf-8")
     html = (REPO_ROOT / "dashboard/bar.html").read_text(encoding="utf-8")
     for text in (source, capture):
         assert [v for k, v in nl.items() if v != en[k] and len(v) > 12 and v in text] == []

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import _ALLOWED_PRESETS
-from sales_copilot.core.preset import load_preset
-from sales_copilot.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
+from oncue.core.config import _ALLOWED_PRESETS
+from oncue.core.preset import load_preset
+from oncue.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
 
 # The curated response packs are Pro content and are absent from the OSS
 # export; tests that assert on their content only run where the pack exists.

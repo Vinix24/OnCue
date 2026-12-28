@@ -5,8 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.window_classifier import WindowAnalysis, WindowClassifier
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.window_classifier import WindowAnalysis, WindowClassifier
 
 
 def _make_classifier(monkeypatch: pytest.MonkeyPatch, provider: str = "openai") -> WindowClassifier:
@@ -29,7 +29,7 @@ async def test_llm_failure_logs_error_with_provider_context(
     classifier = _make_classifier(monkeypatch)
     classifier._llm._create = MagicMock(side_effect=RuntimeError("api timeout"))
 
-    with caplog.at_level(logging.ERROR, logger="sales_copilot.modules.detector.window_classifier"):
+    with caplog.at_level(logging.ERROR, logger="oncue.modules.detector.window_classifier"):
         result = await classifier._call_model_sync("te duur", "discovery")
 
     assert result == WindowAnalysis(detections=[])
@@ -50,7 +50,7 @@ async def test_llm_failure_includes_window_preview_in_log(
     classifier._llm._create = MagicMock(side_effect=ValueError("bad response"))
     window_text = "we hebben problemen met capaciteit"
 
-    with caplog.at_level(logging.ERROR, logger="sales_copilot.modules.detector.window_classifier"):
+    with caplog.at_level(logging.ERROR, logger="oncue.modules.detector.window_classifier"):
         await classifier._call_model_sync(window_text, "discovery")
 
     error_records = [r for r in caplog.records if r.levelno == logging.ERROR]
@@ -75,7 +75,7 @@ async def test_classify_async_logs_error_on_failure(
     classifier = _make_classifier(monkeypatch)
     classifier._llm._create = MagicMock(side_effect=RuntimeError("async failure"))
 
-    with caplog.at_level(logging.ERROR, logger="sales_copilot.modules.detector.window_classifier"):
+    with caplog.at_level(logging.ERROR, logger="oncue.modules.detector.window_classifier"):
         result = await classifier.classify(window_text="test text", latest_chunk=None)
 
     assert result.detections == []
@@ -91,7 +91,7 @@ async def test_llm_failure_includes_exc_type_in_log(
     classifier = _make_classifier(monkeypatch)
     classifier._llm._create = MagicMock(side_effect=ConnectionError("network down"))
 
-    with caplog.at_level(logging.ERROR, logger="sales_copilot.modules.detector.window_classifier"):
+    with caplog.at_level(logging.ERROR, logger="oncue.modules.detector.window_classifier"):
         await classifier._call_model_sync("prospect zegt iets", "pitch")
 
     error_records = [r for r in caplog.records if r.levelno == logging.ERROR]

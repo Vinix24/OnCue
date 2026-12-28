@@ -1,4 +1,49 @@
-# Windows test plan: the one-command installer
+# Windows test plan
+
+This document has two protocols. [Part A](#part-a-the-windows-installer) tests the unsigned installer `OnCue-<version>-x64.exe`, the first route for Windows users. [Part B](#part-b-the-one-command-install-script) tests `scripts/install.ps1`, the developer route.
+
+## Part A: the Windows installer
+
+This protocol checks the installer on a clean machine and records what SmartScreen and the antivirus say about an unsigned file. Those reactions are findings to report. They are not pass conditions.
+
+**What you need**
+
+- A clean Windows 11 machine with a standard (non-administrator) account and no Python installed. Confirm: `python --version` in PowerShell does not find a Python.
+- Norton or Avast active, with real-time protection on. Write down which one and its version.
+- A headset and an internet connection (the first start downloads a model of about 874 MB).
+- No customer data. Use a public video or a test call with yourself, as in Part B.
+
+**Steps**
+
+1. **Download.** From the [GitHub Releases page](https://github.com/Vinix24/OnCue/releases), download `OnCue-<version>-x64.exe` and `OnCue-<version>-x64.exe.sha256` with a browser. Note any browser warning, exact text.
+2. **Check the hash.** In PowerShell, in the download folder: `Get-FileHash .\OnCue-<version>-x64.exe -Algorithm SHA256`. Compare with the first line of the `.sha256` file. They must match exactly, ignoring upper or lower case.
+3. **Install.** Double-click the `.exe`. Note what SmartScreen ("Windows protected your PC") and the antivirus show. If SmartScreen appears, click **More info**, then **Run anyway**. If the antivirus blocks or quarantines the file, note the detection name and what you did to continue (see [Antivirus alert: IDP.Generic](../INSTALL.md#antivirus-alert-idpgeneric)). Confirm that no administrator prompt (UAC) appears. Finish the installer and note the folder it chose.
+4. **First start.** Start OnCue from the Start menu or the last installer page. Note whether the model download shows progress, how long it takes, and whether the browser opens the setup wizard afterwards.
+5. **Wizard.** Go through the setup wizard, including the voice test. Note each step that fails or confuses you.
+6. **Short recording.** Make a recording of about two minutes with a public video or a test call with yourself. Confirm that live transcript lines appear and that the transcript is kept afterwards.
+7. **Restart.** Quit OnCue, start it again from the Start menu. Confirm that the wizard does not run again, the model is not downloaded again, and the recording from step 6 is still there.
+8. **Update.** Install a newer `OnCue-<version>-x64.exe` over this one. Note SmartScreen and antivirus again, and whether the installer asks to close a running OnCue. Start OnCue and confirm that settings and the recording survived.
+9. **Uninstall.** **Settings > Apps > Installed apps**, find "OnCue", Uninstall. Confirm that the Start menu shortcut and the install folder's program files are gone.
+10. **Data stays.** Open `%LOCALAPPDATA%\OnCue`. Confirm that your settings, the downloaded model and the recording are still there. Delete that folder by hand only when you want the machine clean again.
+
+**What to send back**
+
+1. Windows build, Norton or Avast name and version.
+2. The exact text or a screenshot of every SmartScreen, browser and antivirus message (steps 1, 3 and 8), or "nothing" when nothing appeared. Include the detection name.
+3. The two hash values from step 2 and whether they matched.
+4. The install folder, and whether a UAC prompt appeared.
+5. Model download: progress visible yes/no, duration in minutes.
+6. Wizard and voice test: result per step.
+7. Recording: live transcript yes/no, and whether it was still there after the restart (step 7).
+8. Update and uninstall: what happened, and the contents of `%LOCALAPPDATA%\OnCue` afterwards.
+9. The last 40 lines of `%LOCALAPPDATA%\OnCue\data\logs\windows-launcher.log` when anything failed.
+
+**Pass criteria for the installer itself:** it installs without administrator rights; the model downloads and OnCue answers on the first start; a restart and an update keep settings and recordings; the uninstall removes the program and keeps `%LOCALAPPDATA%\OnCue`. SmartScreen and antivirus reactions are recorded as findings.
+
+---
+
+## Part B: the one-command install script
+
 
 This is the protocol for running `scripts/install.ps1` on a real Windows machine. It covers the preflight, a notetaker install, starting OnCue, a two-minute test conversation, the transcript check, stopping, and `-Uninstall`.
 
@@ -128,7 +173,7 @@ Final check
 OnCue is installed (profile notetaker, model large-v3-turbo-q8_0).
 
 Start OnCue with this line in PowerShell:
-  Set-Location -LiteralPath 'C:\Users\<you>\OnCue'; .\.venv\Scripts\python.exe -m sales_copilot
+  Set-Location -LiteralPath 'C:\Users\<you>\OnCue'; .\.venv\Scripts\python.exe -m oncue
 ...
 Install log: C:\Users\<you>\OnCue\.oncue-win\logs\install-YYYYMMDD-HHMMSS.log
 ```
@@ -155,7 +200,7 @@ The log contains your Windows user name in file paths and nothing else personal.
 Copy the start line the installer printed and run it in the same PowerShell window:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\<you>\OnCue'; .\.venv\Scripts\python.exe -m sales_copilot
+Set-Location -LiteralPath 'C:\Users\<you>\OnCue'; .\.venv\Scripts\python.exe -m oncue
 ```
 
 **Expected:** log lines in PowerShell, among them `OnCue v1.0.0rc3`, `WebSocket hub: ws://127.0.0.1:8760` and `Waiting for start_call config...`. The browser opens the setup wizard at `http://localhost:8760/dashboard/wizard/`.

@@ -22,8 +22,8 @@ from types import ModuleType
 
 import pytest
 
-from sales_copilot.auth import license_verifier
-from sales_copilot.auth.license_verifier import decode_and_verify
+from oncue.auth import license_verifier
+from oncue.auth.license_verifier import decode_and_verify
 
 _SIGNER_PATH = Path(__file__).resolve().parents[2] / "scripts" / "sign_license.py"
 

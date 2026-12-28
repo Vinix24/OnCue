@@ -152,7 +152,10 @@ const addInsightRow = (payload) => {
   head.appendChild(source);
   head.appendChild(time);
 
-  const textLine = document.createElement("div");
+  // Native keyboard activation bubbles to the existing row click handler.
+  const textLine = document.createElement("button");
+  textLine.type = "button";
+  textLine.setAttribute("aria-expanded", "false");
   textLine.className = "insight-row-text";
   textLine.textContent = payload.text || "";
 
@@ -192,6 +195,7 @@ const addInsightRow = (payload) => {
   row.addEventListener("click", () => {
     detail.hidden = !detail.hidden;
     row.classList.toggle("is-collapsed", detail.hidden);
+    textLine.setAttribute("aria-expanded", String(!detail.hidden));
   });
 
   insightsPanel.prepend(row);

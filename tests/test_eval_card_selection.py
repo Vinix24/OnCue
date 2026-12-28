@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from sales_copilot.modules.detector.card_selection_eval import (
+from oncue.modules.detector.card_selection_eval import (
     CardSelectionResult,
     build_card_selection_response_model,
     build_per_model_report,
@@ -16,9 +16,9 @@ from sales_copilot.modules.detector.card_selection_eval import (
     run_embedding_baseline,
     run_llm_selector,
 )
-from sales_copilot.modules.detector.cascade_eval import ModelSpec, PricingTable
-from sales_copilot.modules.detector.router import RouteMatch
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB
+from oncue.modules.detector.cascade_eval import ModelSpec, PricingTable
+from oncue.modules.detector.router import RouteMatch
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB
 
 
 @dataclass

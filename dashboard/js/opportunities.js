@@ -5,11 +5,6 @@ const opportunitiesPanel = document.getElementById("opportunities-panel");
 const heroHeadline = document.getElementById("monologue-warning");
 const MAX_OPPORTUNITIES = 12;
 const HERO_SPOTLIGHT_MS = 12000;
-// The server sends the teaser in the configured language (policy.response_locked_teaser).
-const RESPONSE_LOCKED_TEASERS = [
-  "\u{1F512} Pro: see the best counter-response",
-  "\u{1F512} Pro: bekijk de beste tegenreactie",
-];
 
 const formatTimestamp = (ms) => {
   if (typeof ms !== "number" || Number.isNaN(ms)) {
@@ -111,7 +106,7 @@ const showOpportunityInHero = (payload) => {
     contextUtterance: payload.trigger_phrase || "",
     timestampMs: payload.timestamp_ms,
   });
-  heroHeadline.style.color = "";
+  heroHeadline.classList.remove("is-danger", "is-warning");
   heroHeadline.classList.add("visible");
   if (heroHeadline.hideTimer) {
     clearTimeout(heroHeadline.hideTimer);
@@ -126,7 +121,7 @@ const showOpportunityInHero = (payload) => {
       heroHeadline.hideTimer = null;
     }
     heroHeadline.classList.remove("visible");
-    heroHeadline.style.color = "";
+    heroHeadline.classList.remove("is-danger", "is-warning");
     heroHeadline.textContent = window.t("coaching.monologue_default");
     window.hintFeedback?.hideHero();
   }, HERO_SPOTLIGHT_MS);
@@ -172,7 +167,7 @@ const addOpportunityCard = (payload) => {
 
   const response = document.createElement("div");
   response.className = "opportunity-case";
-  if (RESPONSE_LOCKED_TEASERS.includes(payload.response_suggestion)) {
+  if (payload.response_locked) {
     response.classList.add("is-locked");
   }
   response.textContent = payload.response_suggestion || window.t("common.no_suggestion_available");
@@ -206,7 +201,7 @@ window.resetOpportunitiesPanel = () => {
       heroHeadline.hideTimer = null;
     }
     heroHeadline.classList.remove("visible");
-    heroHeadline.style.color = "";
+    heroHeadline.classList.remove("is-danger", "is-warning");
     heroHeadline.textContent = window.t("coaching.monologue_default");
     window.hintFeedback?.hideHero();
   }

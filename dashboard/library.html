@@ -4,106 +4,191 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title data-i18n="library.page_title">OnCue</title>
-  <style>
-    :root {
-      --bg: #0d0f14; --panel: #161a22; --line: #242a36;
-      --text: #e7ebf2; --muted: #8b94a7; --green: #34d27b; --amber: #f5b53d; --red: #ef4146;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, system-ui, sans-serif; }
-    main { width: min(760px, 92vw); margin: 0 auto; padding: 32px 0 48px; }
-    h1 { font-size: 20px; margin: 0; }
-    .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-    .head-actions { display: flex; align-items: center; gap: 10px; }
-    .rec-btn, .btn {
-      border: 1px solid var(--line); border-radius: 999px; padding: 9px 18px; font-size: 13px; font-weight: 600;
-      cursor: pointer; text-decoration: none; color: var(--text); background: #0f1218;
-    }
-    .rec-btn { background: var(--red); border-color: var(--red); color: #fff; }
-    .rec-btn.disabled { opacity: .5; pointer-events: none; }
-    .btn:hover { border-color: var(--green); }
-    .btn:disabled { opacity: .5; cursor: default; }
-    .note { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--amber); color: var(--amber); border-radius: 8px; font-size: 13px; }
-    .note.failed { border-color: var(--red); color: var(--red); }
-    .note.ok { border-color: var(--green); color: var(--green); }
-    .note .update-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-    .note a { color: inherit; font-weight: 600; }
-    .note code {
-      background: #0f1218; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px;
-      color: var(--text); font: 12px/1.5 ui-monospace, Menlo, monospace; user-select: all; white-space: pre-wrap; word-break: break-all;
-    }
-    .note .copy-btn { padding: 4px 12px; font-size: 12px; }
-    .list { list-style: none; margin: 0; padding: 0; }
-    .row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 8px;
-      color: var(--text); font: inherit; cursor: pointer; text-decoration: none;
-    }
-    .row:hover { border-color: var(--green); }
-    .row .title { font-weight: 600; }
-    .row .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-    .row.live { border-color: var(--red); }
-    .row.live .title { color: var(--red); }
-    .badge { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
-    .badge.recording, .badge.failed { color: var(--red); }
-    .badge.transcribing, .badge.incomplete { color: var(--amber); }
-    .badge.ready { color: var(--green); }
-    .empty { color: var(--muted); text-align: center; padding: 32px 0; }
-    .tabs { display: flex; gap: 8px; margin: 16px 0 12px; }
-    .tab { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; color: var(--text); cursor: pointer; font: inherit; }
-    .tab.active { border-color: var(--green); }
-    .tab:disabled { opacity: .5; cursor: default; }
-    .hint { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
-    pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0; font: 13px/1.6 ui-monospace, Menlo, monospace; }
-    .summary h3 { font-size: 13px; color: var(--muted); margin: 16px 0 4px; }
-    .summary p, .summary ul { margin: 0; }
-    [hidden] { display: none !important; }
-  </style>
+  <link rel="stylesheet" href="css/shell-tokens.css?v=1.1.0-3" />
+  <link rel="stylesheet" href="css/app.css?v=1.1.0-3" />
   <link rel="icon" type="image/svg+xml" href="assets/oncue-mark.svg" />
-  <link rel="stylesheet" href="css/oncue-loader.css?v=1.0.0" />
+  <link rel="stylesheet" href="css/oncue-loader.css?v=1.1.0-3" />
+  <link rel="stylesheet" href="/css/first-start.css" />
+  <link rel="stylesheet" href="/css/settings.css" />
 </head>
-<body>
+<body class="library">
   <template id="oncue-loader-template">
     <svg class="oncue-loader" viewBox="0 0 64 64" aria-hidden="true">
       <rect class="oncue-loader-tile" x="2" y="2" width="60" height="60" rx="14" />
-      <circle class="oncue-loader-ring" cx="29" cy="36" r="14" />
-      <line class="oncue-loader-baton" x1="24" y1="41" x2="46" y2="19" />
-      <circle class="oncue-loader-dot" cx="48" cy="17" r="4.6" />
+      <circle class="oncue-loader-ring" cx="26" cy="26" r="14" />
+      <polygon class="oncue-loader-baton" points="24.06,27.94 47.97,49.03 49.03,47.97 27.94,24.06" />
+      <circle class="oncue-loader-center" cx="26" cy="26" r="2.75" />
+      <circle class="oncue-loader-dot" cx="50.20" cy="50.20" r="3.9" />
     </svg>
   </template>
-  <main>
+  <div class="app-shell">
+    <!-- The app menu moves these controls into the menu; they live here so the page's
+         own handlers and the switch/update behaviour stay exactly where they were. -->
+    <div id="app-menu-controls" hidden>
+      <button class="btn" id="coach-btn" type="button" data-i18n="library.live_coach_button" hidden>Live coach</button>
+      <a class="btn" id="coach-open" href="/dashboard/" data-i18n="library.coach_open" hidden>Open coach screen</a>
+      <button class="btn" id="update-btn" type="button" data-i18n="library.update_button">Check for updates</button>
+    </div>
+    <nav id="app-menu" class="app-menu" aria-label="OnCue"></nav>
+    <main class="app-main">
+    <div class="note" id="microphone-warning" role="status" aria-live="polite" aria-labelledby="microphone-warning-text" hidden>
+      <p id="microphone-warning-text"></p>
+      <button class="btn" id="microphone-settings" type="button"></button>
+    </div>
     <section id="list-view">
-      <div class="head">
+      <div class="page-head">
         <h1 data-i18n="library.heading">Recordings</h1>
-        <div class="head-actions">
-          <button class="btn" id="update-btn" type="button" data-i18n="library.update_button">Check for updates</button>
-          <a class="rec-btn" id="rec" href="/record" data-i18n="library.record_button">● Record</a>
+        <div class="rec-area">
+          <div class="rec-actions">
+            <a class="rec-btn disabled" id="rec" href="/record" aria-disabled="true" aria-describedby="rec-reason" data-i18n="library.record_button">● Record</a>
+            <div class="ai-choice ai-choice-compact" id="ai-choice" hidden></div>
+            <button class="btn" id="import-btn" type="button" data-i18n="library.import_button">Import</button>
+          </div>
+          <p class="hint rec-reason" id="rec-reason" role="status" hidden></p>
+          <input type="file" id="import-file" accept=".wav,.mp3,.m4a,.json,.md" hidden>
+          <p class="hint" id="import-status" role="status" hidden></p>
         </div>
       </div>
+      <div class="note" id="switch-box" hidden></div>
       <div class="note update" id="update-box" hidden></div>
       <div class="note" id="model-box" hidden></div>
-      <ul class="list" id="list"></ul>
-      <div class="empty" id="empty" data-i18n="library.empty" hidden>No recordings yet.</div>
+      <div class="note failed" id="list-error" hidden></div>
+      <div id="live-row"></div>
+      <section class="library-folders" aria-labelledby="folders-heading">
+        <div class="folder-heading">
+          <h2 id="folders-heading" data-i18n="library.folders">Folders</h2>
+          <button class="btn" id="folder-new" type="button" data-i18n="library.folder_create">New folder</button>
+        </div>
+        <div id="folder-list" class="folder-list"></div>
+        <p id="folder-list-error" class="folder-error" role="alert" hidden></p>
+        <div id="folder-editor"></div>
+      </section>
+      <div class="table-tools">
+        <select class="type-filter" id="type-filter"></select>
+      </div>
+      <table class="rec-table" id="rec-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col" id="col-name"></th>
+            <th scope="col" id="col-type"></th>
+            <th scope="col" id="col-duration"></th>
+            <th scope="col"><button class="sort-btn" id="sort-date" type="button"></button></th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden></div>
+      <p class="hint"><a href="#" id="setup-again" data-i18n="first_start.reopen">Run setup again</a></p>
+    </section>
+
+    <section id="trash-view" hidden>
+      <button class="btn" id="trash-back" data-i18n="library.back">← All recordings</button>
+      <h1 data-i18n="library.trash_heading">Trash</h1>
+      <p class="hint" data-i18n="library.trash_note">OnCue empties the trash after 30 days.</p>
+      <div class="note failed" id="trash-error" hidden></div>
+      <ul class="list" id="trash-list"></ul>
+      <div class="empty" id="trash-empty" data-i18n="library.trash_empty" hidden>The trash is empty.</div>
     </section>
 
     <section id="detail-view" hidden>
       <button class="btn" id="back" data-i18n="library.back">← All recordings</button>
-      <h1 id="d-title" style="margin-top:16px"></h1>
+      <h1 id="d-title"></h1>
       <div class="meta hint" id="d-meta"></div>
+      <p class="hint" id="d-audio" hidden></p>
+      <div class="downloads" role="group" data-i18n-attr="aria-label:library.download_transcript_group">
+        <span class="hint" data-i18n="library.download_transcript_group">Transcript</span>
+        <a class="btn" id="d-dl-transcript" download data-i18n="library.download_txt" aria-disabled="true">.txt</a>
+        <a class="btn" id="d-dl-transcript-md" download data-i18n="library.download_md" aria-disabled="true">.md</a>
+        <a class="btn" id="d-dl-transcript-docx" download data-i18n="library.download_docx" aria-disabled="true">.docx</a>
+        <button class="btn" type="button" id="d-copy-transcript" data-i18n="library.copy" disabled>Copy</button>
+      </div>
+      <div class="downloads" role="group" data-i18n-attr="aria-label:library.download_summary_group">
+        <span class="hint" data-i18n="library.download_summary_group">Summary</span>
+        <a class="btn" id="d-dl-summary" download data-i18n="library.download_md" aria-disabled="true">.md</a>
+        <a class="btn" id="d-dl-summary-docx" download data-i18n="library.download_docx" aria-disabled="true">.docx</a>
+        <button class="btn" type="button" id="d-copy-summary" data-i18n="library.copy" disabled>Copy</button>
+      </div>
+      <div class="downloads" role="group" data-i18n-attr="aria-label:library.download_audio_group">
+        <span class="hint" data-i18n="library.download_audio_group">Audio</span>
+        <a class="btn" id="d-dl-audio" download data-i18n="library.download_audio" aria-disabled="true">Audio</a>
+      </div>
+      <p class="hint" id="d-copy-status" role="status" hidden></p>
       <div class="tabs">
         <button class="tab active" id="tab-transcript" data-i18n="library.tab_transcript">Transcript</button>
         <button class="tab" id="tab-summary" data-i18n="library.tab_summary">Summary</button>
       </div>
       <p class="hint" id="d-hint" hidden></p>
       <pre id="d-transcript"></pre>
-      <div class="summary" id="d-summary" hidden></div>
+      <div class="tabs summary-chooser" id="d-chooser" role="group" data-i18n-attr="aria-label:library.summary_chooser_label" hidden></div>
+      <p class="hint" id="d-forms-note" role="status" hidden></p>
+      <div class="summary-layout">
+        <nav class="toc" id="d-toc" data-i18n-attr="aria-label:library.toc_label" hidden></nav>
+        <div class="summary" id="d-summary" hidden></div>
+      </div>
     </section>
-  </main>
+    </main>
+  </div>
 
   <script>
     window.__configPromise = fetch("/api/config").then((r) => r.json()).catch(() => ({}));
   </script>
   <script src="/js/i18n.js"></script>
+  <script id="library-permissions">
+    (async () => {
+      const shell = window.oncueShell;
+      if (!shell) return;
+      await window.OnCueI18n.ready;
+      const banner = document.getElementById("microphone-warning");
+      const text = document.getElementById("microphone-warning-text");
+      const button = document.getElementById("microphone-settings");
+      let checking = false;
+      let revision = 0;
+      function render(snapshot) {
+        const state = snapshot?.microphone;
+        banner.hidden = state === "granted";
+        banner.classList.toggle("failed", state === "denied" || state === "restricted");
+        if (banner.hidden) return;
+        const key = ["denied", "restricted", "notDetermined"].includes(state) ? state : "unknown";
+        const message = window.t(`library.mic_${key}`);
+        if (text.textContent !== message) text.textContent = message;
+      }
+      async function refresh() {
+        if (checking) return;
+        checking = true;
+        const started = revision;
+        try {
+          const snapshot = await shell.getPermissions();
+          if (started === revision) render(snapshot);
+        } catch (error) {
+          if (started === revision) render(null);
+          console.warn("[library permissions] check failed", error);
+        } finally { checking = false; }
+      }
+      button.textContent = window.t("first_start.mic_settings");
+      button.addEventListener("click", async () => {
+        try { await shell.openSettings("microphone"); await refresh(); }
+        catch (error) { console.warn("[library permissions] settings failed", error); await refresh(); }
+      });
+      try {
+        shell.onPermissions((snapshot) => {
+          // The monitor pushes unknown before re-reading: preserve the last text until the reply.
+          if (snapshot?.microphone === "unknown") { refresh(); return; }
+          revision += 1;
+          render(snapshot);
+        });
+        await refresh();
+      } catch (error) { render(null); console.warn("[library permissions] subscription failed", error); }
+    })();
+  </script>
+  <script src="/js/provider-form.js"></script>
+  <script src="/first-start.js"></script>
+  <script src="/js/constants.js"></script>
+  <script src="/js/ai-services.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/coach-toggle.js"></script>
+  <script src="/js/ai-choice.js"></script>
+  <script src="/js/app-menu.js"></script>
   <script>
     const tr = (key, params) => window.t("library." + key, params);
     const $ = (id) => document.getElementById(id);
@@ -111,6 +196,7 @@
       const t = Math.floor(sec || 0);
       return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
     };
+    const duration = (sec) => window.OnCueAppMenu.formatDuration(sec, tr);
     const mkText = (tag, text, cls) => {
       const el = document.createElement(tag);
       el.textContent = text;
@@ -126,11 +212,93 @@
 
     // Model download (first start): same progress as the recorder page, shown here because this is the first screen.
     let modelReady = true;
+    let setupComplete = null; // null until the first-start state has been read
+    let recordingSocket = null, recordingPhase = null, starting = false, transcriptionProgress = null, waitingForModel = false;
+    let connectionLost = false, catalogReady = false;
+    // Why Record is disabled. The model download and a lost connection explain themselves (#model-box, #list-error).
+    const recordingReason = () => {
+      if (!modelReady) return null;
+      if (setupComplete === false) return "rec_reason_setup";
+      if (setupComplete === null) return "rec_reason_wait";
+      if (!window.oncueShell || connectionLost) return null;
+      if (recordingSocket?.readyState !== WebSocket.OPEN || recordingPhase === null) return "rec_reason_wait";
+      if (starting) return "rec_reason_starting";
+      if (recordingPhase === "recording") return "rec_reason_recording";
+      return null;
+    };
+    const updateRec = () => {
+      const enabled = modelReady && setupComplete && (!window.oncueShell || (
+        recordingSocket?.readyState === WebSocket.OPEN && !starting && ["idle", "ready", "failed", "incomplete", "transcribing"].includes(recordingPhase)
+      ));
+      $("rec").classList.toggle("disabled", !enabled);
+      $("rec").setAttribute("aria-disabled", String(!enabled));
+      if (!catalogReady) return;
+      const key = enabled ? null : recordingReason();
+      const text = key ? tr(key) : "";
+      if ($("rec-reason").textContent !== text) $("rec-reason").textContent = text;
+      $("rec-reason").hidden = !key;
+    };
+    if (window.oncueShell) {
+      $("rec").setAttribute("href", "#");
+      const recordingError = (message) => {
+        $("list-error").textContent = message;
+        $("list-error").hidden = false;
+      };
+      function connectRecording() {
+        recordingSocket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+        recordingSocket.onmessage = (event) => {
+          let msg;
+          try { msg = JSON.parse(event.data); }
+          catch (error) { recordingPhase = null; connectionLost = true; recordingError(window.t("recorder.bar_connection_lost")); updateRec(); return; }
+          if (msg?.type === "state") {
+            recordingPhase = msg.phase;
+            transcriptionProgress = msg.transcription_progress || null;
+            waitingForModel = !!msg.waiting_for_model;
+            for (const badge of document.querySelectorAll(".badge.transcribing")) badge.textContent = transcribingBadge();
+            for (const box of document.querySelectorAll("[data-progress-for]")) {
+              window.OnCueAppMenu.paintProgress(box, transcriptionProgress?.session === box.dataset.progressFor ? transcriptionProgress : null, window.t);
+            }
+            starting = false;
+            connectionLost = !["idle", "recording", "transcribing", "ready", "failed", "incomplete"].includes(recordingPhase);
+            if (!connectionLost) $("list-error").hidden = true;
+            else recordingError(window.t("recorder.bar_connection_lost"));
+            updateRec();
+          } else if (msg?.type === "error") {
+            starting = false;
+            recordingError(window.t("recorder.bar_start_failed") + (msg.reason ? ": " + msg.reason : ""));
+            updateRec();
+          }
+        };
+        recordingSocket.onclose = () => {
+          recordingPhase = null; starting = false; connectionLost = true; updateRec();
+          recordingError(window.t("recorder.bar_connection_lost"));
+          setTimeout(connectRecording, 2000);
+        };
+      }
+      let aiChoice = { extra: () => ({}) };
+      window.OnCueAiChoice?.mount($("ai-choice"), window.t, { inlineNote: false, visibleLabel: true }).then((choice) => { aiChoice = choice; }).catch(() => {});
+      $("rec").addEventListener("click", (event) => {
+        event.preventDefault();
+        if ($("rec").getAttribute("aria-disabled") !== "false") return;
+        recordingSocket.send(JSON.stringify({ action: "start", ...aiChoice.extra() }));
+        starting = true; updateRec();
+      });
+      connectRecording();
+    }
+    window.addEventListener("oncue-first-start-state", (event) => {
+      setupComplete = !!(event.detail && event.detail.complete);
+      updateRec();
+    });
+    window.addEventListener("oncue-first-start-complete", () => {
+      setupComplete = true;
+      updateRec();
+      loadList();
+    });
     function applyModel(m) {
       modelReady = m.state === "ready";
       $("model-box").hidden = modelReady;
       $("model-box").classList.toggle("failed", m.state === "failed");
-      $("rec").classList.toggle("disabled", !modelReady);
+      updateRec();
       if (m.state === "downloading") {
         const mb = (n) => Math.round(n / 1048576);
         const text = m.total
@@ -149,34 +317,489 @@
     }
 
     let live = null;
-    async function loadList() {
-      let sessions = [];
-      try {
-        live = await (await fetch("/status")).json();
-        sessions = (await (await fetch("/api/sessions")).json()).sessions;
-      } catch (e) { return; }
-      const list = $("list");
-      list.replaceChildren();
-      const isLive = !!live && live.phase === "recording";
-      if (isLive) {
-        const row = document.createElement("a");
-        row.className = "row live";
-        row.href = "/record";
-        row.append(mkText("span", tr("recording_now"), "title"), mkText("span", fmt(live.elapsed_s), "meta"));
-        list.append(row);
+    let sessions = [];
+    let newestFirst = true;
+    let editing = false;
+    let tableSignature = "";
+    let folders = [], folderFilter = "", folderVersion = 0, listVersion = 0;
+    let folderSignature = "", cancelFolderAction = null, rowMenuButton = null, folderBusy = false;
+    const validFolder = f => f && typeof f.id === "string" && /^[0-9a-f]{32}$/.test(f.id)
+      && typeof f.name === "string" && f.name.length > 0 && Number.isInteger(f.session_count) && f.session_count >= 0;
+    const months = () => tr("months_short").split(" ");
+    const TYPES = ["call", "meeting", "self"];
+    const tableState = () => JSON.stringify([sessions, live?.phase, folderFilter, $("type-filter").value, newestFirst]);
+    const closeRowMenus = (restoreFocus = false) => {
+      document.querySelectorAll(".row-menu").forEach((n) => n.remove());
+      if (rowMenuButton) {
+        rowMenuButton.setAttribute("aria-expanded", "false");
+        if (restoreFocus) rowMenuButton.focus();
+        rowMenuButton = null;
       }
-      for (const s of sessions) {
-        if (isLive && s.status === "recording") continue; // the running recording has its own row above
-        const row = document.createElement("button");
+    };
+
+    async function libraryRequest(url, method = "GET", body) {
+      const response = await fetch(url, { method, ...(body === undefined ? {} : {
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }) });
+      const data = await response.json().catch(() => { throw Error(tr("folder_failed")); });
+      if (response.ok === true) return data;
+      const errors = {
+        "folder name already exists": "folder_duplicate",
+        "folder names must contain 1 to 80 characters": "folder_length",
+        "folder names cannot contain separators or control characters": "folder_characters",
+      };
+      // A route that gives a machine reason is mapped by it; the detail strings are the older folder routes.
+      const reasons = {
+        summary_job_running: "summary_busy",
+        generation_failed: "summary_failed_generation_failed",
+        no_ai_service: "summary_failed_no_ai_service",
+        transcript_missing: "summary_failed_transcript_missing",
+        summary_corrupt: "summary_failed_summary_corrupt",
+        not_summarised: "summary_failed_not_summarised",
+        service_unavailable: "summary_failed_service_unavailable",
+      };
+      throw Object.assign(new Error(tr(reasons[data?.reason] || errors[data?.detail] || "folder_failed")), {
+        status: response.status, reason: data?.reason, retryAfter: response.headers?.get?.("Retry-After"),
+      });
+    }
+    function folderButton(text, action, cls = "btn") {
+      const button = mkText("button", text, cls);
+      button.type = "button";
+      button.addEventListener("click", action);
+      return button;
+    }
+    function renderFolders() {
+      const signature = JSON.stringify([folders, folderFilter]);
+      if (signature === folderSignature) return; // Polling retains focused controls.
+      folderSignature = signature;
+      const active = document.activeElement;
+      const focusKey = active?.dataset.folderFocus;
+      const entries = [{ id: "", name: tr("folder_all") }, { id: "none", name: tr("folder_none") }, ...folders];
+      $("folder-list").replaceChildren(...entries.map(folder => {
+        const item = mkText("div", "", "folder-item");
+        const filter = folderButton(folder.name, () => {
+          if (folderBusy) return;
+          cancelFolderAction?.(); closeRowMenus();
+          folderFilter = folder.id;
+          sessions = []; renderTable(); renderFolders(); loadList();
+        }, "folder-filter");
+        filter.dataset.folder = folder.id;
+        filter.dataset.folderFocus = "filter-" + folder.id;
+        filter.setAttribute("aria-pressed", String(folderFilter === folder.id));
+        if (Number.isInteger(folder.session_count)) {
+          filter.replaceChildren(mkText("span", folder.name), mkText("span", String(folder.session_count), "folder-count"));
+          filter.setAttribute("aria-label", folder.name + " (" + folder.session_count + ")");
+        }
+        item.append(filter);
+        if (folder.id && folder.id !== "none") {
+          const more = mkText("button", "…", "more-btn");
+          more.type = "button";
+          more.setAttribute("aria-haspopup", "menu");
+          more.setAttribute("aria-expanded", "false");
+          more.setAttribute("aria-label", tr("folder_actions_label", { name: folder.name }));
+          more.dataset.folderFocus = "more-" + folder.id;
+          more.addEventListener("click", (e) => { e.stopPropagation(); openFolderMenu(more, folder); });
+          item.append(more);
+        }
+        return item;
+      }));
+      if (focusKey) Array.from($("folder-list").querySelectorAll("button")).find(b => b.dataset.folderFocus === focusKey)?.focus();
+    }
+    // Rename and Delete of a folder sit in a small menu; Escape and outside clicks close it (see closeRowMenus).
+    function openFolderMenu(button, folder) {
+      if (folderBusy) return;
+      const wasOpen = rowMenuButton === button;
+      cancelFolderAction?.();
+      closeRowMenus();
+      if (wasOpen) return;
+      const menu = document.createElement("div");
+      menu.className = "row-menu";
+      menu.setAttribute("role", "menu");
+      const items = ["rename", "delete"].map(action => {
+        const item = folderButton(tr(action), () => { closeRowMenus(); editFolder(folder, action); }, "row-menu-item");
+        item.setAttribute("role", "menuitem");
+        item.setAttribute("aria-label", tr(action === "rename" ? "folder_rename_label" : "folder_delete_label", { name: folder.name }));
+        return item;
+      });
+      menu.append(...items);
+      button.parentElement.append(menu);
+      rowMenuButton = button;
+      button.setAttribute("aria-expanded", "true");
+      items[0].focus();
+    }
+    async function loadFolders() {
+      const version = ++folderVersion;
+      try {
+        const data = await libraryRequest("/api/folders");
+        if (!Array.isArray(data?.folders) || !data.folders.every(validFolder)) throw Error();
+        if (version !== folderVersion) return;
+        folders = data.folders;
+        $("folder-list-error").hidden = true;
+        renderFolders();
+        return true;
+      } catch (error) {
+        if (version !== folderVersion) return;
+        $("folder-list-error").textContent = tr("folder_failed");
+        $("folder-list-error").hidden = false;
+      }
+    }
+    // Shared inline editor: native form/select controls support Tab and Enter.
+    function folderForm(host, field, actionText, perform, finish, description = "") {
+      if (folderBusy) return;
+      cancelFolderAction?.();
+      editorGen++; // A move that is still reading folders is superseded by this editor.
+      const form = mkText("form", "", "folder-form");
+      const error = mkText("span", "", "folder-error");
+      error.id = "folder-action-error";
+      error.setAttribute("role", "alert");
+      if (description) form.append(mkText("p", description, "folder-confirm"));
+      if (field) { field.setAttribute("aria-describedby", error.id); form.append(field); }
+      let busy = false;
+      const close = () => {
+        if (busy) return;
+        cancelFolderAction = null; host.replaceChildren(); finish();
+      };
+      const save = folderButton(actionText, () => {});
+      save.type = "submit";
+      const cancel = folderButton(tr("cancel"), close);
+      form.append(save, cancel, error);
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (busy) return;
+        busy = true; folderBusy = true; save.disabled = true; cancel.disabled = true;
+        if (field) field.disabled = true;
+        try {
+          await perform();
+          busy = false; close();
+          await loadList(true);
+        } catch (failure) {
+          error.textContent = failure.message || tr("folder_failed");
+          if (field) field.setAttribute("aria-invalid", "true");
+        } finally {
+          busy = false; folderBusy = false; save.disabled = false; cancel.disabled = false;
+          if (field) field.disabled = false;
+          if (form.isConnected && error.textContent) (field || cancel).focus();
+        }
+      });
+      cancelFolderAction = close;
+      host.replaceChildren(form);
+      (field || cancel).focus();
+    }
+    function editFolder(folder, action) {
+      const deleting = action === "delete";
+      const input = deleting ? null : document.createElement("input");
+      if (input) { input.value = folder?.name || ""; input.setAttribute("aria-label", tr("folder_name")); }
+      folderForm($("folder-editor"), input, tr(deleting ? "folder_delete" : "rename_save"), async () => {
+        const data = await libraryRequest("/api/folders" + (folder ? "/" + encodeURIComponent(folder.id) : ""),
+          deleting ? "DELETE" : folder ? "PATCH" : "POST", deleting ? undefined : { name: input.value });
+        if (deleting ? data?.ok !== true : !validFolder(data)) throw Error(tr("folder_failed"));
+        if (deleting && folderFilter === folder.id) folderFilter = "";
+      }, () => $("folder-new").focus(), deleting ? tr("folder_delete_confirm", { name: folder.name }) : "");
+    }
+    let editorGen = 0, moveStart = 0;
+    async function startMove(cell, session) {
+      if (folderBusy) return;
+      cancelFolderAction?.();
+      editing = true;
+      const gen = ++editorGen, mine = ++moveStart;
+      const loaded = await loadFolders() === true;
+      if (gen !== editorGen || !loaded || !cell.isConnected) { if (mine === moveStart) editing = false; return; }
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", tr("folder_move_label", { title: session.title }));
+      select.append(new Option(tr("folder_none"), ""), ...folders.map(f => new Option(f.name, f.id)));
+      select.value = session.folder_id || "";
+      folderForm(cell, select, tr("folder_move"), async () => {
+        const folder_id = select.value || null;
+        const data = await libraryRequest("/api/sessions/" + encodeURIComponent(session.id) + "/folder", "PUT", { folder_id });
+        if (data?.id !== session.id || data?.folder_id !== folder_id) throw Error(tr("folder_failed"));
+      }, () => {
+        editing = false;
+        cell.replaceChildren(...Array.from(renderRow(session).children[0].children));
+        cell.parentElement.querySelector(".more-btn")?.focus();
+      });
+      editing = true;
+    }
+
+    async function renameSession(id, title) {
+      const r = await fetch("/api/sessions/" + encodeURIComponent(id) + "/rename", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }),
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || tr("rename_failed"));
+    }
+    function startRename(cell, s) {
+      editing = true;
+      const form = document.createElement("form");
+      form.className = "rename-form";
+      const input = document.createElement("input");
+      input.value = s.title;
+      input.maxLength = 120;
+      input.setAttribute("aria-label", tr("rename"));
+      const save = mkText("button", tr("rename_save"), "btn");
+      save.type = "submit";
+      const error = mkText("span", "", "rename-error");
+      const finish = () => { editing = false; renderTable(); };
+      input.addEventListener("keydown", (e) => { if (e.key === "Escape") finish(); });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await renameSession(s.id, input.value); } catch (err) { error.textContent = err.message; return; }
+        editing = false;
+        loadList();
+      });
+      form.append(input, save, error);
+      cell.replaceChildren(form);
+      input.focus();
+      input.select();
+    }
+    // The row menu is a list of actions: rename, move to folder, and trash.
+    function openRowMenu(button, cell, s) {
+      if (folderBusy) return;
+      cancelFolderAction?.();
+      closeRowMenus();
+      const menu = document.createElement("div");
+      menu.className = "row-menu";
+      menu.setAttribute("role", "menu");
+      const rename = mkText("button", tr("rename"), "row-menu-item");
+      rename.type = "button";
+      rename.setAttribute("role", "menuitem");
+      rename.addEventListener("click", () => { closeRowMenus(); startRename(cell, s); });
+      const move = folderButton(tr("folder_move"), () => { closeRowMenus(); startMove(cell, s); }, "row-menu-item");
+      move.setAttribute("role", "menuitem");
+      const del = mkText("button", tr("delete"), "row-menu-item");
+      del.type = "button";
+      del.setAttribute("role", "menuitem");
+      // A recording that is still being recorded or transcribed cannot be deleted.
+      del.disabled = !s.deletable;
+      del.addEventListener("click", async () => {
+        closeRowMenus();
+        if (await trashCall("/api/sessions/" + encodeURIComponent(s.id) + "/trash", "POST", $("list-error"))) loadList();
+      });
+      // Only recordings the API accepts get a Delete action.
+      if (/^\d{8}-\d{6}(-[a-z2-7]{6})?$/.test(s.id)) menu.append(rename, del); else menu.append(rename);
+      menu.append(move);
+      button.parentElement.append(menu);
+      rowMenuButton = button;
+      button.setAttribute("aria-expanded", "true");
+      rename.focus();
+    }
+    const transcribingBadge = () => tr(waitingForModel ? "waiting_model" : "status_transcribing");
+    function renderRow(s) {
+      const row = document.createElement("tr");
+      const nameCell = document.createElement("td");
+      const open = mkText("button", s.title, "name-btn");
+      open.type = "button";
+      open.addEventListener("click", () => openSession(s.id));
+      nameCell.append(open);
+      if (s.status !== "ready") nameCell.append(mkText("span", s.status === "transcribing" ? transcribingBadge() : tr("status_" + s.status), "badge " + s.status));
+      if (s.status === "transcribing") {
+        const box = mkText("span", "", "progress");
+        box.dataset.progressFor = s.id;
+        window.OnCueAppMenu.paintProgress(box, transcriptionProgress?.session === s.id ? transcriptionProgress : null, window.t);
+        nameCell.append(box);
+      }
+      const typeCell = document.createElement("td");
+      typeCell.append(window.OnCueAppMenu.typeIcon(s.type), mkText("span", tr("type_" + s.type)));
+      typeCell.className = "type-cell";
+      const duration_ = mkText("td", s.duration_s == null ? "" : duration(s.duration_s), "num");
+      const dateCell = mkText("td", window.OnCueAppMenu.formatDate(s.started, months()), "num");
+      const actions = document.createElement("td");
+      actions.className = "row-actions";
+      const more = mkText("button", "…", "more-btn");
+      more.type = "button";
+      more.setAttribute("aria-haspopup", "menu");
+      more.setAttribute("aria-expanded", "false");
+      more.dataset.session = s.id;
+      more.setAttribute("aria-label", tr("row_actions", { title: s.title }));
+      more.addEventListener("click", (e) => { e.stopPropagation(); openRowMenu(more, nameCell, s); });
+      actions.append(more);
+      row.append(nameCell, typeCell, duration_, dateCell, actions);
+      return row;
+    }
+    function renderTable() {
+      editing = false; // re-rendering removes any open rename form, so the rename is over
+      tableSignature = tableState();
+      const filter = $("type-filter").value;
+      const rows = sessions
+        .filter((s) => !(live && live.phase === "recording" && s.status === "recording"))
+        .filter((s) => !filter || s.type === filter)
+        .sort((a, b) => (newestFirst ? -1 : 1) * (a.started < b.started ? -1 : a.started > b.started ? 1 : 0));
+      $("list").replaceChildren(...rows.map(renderRow));
+      $("rec-table").hidden = rows.length === 0;
+      const isLive = !!live && live.phase === "recording";
+      $("empty").hidden = rows.length > 0 || isLive;
+      if ($("empty").dataset.failed !== "true") renderEmpty();
+      if (!folderFilter) window.OnCueAppMenu.setCount(sessions.length);
+    }
+    // Says how to start. The app shell registers the hotkey, so a browser page does not mention it.
+    function renderEmpty() {
+      if (folderFilter) { $("empty").textContent = tr("folder_empty"); return; }
+      if (!window.oncueShell) { $("empty").textContent = tr("empty"); return; }
+      // The placeholder is passed back unchanged, so the keys can be put in with their spoken form.
+      const [before, after] = tr("empty_shell", { hotkey: "{hotkey}" }).split("{hotkey}");
+      const keys = mkText("span", "⌃⌥R", "hotkey");
+      keys.setAttribute("role", "img");
+      keys.setAttribute("aria-label", tr("hotkey_spoken"));
+      $("empty").replaceChildren(mkText("span", before), keys, mkText("span", after || ""));
+    }
+    async function loadList(force = false) {
+      const version = ++listVersion;
+      if (!editing) loadFolders(); // An open move selector owns its folder read.
+      try {
+        const [status, data] = await Promise.all([
+          libraryRequest("/status"), libraryRequest("/api/sessions" + (folderFilter ? "?folder_id=" + encodeURIComponent(folderFilter) : "")),
+        ]);
+        if (version !== listVersion) return;
+        if (!Array.isArray(data?.sessions)) throw Error(tr("folder_failed"));
+        live = status; sessions = data.sessions;
+        if (!connectionLost) $("list-error").hidden = true;
+      } catch (e) {
+        // During an outage the shell's connection-lost text owns the box.
+        if (version === listVersion && !connectionLost) { $("list-error").textContent = tr("folder_failed"); $("list-error").hidden = false; }
+        return;
+      }
+      const liveRow = $("live-row");
+      if (live && live.phase === "recording") {
+        // Keep the control mounted so polling does not take keyboard focus away.
+        let row = liveRow.querySelector("a");
+        if (!row) {
+          row = document.createElement("a");
+          row.className = "row live";
+          // ShellWebView keeps local navigation in the existing app window.
+          row.href = "/record";
+          row.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            if (!event.repeat) row.click();
+          });
+          row.append(mkText("span", tr("recording_now"), "title"), mkText("span", "", "meta"));
+          liveRow.append(row);
+        }
+        const elapsed = fmt(live.elapsed_s);
+        row.querySelector(".meta").textContent = elapsed;
+        row.setAttribute("aria-label", tr("recording_now") + " " + elapsed);
+      } else liveRow.replaceChildren();
+      const focusedSession = document.activeElement?.dataset.session;
+      if (force || (!editing && !rowMenuButton && tableSignature !== tableState())) {
+        renderTable();
+        if (focusedSession) (Array.from($("list").querySelectorAll(".more-btn")).find(b => b.dataset.session === focusedSession) || $("folder-new")).focus();
+      }
+    }
+    function setupTable() {
+      $("col-name").textContent = tr("col_name");
+      $("col-type").textContent = tr("col_type");
+      $("col-duration").textContent = tr("col_duration");
+      $("sort-date").textContent = tr("col_date") + " ↓";
+      const filter = $("type-filter");
+      filter.setAttribute("aria-label", tr("filter_label"));
+      filter.append(new Option(tr("filter_all"), ""), ...TYPES.map((type) => new Option(tr("type_" + type), type)));
+      filter.addEventListener("change", () => { if (!folderBusy) { cancelFolderAction?.(); closeRowMenus(); renderTable(); } });
+      $("sort-date").addEventListener("click", () => {
+        if (folderBusy) return;
+        cancelFolderAction?.(); closeRowMenus();
+        newestFirst = !newestFirst;
+        $("sort-date").textContent = tr("col_date") + (newestFirst ? " ↓" : " ↑");
+        renderTable();
+      });
+      document.addEventListener("click", (e) => { if (!e.target.closest(".row-menu")) closeRowMenus(); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { closeRowMenus(true); cancelFolderAction?.(); }
+      });
+      $("folder-new").addEventListener("click", () => editFolder(null, "create"));
+      renderFolders();
+    }
+    // A search result opens its recording at the matching transcript line.
+    document.addEventListener("oncue-open-recording", (e) => {
+      e.preventDefault();
+      openSession(e.detail.id, e.detail.line);
+    });
+
+    // Trash: a deleted recording waits here for 30 days; it can be restored or deleted for good.
+    async function trashCall(url, method, errorBox) {
+      errorBox.hidden = true;
+      try {
+        const response = await fetch(url, { method });
+        if (!response.ok) {
+          const detail = (await response.json().catch(() => ({}))).detail;
+          throw new Error(detail || String(response.status));
+        }
+      } catch (e) {
+        errorBox.hidden = false;
+        errorBox.textContent = tr("trash_action_failed", { message: (e && e.message) || "" });
+        return false;
+      }
+      window.dispatchEvent(new Event("oncue-trash-changed"));
+      return true;
+    }
+    function trashActions(actions, item) {
+      const base = "/api/trash/" + encodeURIComponent(item.id);
+      const button = (key, cls, onClick) => {
+        const b = mkText("button", tr(key), "btn" + (cls ? " " + cls : ""));
+        b.type = "button";
+        b.addEventListener("click", onClick);
+        return b;
+      };
+      const showDefault = () => {
+        actions.replaceChildren(
+          button("restore", "", async () => { if (await trashCall(base + "/restore", "POST", $("trash-error"))) loadTrash(); }),
+          button("delete_forever", "danger", showConfirm),
+        );
+      };
+      // One confirmation, in the page (no browser confirm dialog).
+      const showConfirm = () => {
+        actions.replaceChildren(
+          mkText("span", tr("delete_forever_confirm"), "confirm-text"),
+          button("delete_forever_yes", "danger", async () => { if (await trashCall(base, "DELETE", $("trash-error"))) loadTrash(); }),
+          button("cancel", "", showDefault),
+        );
+      };
+      showDefault();
+    }
+    async function loadTrash() {
+      let items = [];
+      try {
+        const response = await fetch("/api/trash");
+        if (!response.ok) throw new Error(String(response.status));
+        items = (await response.json()).items;
+        $("trash-error").hidden = true;
+      } catch (e) {
+        console.error("Loading the trash failed", e);
+        $("trash-error").textContent = tr("trash_load_failed", { message: (e && e.message) || "" });
+        $("trash-error").hidden = false;
+        return;
+      }
+      const list = $("trash-list");
+      list.replaceChildren();
+      for (const item of items) {
+        const wrap = document.createElement("div");
+        wrap.className = "row-wrap";
+        const row = document.createElement("div");
         row.className = "row";
         const left = document.createElement("span");
-        left.append(mkText("div", s.title, "title"), mkText("div", s.date + (s.duration_s == null ? "" : " · " + fmt(s.duration_s)), "meta"));
-        row.append(left, mkText("span", tr("status_" + s.status), "badge " + s.status));
-        row.addEventListener("click", () => openSession(s.id));
-        list.append(row);
+        left.append(mkText("div", item.title, "title"), mkText("div", item.date, "meta"));
+        row.append(left);
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+        trashActions(actions, item);
+        row.append(actions);
+        wrap.append(row);
+        list.append(wrap);
       }
-      $("empty").hidden = list.children.length > 0;
+      $("trash-empty").hidden = items.length > 0;
     }
+    function openTrash() {
+      leaveDetail();
+      $("list-view").hidden = true;
+      $("detail-view").hidden = true;
+      $("trash-view").hidden = false;
+      $("trash-error").hidden = true;
+      loadTrash();
+    }
+    function closeTrash() {
+      $("trash-view").hidden = true;
+      $("list-view").hidden = false;
+      loadList();
+    }
+    window.addEventListener("oncue-open-trash", openTrash);
+    $("trash-back").addEventListener("click", closeTrash);
 
     function showTab(name) {
       const summary = name === "summary";
@@ -184,39 +807,273 @@
       $("tab-summary").classList.toggle("active", summary);
       $("d-transcript").hidden = summary;
       $("d-summary").hidden = !summary;
+      $("d-chooser").hidden = !summary || !$("d-chooser").children.length;
+      syncToc();
     }
-    function renderSummary(s) {
+    // Downloads are plain links so the Mac shell's download handling applies; with nothing to
+    // download the link loses its target and is marked disabled.
+    function setDownload(link, href) {
+      if (href) { link.setAttribute("href", href); link.removeAttribute("aria-disabled"); link.removeAttribute("tabindex"); }
+      else { link.removeAttribute("href"); link.setAttribute("aria-disabled", "true"); link.setAttribute("tabindex", "-1"); }
+    }
+    const summaryHref = (id, form, ext = "md") => "/api/sessions/" + encodeURIComponent(id) + "/summary." + ext + (form ? "?form=" + encodeURIComponent(form) : "");
+    const transcriptHref = (id, ext) => "/api/sessions/" + encodeURIComponent(id) + "/transcript." + ext;
+    // The export links and the Copy button of a group are enabled together, or all disabled
+    // (id null). The summary group follows the form shown on the Summary tab.
+    function setTranscriptDownloads(id) {
+      setDownload($("d-dl-transcript"), id === null ? "" : transcriptHref(id, "txt"));
+      setDownload($("d-dl-transcript-md"), id === null ? "" : transcriptHref(id, "md"));
+      setDownload($("d-dl-transcript-docx"), id === null ? "" : transcriptHref(id, "docx"));
+      $("d-copy-transcript").disabled = id === null;
+    }
+    // One plain link for the mixed audio; the server answers 404 when no audio is left.
+    function setAudioDownload(id, removed) {
+      setDownload($("d-dl-audio"), removed ? "" : "/api/sessions/" + encodeURIComponent(id) + "/audio");
+    }
+    function setSummaryDownloads(id, form) {
+      setDownload($("d-dl-summary"), id === null ? "" : summaryHref(id, form));
+      setDownload($("d-dl-summary-docx"), id === null ? "" : summaryHref(id, form, "docx"));
+      $("d-copy-summary").disabled = id === null;
+    }
+    // Copy fetches the exact text of the matching download. With ClipboardItem the write is
+    // started inside the click and handed the promise of the text, which WebKit requires; without
+    // it the text is fetched first and written with writeText.
+    async function copyDownload(link) {
+      const href = link.getAttribute("href"), gen = viewGen, status = $("d-copy-status");
+      if (!href) return;
+      status.hidden = true;
+      const fetchText = async () => {
+        const response = await fetch(href);
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      };
+      let failed = false;
+      try {
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard && navigator.clipboard.write) {
+          const blob = fetchText().then(text => new Blob([text], { type: "text/plain" }));
+          await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+        } else {
+          await navigator.clipboard.writeText(await fetchText());
+        }
+      } catch (error) {
+        failed = true;
+        console.warn("copy failed", error);
+      }
+      if (gen !== viewGen) return;
+      status.textContent = failed ? tr("copy_failed") : tr("copied");
+      status.hidden = false;
+    }
+    // The table of contents lists the section headings of the summary on screen. Heading ids come
+    // from the field name only, never from model text.
+    function syncToc() {
+      const toc = $("d-toc"), headings = $("d-summary").hidden ? [] : $("d-summary").querySelectorAll("h3");
+      toc.replaceChildren();
+      if (headings.length < 2) { toc.hidden = true; return; }
+      const list = document.createElement("ul");
+      for (const heading of headings) {
+        const item = document.createElement("li");
+        item.append(folderButton(heading.textContent, () => {
+          heading.scrollIntoView({ block: "start" });
+          heading.focus();
+        }, "toc-link"));
+        list.append(item);
+      }
+      toc.append(list);
+      toc.hidden = false;
+    }
+    const sectionHeading = (name, label) => {
+      const heading = mkText("h3", label);
+      heading.id = "d-section-" + name;
+      heading.setAttribute("tabindex", "-1");
+      return heading;
+    };
+    // Every paint of the summary box belongs to one view (a recording and a chosen entry); a late
+    // response from an earlier view is dropped by comparing this counter.
+    let viewGen = 0, summaryTimer = null;
+    const FIELD_ORDER = ["summary", "overview", "topics", "decisions", "action_items", "open_questions"];
+    const stopSummaryPoll = () => { clearTimeout(summaryTimer); summaryTimer = null; };
+    const leaveDetail = () => { viewGen++; stopSummaryPoll(); };
+    function renderSummary(s, id) {
       const box = $("d-summary");
       box.replaceChildren();
+      setSummaryDownloads(id, "");
       if (s.short_summary) box.append(mkText("p", s.short_summary));
       if (s.overview) box.append(mkText("p", s.overview));
       for (const [key, label] of [["keywords", "keywords"], ["action_items", "action_items"], ["open_questions", "open_questions"]]) {
         if (!(s[key] || []).length) continue;
-        box.append(mkText("h3", tr(label)));
+        box.append(sectionHeading(key, tr(label)));
         const ul = document.createElement("ul");
         for (const item of s[key]) ul.append(mkText("li", item));
         box.append(ul);
       }
+      syncToc();
     }
-    async function openSession(id) {
+    // A stored form: one section per known field in a fixed order; empty fields are left out and
+    // everything goes in as text, never as markup.
+    function renderForm(document_, id, form) {
+      const box = $("d-summary"), fields = document_?.fields;
+      box.replaceChildren();
+      if (!fields || typeof fields !== "object") { box.append(mkText("p", tr("summary_failed_generic"), "summary-problem")); syncToc(); return; }
+      setSummaryDownloads(id, form);
+      for (const name of FIELD_ORDER) {
+        const value = fields[name];
+        if (typeof value === "string" && value.trim()) {
+          box.append(sectionHeading(name, tr(`summary_field_${name}`)), mkText("p", value));
+        } else if (Array.isArray(value)) {
+          const items = value.filter(item => typeof item === "string" && item.trim());
+          if (!items.length) continue;
+          const ul = document.createElement("ul");
+          for (const item of items) ul.append(mkText("li", item));
+          box.append(sectionHeading(name, tr(`summary_field_${name}`)), ul);
+        }
+      }
+      syncToc();
+    }
+    function summaryProblem(gen, id, form, message, retryAfter, reason) {
+      const box = $("d-summary");
+      const text = mkText("p", message, message ? "summary-problem" : "hint");
+      text.setAttribute("role", "status");
+      if (reason === "no_ai_service") {
+        // Retrying cannot help without a service: the one action is the AI tab of the settings.
+        const setup = folderButton(tr("summary_setup_ai"), () => window.OnCueSettings?.open(setup, "ai"));
+        box.replaceChildren(text, setup);
+        return;
+      }
+      const make = folderButton(tr("summary_make"), () => makeSummary(gen, id, form, make));
+      box.replaceChildren(text, make);
+      if (retryAfter) {
+        make.disabled = true;
+        summaryTimer = setTimeout(() => { if (gen === viewGen) make.disabled = false; }, retryAfter * 1000);
+      }
+    }
+    const failureText = (reason) => tr(["generation_failed", "no_ai_service", "transcript_missing", "summary_corrupt", "not_summarised", "service_unavailable"].includes(reason)
+      ? "summary_failed_" + reason : "summary_failed_generic");
+    async function makeSummary(gen, id, form, make) {
+      // A click that outlived its view (another form or recording was chosen) posts nothing.
+      if (gen !== viewGen) return;
+      make.disabled = true;
+      stopSummaryPoll();
+      try {
+        await libraryRequest("/api/sessions/" + encodeURIComponent(id) + "/summaries/" + encodeURIComponent(form), "POST");
+      } catch (error) {
+        if (gen !== viewGen) return;
+        if (error.status === 429) {
+          const seconds = Number(error.retryAfter);
+          summaryProblem(gen, id, form, tr("summary_busy"), Number.isFinite(seconds) && seconds > 0 ? seconds : 5);
+        } else summaryProblem(gen, id, form, failureText(error.reason), undefined, error.reason);
+        return;
+      }
+      if (gen === viewGen) pollSummary(gen, id, form);
+    }
+    async function pollSummary(gen, id, form) {
+      if (gen !== viewGen) return;
+      let row;
+      try {
+        const data = await libraryRequest("/api/sessions/" + encodeURIComponent(id) + "/summaries");
+        row = Array.isArray(data?.summaries) ? data.summaries.find(r => r?.id === form) : null;
+        if (gen !== viewGen) return;
+        if (!row) throw Error();
+      } catch (error) {
+        if (gen === viewGen) summaryProblem(gen, id, form, failureText(error.reason));
+        return;
+      }
+      const status = row.job?.status;
+      if (status === "running") {
+        $("d-summary").replaceChildren(mkText("p", tr("summary_making"), "hint"));
+        summaryTimer = setTimeout(() => pollSummary(gen, id, form), 2000);
+      } else if (row.exists === true) {
+        try {
+          const document_ = await libraryRequest("/api/sessions/" + encodeURIComponent(id) + "/summaries/" + encodeURIComponent(form));
+          if (gen === viewGen) renderForm(document_, id, form);
+        } catch (error) {
+          if (gen === viewGen) summaryProblem(gen, id, form, failureText(error.reason));
+        }
+      } else if (row.job == null) {
+        summaryProblem(gen, id, form, "");
+      } else {
+        const reason = status === "failed" ? row.job.reason : null;
+        summaryProblem(gen, id, form, failureText(reason), undefined, reason);
+      }
+    }
+    function chooseSummary(id, report, entry) {
+      const gen = ++viewGen;
+      stopSummaryPoll();
+      $("d-summary").replaceChildren(); // the previous form's controls go before any await
+      setSummaryDownloads(null);
+      $("d-copy-status").hidden = true;
+      syncToc();
+      for (const button of $("d-chooser").children) button.setAttribute("aria-pressed", String(button.dataset.entry === entry));
+      if (entry === "") renderSummary(report, id);
+      else pollSummary(gen, id, entry);
+    }
+    // The chooser: the report summary when there is one, then one entry per summary form.
+    async function setupSummaries(gen, id, report) {
+      let forms = [], formsFailed = false;
+      try {
+        const data = await libraryRequest("/api/summary-forms");
+        if (Array.isArray(data?.forms)) forms = data.forms.filter(f => typeof f?.id === "string");
+      } catch (error) {
+        formsFailed = true; // The report summary alone is still shown, with a note.
+        console.warn("summary forms could not be loaded", error);
+      }
+      if (gen !== viewGen) return;
+      $("d-forms-note").textContent = formsFailed && report ? tr("summary_forms_unavailable") : "";
+      $("d-forms-note").hidden = !(formsFailed && report);
+      const entries = [...(report ? [{ id: "", label: tr("summary_report") }] : []),
+        ...forms.map(f => ({ id: f.id, label: typeof f.label_key === "string" ? tr(f.label_key) : f.id }))];
+      if (!entries.length) { $("d-summary").replaceChildren(mkText("p", tr("summary_failed_generic"), "summary-problem")); return; }
+      $("d-chooser").replaceChildren(...entries.map(entry => {
+        const button = folderButton(entry.label, () => { if (button.getAttribute("aria-pressed") !== "true") chooseSummary(id, report, entry.id); }, "tab");
+        button.dataset.entry = entry.id;
+        return button;
+      }));
+      $("d-chooser").hidden = $("d-summary").hidden;
+      chooseSummary(id, report, entries[0].id);
+    }
+    async function openSession(id, line) {
+      const gen = ++viewGen;
+      stopSummaryPoll();
       let d;
       try {
         const r = await fetch("/api/sessions/" + encodeURIComponent(id));
         if (!r.ok) throw new Error(r.status);
         d = await r.json();
-      } catch (e) { $("empty").hidden = false; $("empty").textContent = tr("load_failed"); return; }
+        if (gen !== viewGen) return;
+      } catch (e) { if (gen !== viewGen) return; $("empty").hidden = false; $("empty").textContent = tr("load_failed"); $("empty").dataset.failed = "true"; return; }
       $("list-view").hidden = true;
       $("detail-view").hidden = false;
       $("d-title").textContent = d.title;
-      $("d-meta").textContent = [d.date, d.duration_s == null ? null : fmt(d.duration_s), (d.speakers || []).join(", ")].filter(Boolean).join(" · ");
-      $("d-transcript").textContent = d.transcript || tr("no_transcript");
-      const has = !!d.summary;
-      $("tab-summary").disabled = !has;
-      $("d-hint").hidden = has;
+      $("d-meta").textContent = [d.date, d.duration_s == null ? null : duration(d.duration_s), (d.speakers || []).join(", ")].filter(Boolean).join(" · ");
+      $("d-audio").hidden = !d.audio_removed;
+      $("d-audio").textContent = d.audio_removed ? tr("audio_removed") : "";
+      const transcript = $("d-transcript");
+      transcript.replaceChildren();
+      if (d.transcript) {
+        d.transcript.split("\n").forEach((text, number) => {
+          const span = mkText("span", text + "\n", number === line ? "hit-line" : "");
+          transcript.append(span);
+        });
+      } else {
+        transcript.textContent = tr("no_transcript");
+      }
+      const has = !!d.summary, canSummarize = has || (typeof d.transcript === "string" && d.transcript.trim() !== "");
+      $("tab-summary").disabled = !canSummarize;
+      $("d-hint").hidden = canSummarize;
       $("d-hint").textContent = tr("no_summary");
-      if (has) renderSummary(d.summary);
+      $("d-chooser").replaceChildren();
+      $("d-forms-note").hidden = true;
+      $("d-summary").replaceChildren();
+      setTranscriptDownloads(canSummarize && typeof d.transcript === "string" && d.transcript.trim() !== "" ? id : null);
+      setSummaryDownloads(null);
+      setAudioDownload(id, d.audio_removed === true);
+      $("d-copy-status").hidden = true;
       showTab("transcript");
+      if (canSummarize) setupSummaries(gen, id, has ? d.summary : null);
+      const hit = transcript.querySelector(".hit-line");
+      if (hit) hit.scrollIntoView({ block: "center" });
     }
+    $("d-copy-transcript").addEventListener("click", () => copyDownload($("d-dl-transcript")));
+    $("d-copy-summary").addEventListener("click", () => copyDownload($("d-dl-summary")));
     // Check for updates: the only outbound GitHub request, made when the button is clicked
     // (ADR-006 point 7). Nothing here runs on page load.
     const copyButton = (text) => {
@@ -284,7 +1141,7 @@
       box.className = "note update";
       box.textContent = tr("update_checking");
       try {
-        if (window.SalesCopilotI18n && window.SalesCopilotI18n.ready) await window.SalesCopilotI18n.ready;
+        if (window.OnCueI18n && window.OnCueI18n.ready) await window.OnCueI18n.ready;
         const response = await fetch("/api/update-check");
         if (!response.ok) throw new Error(String(response.status));
         renderUpdate(await response.json());
@@ -300,14 +1157,82 @@
     $("tab-transcript").addEventListener("click", () => showTab("transcript"));
     $("tab-summary").addEventListener("click", () => { if (!$("tab-summary").disabled) showTab("summary"); });
     $("back").addEventListener("click", () => {
+      leaveDetail();
       $("detail-view").hidden = true;
       $("list-view").hidden = false;
       loadList();
     });
 
-    pollModel();
-    loadList();
-    setInterval(() => { if (!$("list-view").hidden) loadList(); }, 3000);
+
+    // Import: one file at a time, routed by extension to the audio or the transcript route.
+    const IMPORT_ROUTES = {
+      wav: ["/api/library/import", ["audio/wav", "audio/x-wav", "audio/wave"]],
+      mp3: ["/api/library/import", ["audio/mpeg"]],
+      m4a: ["/api/library/import", ["audio/mp4", "audio/x-m4a"]],
+      json: ["/api/library/import/transcript", ["application/json"]],
+      md: ["/api/library/import/transcript", ["text/markdown"]],
+    };
+    let importing = false;
+    function importMessage(status, detail) {
+      if (status === 413) return "import_too_large";
+      if (status === 415 || detail === "needs_mac" || detail === "undecodable") return "import_unsupported";
+      if (status === 504) return "import_timeout";
+      if (status === 503) return "import_no_transcription";
+      if (status === 400 && detail === "no_segments") return "import_no_text";
+      // Only the transcript route has reason codes; an unsafe-name 400 on either route is also unreadable input.
+      if (status === 400) return "import_bad_transcript";
+      return "import_failed";
+    }
+    function setImportStatus(text) { $("import-status").textContent = text; $("import-status").hidden = !text; }
+    async function importFile(file) {
+      if (importing || !file) return;
+      const extension = (/\.([^.]+)$/.exec(file.name) || [])[1]?.toLowerCase();
+      const route = Object.prototype.hasOwnProperty.call(IMPORT_ROUTES, extension) ? IMPORT_ROUTES[extension] : null;
+      if (!route) { setImportStatus(tr("import_types", { types: ".wav, .mp3, .m4a, .json, .md" })); return; }
+      importing = true;
+      $("import-btn").disabled = true;
+      setImportStatus(tr("import_busy", { name: file.name }));
+      let message = null, id = null;
+      try {
+        const response = await fetch(route[0] + "?name=" + encodeURIComponent(file.name), {
+          method: "POST", headers: { "Content-Type": route[1].includes(file.type) ? file.type : "application/octet-stream" }, body: file,
+        });
+        if (response.status === 201) id = (await response.json().catch(() => ({}))).session_id ?? null;
+        // A 201 without a session id is not a confirmed import: fail closed.
+        if (id === null) {
+          const detail = response.status === 201 ? null : (await response.json().catch(() => ({}))).detail;
+          message = importMessage(response.status === 201 ? 0 : response.status, detail);
+        }
+      } catch (error) { message = "import_failed"; }
+      importing = false;
+      $("import-btn").disabled = false;
+      if (message) { setImportStatus(tr(message)); return; }
+      setImportStatus("");
+      await loadList(true);
+      const row = [...$("list").children].find((r) => r.querySelector(".more-btn")?.dataset.session === id);
+      row?.scrollIntoView?.();
+    }
+    $("import-btn").addEventListener("click", () => { if (!importing) $("import-file").click(); });
+    $("import-file").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      importFile(file);
+    });
+
+    (async () => {
+      if (window.OnCueI18n && window.OnCueI18n.ready) await window.OnCueI18n.ready;
+      catalogReady = true;
+      updateRec();
+      window.OnCueCoachToggle.init({ button: $("coach-btn"), link: $("coach-open"), status: $("switch-box"), tr, mode: "toggle" });
+
+      setupTable();
+      pollModel();
+      loadList();
+      const opened = /^#open=([^&]+)(?:&line=(\d+))?$/.exec(window.location.hash);
+      if (opened) openSession(decodeURIComponent(opened[1]), opened[2] === undefined ? undefined : Number(opened[2]));
+      setInterval(() => { if (!$("list-view").hidden) loadList(); }, 3000);
+      if (window.location.hash === "#trash") openTrash();
+    })();
   </script>
 </body>
 </html>

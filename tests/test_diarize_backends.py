@@ -14,8 +14,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sales_copilot.modules.reports import diarize_merge, diarize_sherpa
-from sales_copilot.modules.reports.diarize_merge import (
+from oncue.modules.reports import diarize_merge, diarize_sherpa
+from oncue.modules.reports.diarize_merge import (
     DiarizationTurn,
     diarize_audio,
     find_hf_token,

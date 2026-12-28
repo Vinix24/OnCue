@@ -14,10 +14,10 @@ import requests
 import uvicorn
 import websockets
 
-import sales_copilot.__main__ as app_main
-from sales_copilot.core.config import build_module_configs
-from sales_copilot.websocket import hub
-from sales_copilot.websocket.hub_auth import authenticated_ws_url, get_hub_token
+import oncue.__main__ as app_main
+from oncue.core.config import build_module_configs
+from oncue.websocket import hub
+from oncue.websocket.hub_auth import authenticated_ws_url, get_hub_token
 
 HOST = "127.0.0.1"
 PORT = 8760

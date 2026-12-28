@@ -17,7 +17,7 @@ structural defects:
    filter it and the LLM confirm path was never reached.
 
 Both are now fixed directly in ``PainPointRouter._keyword_match`` /
-``classify()`` (see ``src/sales_copilot/modules/detector/router.py``): a
+``classify()`` (see ``src/oncue/modules/detector/router.py``): a
 single-token overlap can no longer produce a match, confidence scales with
 how much of the training utterance's content is actually present, and a
 shared negative class (``config/negatives.yaml``, ``INCLUDE_NEGATIVES``) is
@@ -45,16 +45,16 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.modules.detector.eval_mining import pain_point_seed_records  # noqa: E402
-from sales_copilot.modules.detector.eval_utils import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.modules.detector.eval_mining import pain_point_seed_records  # noqa: E402
+from oncue.modules.detector.eval_utils import (  # noqa: E402
     EvalRow,
     build_rows_from_records,
     compute_per_route_precision,
     compute_precision,
     compute_threshold_sweep,
 )
-from sales_copilot.modules.detector.router import PainPointRouter, RouteMatch  # noqa: E402
+from oncue.modules.detector.router import PainPointRouter, RouteMatch  # noqa: E402
 
 # The 12 canonical pain-point route names (config/pain_points.yaml). Passed to
 # compute_per_route_precision explicitly -- eval_utils.ALL_OBJECTION_ROUTES is
@@ -94,7 +94,7 @@ def _keyword_only_rows(rows: list[EvalRow], router: PainPointRouter) -> list[Eva
 
     This measures the mechanism on its own, independent of whether the
     embedding fallback or the negative-class filter would also have caught
-    the same row -- the question the dispatch asks is "how many keyword
+    the same row -- the question is "how many keyword
     matches are wrong", not "how many end-to-end classifications are wrong".
     """
     updated: list[EvalRow] = []
@@ -255,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         },
     }
 
-    # Explicit regression case named in the dispatch.
+    # Explicit regression case.
     regression_text = "een maand of vijf, zes"
     regression_match = router.classify(regression_text)
     report["regression_case"] = {

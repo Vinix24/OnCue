@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.core.thinking_policy import (
+from oncue.core.thinking_policy import (
     THINKING_PROFILES,
     ThinkingPolicy,
     thinking_applicable,

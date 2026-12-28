@@ -36,7 +36,7 @@ TAG="$VERSION"
 [[ "$TAG" != v* ]] && TAG="v$TAG"
 CLEAN_VERSION="${TAG#v}"
 
-DIST_NAME="sales-copilot-${TAG}"
+DIST_NAME="oncue-${TAG}"
 DIST_DIR="$ROOT_DIR/dist/$DIST_NAME"
 ZIP_PATH="$ROOT_DIR/dist/${DIST_NAME}.zip"
 
@@ -50,7 +50,7 @@ echo ""
 # ── Version gate ─────────────────────────────────────────────────────────────
 # pip decides whether to reinstall by comparing versions, so the version in
 # pyproject.toml is what makes an upgrade happen at all. Cut a release without
-# bumping it and `pipx upgrade live-sales-copilot` reports "already at latest
+# bumping it and `pipx upgrade oncue` reports "already at latest
 # version" and does nothing: no new code, and — the part that stays invisible —
 # none of the console scripts the new version declares. Measured 2026-09-04:
 # version had stood at 0.9.0 since 2026-04-08 across the v0.10.0 and v1.0.0-rc1
@@ -72,12 +72,12 @@ if [[ "$CLEAN_VERSION" != "$DECLARED_VERSION" ]]; then
   An install upgraded across an unchanged version keeps its old console scripts, silently.
   Bump both copies, commit, then re-run:
     pyproject.toml            version = \"$CLEAN_VERSION\"
-    src/sales_copilot/__init__.py  __version__ = \"$CLEAN_VERSION\""
+    src/oncue/__init__.py  __version__ = \"$CLEAN_VERSION\""
 fi
 
-PKG_VERSION="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$ROOT_DIR/src/sales_copilot/__init__.py" | head -1)"
+PKG_VERSION="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$ROOT_DIR/src/oncue/__init__.py" | head -1)"
 if [[ "$PKG_VERSION" != "$DECLARED_VERSION" ]]; then
-    _fail "version mismatch inside the repo: pyproject.toml says $DECLARED_VERSION, src/sales_copilot/__init__.py says ${PKG_VERSION:-<unreadable>}.
+    _fail "version mismatch inside the repo: pyproject.toml says $DECLARED_VERSION, src/oncue/__init__.py says ${PKG_VERSION:-<unreadable>}.
   Set both to $CLEAN_VERSION and re-run."
 fi
 _green "Version gate: pyproject.toml, __version__ and tag all say $CLEAN_VERSION"
@@ -192,7 +192,7 @@ Download het ZIP-bestand en volg de instructies in INSTRUCTIES.html.
 ### SHA256
 \`$SHA256\`
 
-Vragen of bugs? vincentvd@gmail.com
+Vragen of bugs? https://github.com/Vinix24/OnCue/issues
 EOF
 )"
         _green "GitHub draft release created: $TAG"

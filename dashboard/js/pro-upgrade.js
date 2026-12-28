@@ -411,7 +411,7 @@ const PRO_UPGRADE_URL = window.PRO_UPGRADE_URL;
 
   const init = async () => {
     await fetchLicenseFeatures();
-    await window.SalesCopilotI18n.ready;
+    await window.OnCueI18n.ready;
     initUpgradeModal();
     renderCallMediumUi();
     observeSelectSync();

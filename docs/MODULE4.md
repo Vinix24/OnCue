@@ -12,9 +12,9 @@ Pipeline (runtime order):
 - Reports module emits `report_ready` summary on `/ws/coaching`
 
 Components and locations:
-- SessionTracker: `src/sales_copilot/modules/reports/session.py`
-- Report generator: `src/sales_copilot/modules/reports/generator.py`
-- Reports runner: `src/sales_copilot/modules/reports/__main__.py`
+- SessionTracker: `src/oncue/modules/reports/session.py`
+- Report generator: `src/oncue/modules/reports/generator.py`
+- Reports runner: `src/oncue/modules/reports/__main__.py`
 - Dashboard report panel: `dashboard/js/report.js`
 
 ## Data Flow
@@ -34,7 +34,7 @@ A structured LLM step over the whole transcript fills six report fields:
 `gesprek_gevoerd` (did two people actually talk, or was it a voicemail, a phone menu or a
 line nobody answered), `short_summary`, `overview`, `keywords`, `action_items` and `open_questions` (questions still open at the end of the call, empty when there are none; the dashboard and the Markdown export show them as their own block after the action items), plus the
 term corrections (`docs/CONFIG.md`, "Post-call term list").
-Implementation: `src/sales_copilot/modules/reports/enrichment.py`.
+Implementation: `src/oncue/modules/reports/enrichment.py`.
 
 - **Routing:** the `report` task of `core/llm_routing.py` for the five fields.
   `REPORT_LLM_PROVIDER` / `REPORT_LLM_MODEL` / `REPORT_LLM_TIMEOUT_MS` (default 300000), falling
@@ -161,14 +161,14 @@ off** — a fresh install writes only the local `data/reports/` copy, exactly as
 That local write is unconditional and unaffected by delivery outcome: it is the
 operator's own record and the fallback whenever a delivery fails.
 
-**The HTTP endpoint sink is Pro/Enterprise** (`FEATURE_REPORT_DELIVERY_ENDPOINT`,
-operator decision 2026-09-28). The directory sink stays Free. Configuring
+**The HTTP endpoint sink is Pro/Enterprise** (`FEATURE_REPORT_DELIVERY_ENDPOINT`).
+The directory sink stays Free. Configuring
 `REPORT_DELIVERY_ENDPOINT` is always allowed and validated at startup the same as
 before; on a Free tier the endpoint sink is skipped when a report is delivered (one
 `WARNING` per process, never an exception) and the directory sink, if configured,
 still runs.
 
-Implementation: `src/sales_copilot/modules/reports/delivery.py`, invoked from
+Implementation: `src/oncue/modules/reports/delivery.py`, invoked from
 `generator.deliver_report()` once the post-call enrichment has rewritten the local file, so
 the sinks receive the enriched report.
 
@@ -241,7 +241,7 @@ argument.
 ## Running Module 4
 
 ```bash
-PYTHONPATH=src python -m sales_copilot.modules.reports
+PYTHONPATH=src python -m oncue.modules.reports
 ```
 
 The module runs until shutdown (Ctrl+C). On shutdown it writes the JSON report, emits `report_ready`, and waits for the post-call enrichment to rewrite and deliver it.

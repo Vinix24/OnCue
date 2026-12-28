@@ -1,13 +1,13 @@
 """Regression coverage for the Windows capture-only install (INSTALL.md).
 
 INSTALL.md documented a four-step Windows install because importing
-``sales_copilot.__main__`` unconditionally pulled in detector/reports deps
+``oncue.__main__`` unconditionally pulled in detector/reports deps
 (litellm, instructor, semantic-router, sentence-transformers, aiosqlite).
 PR #149/#152 already made ``detector_main``/``reports_main`` local imports
 inside ``_run_call()`` (covered by ``test_lazy_imports.py``), but two more
 edges kept the same failure alive for a bare ``pip install ".[windows]"``:
 
-- ``sales_copilot.sample_aha.player`` imported ``httpx`` at module scope.
+- ``oncue.sample_aha.player`` imported ``httpx`` at module scope.
   It sits on the unconditional import chain
   ``__main__`` -> ``modules.talk_time.__main__`` -> ``websocket.hub`` ->
   ``websocket.hub_api`` -> ``sample_aha`` -> ``sample_aha.player``, so it ran
@@ -53,7 +53,7 @@ def _run(snippet: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_orchestrator_boots_without_detector_reports_or_httpx_deps() -> None:
-    """``import sales_copilot.__main__`` must not require the detector/reports chain.
+    """``import oncue.__main__`` must not require the detector/reports chain.
 
     This is the behavioural counterpart to ``test_lazy_imports.py``'s
     structural checks: instead of grepping source, it actually blocks the
@@ -61,14 +61,14 @@ def test_orchestrator_boots_without_detector_reports_or_httpx_deps() -> None:
     regression introduced anywhere else in the import chain (not just a
     reintroduced top-level ``detector_main``/``reports_main`` import).
     """
-    result = _run(_BLOCK_DETECTOR_CHAIN + "import sales_copilot.__main__\nprint('OK')\n")
+    result = _run(_BLOCK_DETECTOR_CHAIN + "import oncue.__main__\nprint('OK')\n")
     assert result.returncode == 0, result.stderr
     assert "OK" in result.stdout
 
 
 def test_sample_aha_player_importable_without_httpx() -> None:
     """The zero-dependency demo player must not require httpx to import."""
-    result = _run(_BLOCK_HTTPX + "import sales_copilot.sample_aha.player\nprint('OK')\n")
+    result = _run(_BLOCK_HTTPX + "import oncue.sample_aha.player\nprint('OK')\n")
     assert result.returncode == 0, result.stderr
     assert "OK" in result.stdout
 
@@ -77,7 +77,7 @@ def test_transcriber_backends_importable_without_httpx() -> None:
     """The backends package (needed for the default whisper.cpp backend too) must import."""
     result = _run(
         _BLOCK_HTTPX
-        + "from sales_copilot.modules.transcriber.backends import create_backend\n"
+        + "from oncue.modules.transcriber.backends import create_backend\n"
         + "print('OK')\n"
     )
     assert result.returncode == 0, result.stderr
@@ -94,7 +94,7 @@ def test_groq_transcription_backend_without_httpx_fails_loudly_not_bare_import_e
     """
     snippet = (
         _BLOCK_HTTPX
-        + "from sales_copilot.modules.transcriber.backends import create_backend\n"
+        + "from oncue.modules.transcriber.backends import create_backend\n"
         + "try:\n"
         + "    create_backend({'backend': 'groq'})\n"
         + "except RuntimeError as exc:\n"
@@ -123,7 +123,7 @@ def test_orchestrator_boots_without_each_detector_dep_individually(blocked_modul
     """
     result = _run(
         f"import sys; sys.modules[{blocked_module!r}] = None\n"
-        "import sales_copilot.__main__\n"
+        "import oncue.__main__\n"
         "print('OK')\n"
     )
     assert result.returncode == 0, result.stderr
@@ -147,7 +147,7 @@ def test_default_whisper_cpp_backend_refuses_on_windows_without_httpx() -> None:
     # than the transcriber-backend selection this test targets.
     snippet = (
         _BLOCK_HTTPX
-        + "from sales_copilot.modules.transcriber.backends import create_backend\n"
+        + "from oncue.modules.transcriber.backends import create_backend\n"
         + "import sys; sys.platform = 'win32'\n"
         + "try:\n"
         + "    backend = create_backend()\n"
@@ -167,7 +167,7 @@ def test_default_whisper_cpp_backend_refuses_on_linux_without_httpx() -> None:
     """Same refusal on Linux, where mlx-whisper is equally impossible."""
     snippet = (
         _BLOCK_HTTPX
-        + "from sales_copilot.modules.transcriber.backends import create_backend\n"
+        + "from oncue.modules.transcriber.backends import create_backend\n"
         + "import sys; sys.platform = 'linux'\n"
         + "try:\n"
         + "    backend = create_backend()\n"

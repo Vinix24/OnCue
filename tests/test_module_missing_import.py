@@ -13,17 +13,16 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import signal
 import sys
 
 import pytest
 
-import sales_copilot.__main__ as app_main
-from sales_copilot.__main__ import _parse_call_config
-from sales_copilot.core.config import WebSocketConfig, build_module_configs
+import oncue.__main__ as app_main
+from oncue.__main__ import _parse_call_config
+from oncue.core.config import WebSocketConfig, build_module_configs
 
-_DETECTOR_MODULE = "sales_copilot.modules.detector.__main__"
-_REPORTS_MODULE = "sales_copilot.modules.reports.__main__"
+_DETECTOR_MODULE = "oncue.modules.detector.__main__"
+_REPORTS_MODULE = "oncue.modules.reports.__main__"
 
 
 def _make_fake_ws_connect(published_payloads: list[dict]):
@@ -156,62 +155,3 @@ async def test_report_missing_module_survives_unreachable_hub(
 
     assert crashed == {"detector"}
     assert any("Could not publish module_failure" in r.getMessage() for r in caplog.records)
-
-
-def _stub_startup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(app_main, "ensure_app_support_tree", lambda: None)
-    monkeypatch.setattr(app_main, "seed_app_support_defaults", lambda: None)
-    monkeypatch.setattr(app_main, "load_env", lambda: None)
-    monkeypatch.setattr(app_main, "configure_logging", lambda: None)
-    monkeypatch.setattr(app_main, "_start_hub", lambda _ws_config: None)
-    monkeypatch.setattr(app_main, "open_front_door", lambda _port: None)
-    monkeypatch.setattr(signal, "signal", lambda *_args: None)
-
-
-def test_main_exits_nonzero_on_unexpected_error(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _stub_startup(monkeypatch)
-
-    async def _boom(_ws_config) -> None:
-        raise ValueError("kapotte configuratie")
-
-    monkeypatch.setattr(app_main, "_broadcast_license_status", _boom)
-
-    with pytest.raises(SystemExit) as exc_info:
-        app_main.main()
-
-    assert exc_info.value.code not in (0, None)
-    err = capsys.readouterr().err
-    assert "unexpected error" in err
-    assert "ValueError" in err
-    assert "kapotte configuratie" in err
-
-
-def test_main_exits_nonzero_on_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    _stub_startup(monkeypatch)
-
-    async def _boom(_ws_config) -> None:
-        raise RuntimeError("event loop kapot")
-
-    monkeypatch.setattr(app_main, "_broadcast_license_status", _boom)
-
-    with pytest.raises(SystemExit) as exc_info:
-        app_main.main()
-
-    assert exc_info.value.code not in (0, None)
-
-
-def test_main_exits_zero_on_keyboard_interrupt(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A requested stop is not an error."""
-    _stub_startup(monkeypatch)
-
-    async def _interrupt(_ws_config) -> None:
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(app_main, "_broadcast_license_status", _interrupt)
-
-    with pytest.raises(SystemExit) as exc_info:
-        app_main.main()
-
-    assert exc_info.value.code == 0

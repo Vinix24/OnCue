@@ -1,9 +1,10 @@
+import sys
 from pathlib import Path
 
 import pytest
 
-from sales_copilot.core import i18n
-from sales_copilot.core.config import (
+from oncue.core import i18n
+from oncue.core.config import (
     DetectorConfig,
     I18nConfig,
     SlidesConfig,
@@ -15,6 +16,36 @@ from sales_copilot.core.config import (
     env_int,
     load_yaml,
 )
+
+
+@pytest.mark.parametrize("packaged", [True, False])
+def test_windows_packaged_model_uses_user_data(tmp_path, monkeypatch, packaged):
+    from oncue.core import model_download, paths
+
+    executable = tmp_path / "payload/python.exe"
+    executable.parent.mkdir()
+    if packaged:
+        (executable.parent / "oncue-package.json").write_text('{"schema_version":1,"app_version":"1.0.0"}')
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "executable", str(executable))
+    monkeypatch.setattr(paths, "_find_repo_root", lambda: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "user-data"))
+    monkeypatch.setenv("WHISPER_BACKEND", "whisper.cpp")
+    monkeypatch.setenv("WHISPER_MODEL", "large-v3")
+    monkeypatch.delenv("WHISPER_CPP_MODEL_PATH", raising=False)
+    monkeypatch.chdir(tmp_path)
+    if packaged:
+        expected = tmp_path / "user-data/OnCue/models/ggml-large-v3-turbo-q8_0.bin"
+        assert model_download.model_path() == expected
+    else:
+        expected = paths.resolve_app_resource("vendor/whisper.cpp/models/ggml-large-v3.bin")
+    assert TranscriberConfig.from_env().whisper_cpp_model_path == str(expected)
+    assert paths.is_packaged_app() is packaged
+    assert paths.is_frozen_app() is False
+    assert paths.resolve_app_resource("config") == paths._installed_package_resources_dir() / "config"
+    monkeypatch.setenv("WHISPER_CPP_MODEL_PATH", str(tmp_path / "custom.bin"))
+    assert TranscriberConfig.from_env().whisper_cpp_model_path == str(tmp_path / "custom.bin")
 
 
 def test_env_helpers_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -46,7 +77,7 @@ def test_i18n_config_from_env_defaults_to_i18n_default_language(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """I18nConfig must never hardcode its own default -- it defers to
-    sales_copilot.core.i18n.DEFAULT_LANGUAGE as the single source of truth
+    oncue.core.i18n.DEFAULT_LANGUAGE as the single source of truth
     (English is the default; Dutch is the LANGUAGE=nl setting)."""
     monkeypatch.delenv("LANGUAGE", raising=False)
     assert I18nConfig.from_env().language == i18n.DEFAULT_LANGUAGE == "en"
@@ -102,6 +133,7 @@ def test_transcriber_config_uses_call_language_when_whisper_language_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("CALL_LANGUAGE", "de")
+    monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
     monkeypatch.delenv("WHISPER_LANGUAGE", raising=False)
 
     config = TranscriberConfig.from_env()
@@ -156,7 +188,7 @@ def test_transcriber_config_vocabulary_defaults(monkeypatch: pytest.MonkeyPatch)
 
     config = TranscriberConfig.from_env()
 
-    assert config.vocabulary_config == "config/transcription_vocabulary_en.yaml"
+    assert config.vocabulary_config == "config/transcription_vocabulary.yaml"
     assert config.vocabulary_enabled is True
     assert config.vocabulary_initial_prompt is None
 
@@ -259,6 +291,7 @@ def test_detector_config_ollama_timeout_floor_applies_after_replace(
 
 def test_detector_config_reads_call_language(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CALL_LANGUAGE", "EN")
+    monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
 
     config = DetectorConfig.from_env()
 

@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-import sales_copilot.core.audit_ledger as ledger_module
-from sales_copilot import __main__ as main_mod
-from sales_copilot.core.audit_ledger import NDJSONAuditWriter
+import oncue.core.audit_ledger as ledger_module
+from oncue import __main__ as main_mod
+from oncue.core.audit_ledger import NDJSONAuditWriter
 
 
 class _RedirectedNDJSON(NDJSONAuditWriter):
@@ -26,7 +26,7 @@ def _redirected_writer(monkeypatch, tmp_path):
 
 def test_write_audit_event_appends_to_local_ledger(monkeypatch, _redirected_writer, tmp_path):
     monkeypatch.setenv("AUDIT_BACKEND", "ndjson")
-    monkeypatch.delenv("SALES_COPILOT_LICENSE", raising=False)
+    monkeypatch.delenv("ONCUE_LICENSE", raising=False)
 
     main_mod._write_audit_event(
         "session_start",
@@ -44,7 +44,7 @@ def test_write_audit_event_appends_to_local_ledger(monkeypatch, _redirected_writ
 
 def test_write_audit_event_failure_is_non_blocking(monkeypatch, _redirected_writer, caplog):
     monkeypatch.setenv("AUDIT_BACKEND", "ndjson")
-    monkeypatch.delenv("SALES_COPILOT_LICENSE", raising=False)
+    monkeypatch.delenv("ONCUE_LICENSE", raising=False)
 
     class _Boom:
         def write(self, record: dict) -> None:

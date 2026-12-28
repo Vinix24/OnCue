@@ -127,7 +127,7 @@ def test_detection_cards_tier_their_confidence() -> None:
 
 
 def test_hub_allows_the_detector_status_channel() -> None:
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     assert "detector-status" in hub_core._ALLOWED_CHANNELS
 
@@ -201,7 +201,7 @@ def test_docs_channel_lists_match_the_hub_allow_list() -> None:
     already drifted (they omitted /ws/insights, /ws/script-tracking, /ws/phase,
     /ws/system and /ws/wizard before this change). Pin them to the code so the
     next channel cannot be added without the docs following."""
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     expected = {f"/ws/{channel}" for channel in hub_core._ALLOWED_CHANNELS}
 

@@ -37,14 +37,14 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.modules.detector.eval_shared import (  # noqa: E402
     ModelSpec,
     PricingTable,
     load_model_register,
     parse_model_specs,
 )
-from sales_copilot.modules.detector.summarization_eval import (  # noqa: E402
+from oncue.modules.detector.summarization_eval import (  # noqa: E402
     build_per_model_report,
     format_markdown_report,
     load_reference_set,

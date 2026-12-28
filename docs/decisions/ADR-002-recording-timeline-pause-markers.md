@@ -10,7 +10,7 @@ A customer puts you on hold, or you confer internally. Today you stop and start 
 
 You also want to find a commitment or a price again after the call.
 
-In `src/sales_copilot/audio/recorder_engine.py` the timeline rests on one assumption: wall time equals recording time.
+In `src/oncue/audio/recorder_engine.py` the timeline rests on one assumption: wall time equals recording time.
 
 - A track that starts late gets leading silence computed from the wall clock, in `_retry_failed_streams` (`now - self._start_monotonic`).
 - The end of every track is padded to the elapsed wall time in `_pad_tracks_to`.
@@ -68,3 +68,10 @@ Both stop being correct once pausing exists.
   - a track that recovers during a pause landing at the right offset;
   - a marker set during a pause;
   - an old session without the new fields reading as today.
+
+## Implementation status (2026-12-08)
+
+This section records where the described parts live now; the decision above is unchanged. Since ADR-010 there is one server, so `scripts/record_server.py` no longer exists.
+
+- Point 6: `render_transcript_md` is in `src/oncue/notetaker/sessions.py`.
+- Point 7: the WebSocket actions and `GET /status` are served by the notetaker routes in `src/oncue/notetaker/api.py`, inside the one server (`src/oncue/server/app.py`, ADR-010).

@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.audio.capture import AudioConfig, DualAudioCapture
-from sales_copilot.audio.replay import ReplayAudioStream
+from oncue.audio.capture import AudioConfig, DualAudioCapture
+from oncue.audio.replay import ReplayAudioStream
 from tests.conftest_replay import make_synthetic_wav
 
 
@@ -79,8 +79,8 @@ def test_replay_streams_deliver_frames(tmp_path: Path) -> None:
 
 async def test_replay_frames_flow_through_bufferer(tmp_path: Path) -> None:
     """Factory-built replay stream feeds AudioBufferer; speech reaches the queue."""
-    from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer
-    from sales_copilot.modules.transcriber.inference_queue import SharedInferenceQueue
+    from oncue.modules.transcriber.audio_bufferer import AudioBufferer
+    from oncue.modules.transcriber.inference_queue import SharedInferenceQueue
 
     session_dir = _make_session_dir(tmp_path, duration_s=3.0)
     # High speed so the paced stream does not throttle this test to real-time.

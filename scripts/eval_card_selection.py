@@ -35,8 +35,8 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.modules.detector.card_selection_eval import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.modules.detector.card_selection_eval import (  # noqa: E402
     DEFAULT_CASES_PATH,
     DEFAULT_EVAL_SET_PATH,
     DEFAULT_PRICES_PATH,
@@ -48,12 +48,12 @@ from sales_copilot.modules.detector.card_selection_eval import (  # noqa: E402
     run_embedding_baseline,
     run_llm_selector,
 )
-from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
+from oncue.modules.detector.eval_shared import (  # noqa: E402
     ModelSpec,
     PricingTable,
 )
-from sales_copilot.modules.detector.router import PainPointRouter  # noqa: E402
-from sales_copilot.modules.slides.case_db import SQLiteCaseDB  # noqa: E402
+from oncue.modules.detector.router import PainPointRouter  # noqa: E402
+from oncue.modules.slides.case_db import SQLiteCaseDB  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

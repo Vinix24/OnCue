@@ -5,9 +5,9 @@ from dataclasses import dataclass
 
 import pytest
 
-from sales_copilot.core.config import TalkTimeConfig
-from sales_copilot.modules.talk_time.publisher import TalkTimePublisher
-from sales_copilot.modules.talk_time.tracker import CoachingAlert, TalkTimeState
+from oncue.core.config import TalkTimeConfig
+from oncue.modules.talk_time.publisher import TalkTimePublisher
+from oncue.modules.talk_time.tracker import CoachingAlert, TalkTimeState
 
 
 class _FakeWebSocket:
@@ -86,7 +86,7 @@ async def test_publishes_state_at_interval(monkeypatch: pytest.MonkeyPatch) -> N
         sleep_calls.append(duration)
         await real_sleep(0)
 
-    monkeypatch.setattr("sales_copilot.modules.talk_time.publisher.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("oncue.modules.talk_time.publisher.asyncio.sleep", fake_sleep)
 
     task = asyncio.create_task(publisher.run())
     await _wait_for(lambda: len(talk_ws.sent) >= 2, timeout=1.0)

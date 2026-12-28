@@ -18,9 +18,9 @@ import ast
 import re
 from pathlib import Path
 
-from sales_copilot.core import cloud_sync_warning as csw
-from sales_copilot.core import context_docs
-from sales_copilot.core.cloud_sync_warning import CloudSyncKind
+from oncue.core import cloud_sync_warning as csw
+from oncue.core import context_docs
+from oncue.core.cloud_sync_warning import CloudSyncKind
 
 
 def test_icloud_drive_detected(tmp_path: Path) -> None:
@@ -94,7 +94,7 @@ def test_desktop_not_flagged_without_icloud_desktop_marker(tmp_path: Path) -> No
 
 def test_plain_local_path_not_flagged(tmp_path: Path) -> None:
     home = tmp_path / "home"
-    client_root = home / "Projects" / "sales-copilot" / "data" / "clients"
+    client_root = home / "Projects" / "oncue" / "data" / "clients"
     client_root.mkdir(parents=True)
 
     assert csw.detect_cloud_sync(client_root, home=home) is None
@@ -176,7 +176,7 @@ def test_klanten_root_env_var_read_only_in_context_docs() -> None:
     the guard must catch that split just as reliably as an inline literal.
     """
     src_root = Path(__file__).resolve().parents[2] / "src"
-    allowed_file = src_root / "sales_copilot" / "core" / "context_docs.py"
+    allowed_file = src_root / "oncue" / "core" / "context_docs.py"
     env_read_pattern = re.compile(r"os\.(environ|getenv)")
 
     violations: list[str] = []
@@ -194,6 +194,5 @@ def test_klanten_root_env_var_read_only_in_context_docs() -> None:
             violations.append(str(path))
 
     assert violations == [], (
-        "KLANTEN_ROOT must be read from the environment only in "
-        f"core/context_docs.py, found readers in: {violations}"
+        f"KLANTEN_ROOT must be read from the environment only in core/context_docs.py, found readers in: {violations}"
     )

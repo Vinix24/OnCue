@@ -33,8 +33,8 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.modules.detector.cascade_eval import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.modules.detector.cascade_eval import (  # noqa: E402
     CascadeEvalHooks,
     build_per_model_report,
     build_pipeline_for_spec,
@@ -43,14 +43,14 @@ from sales_copilot.modules.detector.cascade_eval import (  # noqa: E402
     records_to_ndjson,
     run_cascade_on_records,
 )
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
+from oncue.modules.detector.debouncer import PainPointDebouncer  # noqa: E402
+from oncue.modules.detector.eval_shared import (  # noqa: E402
     ModelSpec,
     PricingTable,
     load_model_register,
     parse_model_specs,
 )
-from sales_copilot.modules.detector.router import PainPointRouter  # noqa: E402
+from oncue.modules.detector.router import PainPointRouter  # noqa: E402
 
 _DEFAULT_EVAL_SET = REPO_ROOT / "data" / "objection_eval" / "mined.jsonl"
 _DEFAULT_OUTPUT = REPO_ROOT / "data" / "cascade_eval" / "run.ndjson"

@@ -36,12 +36,12 @@ from benchmark_transcription import (  # type: ignore[import-not-found]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WHISPER_CPP_SERVER = REPO_ROOT / "vendor" / "whisper.cpp" / "build" / "bin" / "whisper-server"
-REPORT_PATH = REPO_ROOT / "claudedocs" / "2026-06-28-WHISPER-SERVER-MODE-LATENCY.md"
+REPORT_PATH = REPO_ROOT / "data" / "tmp" / "2026-06-28-WHISPER-SERVER-MODE-LATENCY.md"
 
 
 def _build_backend(*, server_enabled: bool):
-    from sales_copilot.core.config import TranscriberConfig, with_overrides
-    from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+    from oncue.core.config import TranscriberConfig, with_overrides
+    from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 
     cfg = with_overrides(
         TranscriberConfig.from_env(),

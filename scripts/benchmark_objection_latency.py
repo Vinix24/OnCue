@@ -29,11 +29,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.core.preset import load_preset  # noqa: E402
-from sales_copilot.modules.detector.objection_detector import ObjectionRouter  # noqa: E402
-from sales_copilot.modules.detector.sliding_window import TranscriptChunk  # noqa: E402
-from sales_copilot.modules.detector.window_classifier import WindowClassifier  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.core.preset import load_preset  # noqa: E402
+from oncue.modules.detector.objection_detector import ObjectionRouter  # noqa: E402
+from oncue.modules.detector.sliding_window import TranscriptChunk  # noqa: E402
+from oncue.modules.detector.window_classifier import WindowClassifier  # noqa: E402
 
 _SPEAKER_LINE = re.compile(r"^\*\*.+?\*\*\s*\*\[\d+:\d+\]\*:\s*(.*)$")
 

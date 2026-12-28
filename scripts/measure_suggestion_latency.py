@@ -2,7 +2,7 @@
 """Latency measurement for the live suggestion path (llm-routering-per-taak, D1).
 
 Drives the real suggestion path -- ``SuggestionLLMClient`` from
-``sales_copilot.modules.detector.suggestions`` (system prompt, user prompt, ``LLMClient`` from
+``oncue.modules.detector.suggestions`` (system prompt, user prompt, ``LLMClient`` from
 ``core/llm_client.py``, ``astream`` and ``acreate``) -- against a fixed prospect fragment taken
 from the replay-fixture dialogue script (``tests/operator_scripts/scripted_sales_call_nl.md``,
 the same V:/P: script format ``scripts/build_replay_fixture.sh`` renders to audio). It measures
@@ -44,11 +44,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.llm_client import build_create_partial
-from sales_copilot.core.llm_routing import task_max_output_tokens
-from sales_copilot.core.thinking_policy import ThinkingPolicy
-from sales_copilot.modules.detector.suggestions import (
+from oncue.core.config import DetectorConfig
+from oncue.core.llm_client import build_create_partial
+from oncue.core.llm_routing import task_max_output_tokens
+from oncue.core.thinking_policy import ThinkingPolicy
+from oncue.modules.detector.suggestions import (
     SUGGESTIONS_MAX_CONTEXT_CHARS,
     SUGGESTIONS_MAX_CONTEXT_LINES,
     SuggestionLLMClient,

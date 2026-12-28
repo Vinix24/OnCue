@@ -7,7 +7,7 @@ import pytest
 
 
 def test_speaker_segment_dataclass_defaults() -> None:
-    from sales_copilot.modules.diarizer.protocol import SpeakerSegment
+    from oncue.modules.diarizer.protocol import SpeakerSegment
 
     seg = SpeakerSegment(speaker_id="SPEAKER_00", start_ms=0, end_ms=1000)
     assert seg.confidence == 1.0
@@ -20,7 +20,7 @@ def test_diarizer_protocol_factory_returns_none_when_disabled(monkeypatch: pytes
     monkeypatch.setenv("DIARIZATION_ENABLED", "0")
     monkeypatch.setenv("HUGGINGFACE_TOKEN", "hf_realtoken_notplaceholder")
 
-    from sales_copilot.modules.diarizer.factory import get_diarizer
+    from oncue.modules.diarizer.factory import get_diarizer
 
     assert get_diarizer() is None
 
@@ -29,7 +29,7 @@ def test_diarizer_protocol_factory_returns_none_when_token_missing(monkeypatch: 
     monkeypatch.setenv("DIARIZATION_ENABLED", "1")
     monkeypatch.delenv("HUGGINGFACE_TOKEN", raising=False)
 
-    from sales_copilot.modules.diarizer.factory import get_diarizer
+    from oncue.modules.diarizer.factory import get_diarizer
 
     assert get_diarizer() is None
 
@@ -38,7 +38,7 @@ def test_diarizer_protocol_factory_returns_none_when_token_is_placeholder(monkey
     monkeypatch.setenv("DIARIZATION_ENABLED", "1")
     monkeypatch.setenv("HUGGINGFACE_TOKEN", "hf_PLACEHOLDER")
 
-    from sales_copilot.modules.diarizer.factory import get_diarizer
+    from oncue.modules.diarizer.factory import get_diarizer
 
     assert get_diarizer() is None
 
@@ -49,8 +49,8 @@ def test_diarizer_protocol_factory_returns_pyannote_when_enabled(monkeypatch: py
     monkeypatch.setenv("DIARIZATION_MIN_SPEAKERS", "2")
     monkeypatch.setenv("DIARIZATION_MAX_SPEAKERS", "8")
 
-    from sales_copilot.modules.diarizer.factory import get_diarizer
-    from sales_copilot.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
+    from oncue.modules.diarizer.factory import get_diarizer
+    from oncue.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
 
     result = get_diarizer()
     assert isinstance(result, PyannoteV3Diarizer)
@@ -62,7 +62,7 @@ def test_diarizer_protocol_factory_returns_pyannote_when_enabled(monkeypatch: py
 @pytest.mark.asyncio
 async def test_pyannote_diarizer_fails_gracefully_on_invalid_audio() -> None:
     """Pipeline raises on bad audio — diarize_chunk should return [] without re-raising."""
-    from sales_copilot.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
+    from oncue.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
 
     mock_pipeline = MagicMock(side_effect=ValueError("invalid audio format"))
     diarizer = PyannoteV3Diarizer(hf_token="hf_fake", min_speakers=1, max_speakers=2)
@@ -78,7 +78,7 @@ async def test_pyannote_diarizer_times_out_to_empty() -> None:
     import asyncio
     import time
 
-    from sales_copilot.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
+    from oncue.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
 
     diarizer = PyannoteV3Diarizer(
         hf_token="hf_fake", min_speakers=1, max_speakers=2, timeout_s=0.05
@@ -98,7 +98,7 @@ async def test_pyannote_diarizer_times_out_to_empty() -> None:
 @pytest.mark.asyncio
 async def test_pyannote_diarizer_returns_empty_on_auth_fail() -> None:
     """When load() was never called (pipeline is None), diarize_chunk returns []."""
-    from sales_copilot.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
+    from oncue.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
 
     diarizer = PyannoteV3Diarizer(hf_token="hf_invalid_token", min_speakers=1, max_speakers=2)
     # _pipeline is None because load() was never called (simulates auth failure)

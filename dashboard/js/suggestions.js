@@ -130,7 +130,7 @@ if (suggestionsPanel) {
     });
   };
 
-  window.SalesCopilotI18n.ready.then(renderEmptyState);
+  window.OnCueI18n.ready.then(renderEmptyState);
   connect();
 }
 })();

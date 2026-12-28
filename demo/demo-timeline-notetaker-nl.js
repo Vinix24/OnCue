@@ -185,8 +185,8 @@
   };
 
   const start = async () => {
-    if (window.SalesCopilotI18n && window.SalesCopilotI18n.ready) {
-      await window.SalesCopilotI18n.ready;
+    if (window.OnCueI18n && window.OnCueI18n.ready) {
+      await window.OnCueI18n.ready;
     }
     if (window.startCallSockets) {
       window.startCallSockets();

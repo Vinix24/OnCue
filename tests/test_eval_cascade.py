@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.cascade_eval import (
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.cascade_eval import (
     CascadeEvalHooks,
     ModelSpec,
     PricingTable,
@@ -17,10 +17,10 @@ from sales_copilot.modules.detector.cascade_eval import (
     load_eval_records,
     run_cascade_on_records,
 )
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.llm_confirm import PainPointDetection
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import RouteMatch
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.llm_confirm import PainPointDetection
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import RouteMatch
 
 
 @dataclass
@@ -177,7 +177,7 @@ def test_runs_without_llm_key_for_uncertain_match(config: DetectorConfig) -> Non
 
 
 def test_quality_metrics_on_synthetic_set(config: DetectorConfig) -> None:
-    from sales_copilot.modules.detector.cascade_eval import LayerRecord
+    from oncue.modules.detector.cascade_eval import LayerRecord
 
     valid = frozenset({"offerteproces", "kosten"})
     records = [
@@ -270,7 +270,7 @@ def test_model_matrix_aggregates_costs_with_mocked_llm(
         return PainPointDetection(category="kosten", confidence=0.72, trigger_phrase=fragment)
 
     monkeypatch.setattr(
-        "sales_copilot.modules.detector.llm_confirm.LLMConfirmClient._call_model",
+        "oncue.modules.detector.llm_confirm.LLMConfirmClient._call_model",
         fake_call_model,
     )
 

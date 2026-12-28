@@ -1,0 +1,15 @@
+# Meeting services in a browser's front window title (AUTOSTART_NAME_FROM_BROWSER_TITLE).
+# The first service whose case-insensitive pattern matches names the autostart question.
+services:
+  - name: Google Meet
+    patterns:
+      - '\bmeet\b.*google|google\s+meet|^meet\s*[-–—]'
+  - name: Microsoft Teams
+    patterns:
+      - 'microsoft\s+teams|\bteams\b\s*[|\-–—]|[|\-–—]\s*\bteams\b'
+  - name: Zoom
+    patterns:
+      - '\bzoom\b'
+  - name: Proton Meet
+    patterns:
+      - 'proton\s+meet'

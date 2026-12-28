@@ -4,11 +4,11 @@ import json
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
-from sales_copilot.modules.transcriber.engine import TranscriptEvent
-from sales_copilot.modules.transcriber.normalize import NormalizationLists
-from sales_copilot.modules.transcriber.whisper_direct import DirectWhisperEngine
+from oncue.core.config import WebSocketConfig
+from oncue.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
+from oncue.modules.transcriber.engine import TranscriptEvent
+from oncue.modules.transcriber.normalize import NormalizationLists
+from oncue.modules.transcriber.whisper_direct import DirectWhisperEngine
 
 
 class _FakeAudioStream:
@@ -101,7 +101,7 @@ async def test_direct_engine_publishes_and_deduplicates(monkeypatch: pytest.Monk
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -141,7 +141,7 @@ async def test_direct_engine_publishes_normalized_text(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -159,7 +159,7 @@ async def test_direct_engine_publishes_normalized_text(
         enabled=True, terms=(), variants={"HupSpot": "HubSpot"}
     )
 
-    with caplog.at_level("DEBUG", logger="sales_copilot.modules.transcriber.whisper_direct"):
+    with caplog.at_level("DEBUG", logger="oncue.modules.transcriber.whisper_direct"):
         await engine.run(stop_event)
 
     messages = [json.loads(m) for m in ws.sent]
@@ -206,7 +206,7 @@ async def test_run_preconnects_before_loop(monkeypatch: pytest.MonkeyPatch) -> N
         return _FakeWs(asyncio.Event())
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -239,7 +239,7 @@ async def test_publish_reconnects_after_send_failure(monkeypatch: pytest.MonkeyP
         return sockets.pop(0)
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -294,7 +294,7 @@ async def test_direct_engine_call_terms_reach_normalize_and_clear(monkeypatch: p
             return ws
 
         monkeypatch.setattr(
-            "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+            "oncue.modules.transcriber.whisper_direct.websockets.connect",
             _connect,
         )
         monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))

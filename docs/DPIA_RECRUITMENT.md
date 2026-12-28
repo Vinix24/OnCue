@@ -85,7 +85,7 @@ The processing is proportionate because:
 - Audio does not leave the machine in the default configuration (local-first architecture). `WHISPER_BACKEND=groq` sends audio off the machine without a PII filter, and a non-loopback `WHISPER_CPP_SERVER_HOST` opens an unencrypted listener on the network; leave both off for candidate calls and set the client's privacy ceiling to `local`, which refuses them
 - The PII filter is active with the recruitment preset (`apply_pii_filter=True`): BSN, phone number, IBAN, email address, postal code, and date of birth are replaced with placeholders before any LLM processing
 - With an LLM provider configured, the LLM receives redacted transcript text per task, including a rolling summary input and, after the call, the whole transcript for the report enrichment (see `docs/PRIVACY.md`). With `LLM_PROVIDER=none` or a local Ollama model, no text leaves the machine
-- On the live copilot route, audio recording is off by default (`RECORD_AUDIO` defaults to `false`); the notetaker route ("Record and transcribe") always writes the two WAV tracks to `data/sessions/` and has no off switch
+- On the live copilot route, audio recording is off by default (`RECORD_AUDIO` defaults to `false`); the notetaker route ("Record and transcribe") writes the two WAV tracks to `data/sessions/` and keeps them by default (`NOTETAKER_KEEP_AUDIO=true`); with `NOTETAKER_KEEP_AUDIO=false` it deletes them once the transcript has been written
 
 **Minimization (GDPR Art. 5(1)(c))**
 
@@ -93,7 +93,7 @@ The audit ledger in the Pro tier stores redacted fragments, not raw transcript s
 
 **Retention periods**
 
-The default is no automatic deletion (`DATA_RETENTION_DAYS=0`). Set `DATA_RETENTION_DAYS` in `.env` to enable the retention sweep, which only purges sessions registered in `sessions.db`; notetaker recordings are not registered there and must be deleted by hand. Transcripts and audio can also be deleted earlier at the candidate's request (see §7).
+The default is no automatic deletion (`DATA_RETENTION_DAYS=0`). Set `DATA_RETENTION_DAYS` in `.env` to enable the retention sweep. It purges sessions registered in `sessions.db` and notetaker session folders under `data/sessions/<timestamp>/`, but never a folder that is still recording or waiting for transcription. Transcripts and audio can also be deleted earlier at the candidate's request (see §7).
 
 ---
 
@@ -150,7 +150,7 @@ Measure: NDJSON append-only writing. HMAC-SHA256 signing per record via the `AUD
 - PII filter active with the recruitment preset: regex patterns for BSN, phone number, IBAN, email, postal code, date of birth
 - PII redaction is **now actually applied** before every LLM call: `pipeline.py` and `window_classifier.py` send `clean` (redacted text) to the router and LLM — **F01 FIX IMPLEMENTED (2026-05-17)**
 - WS hub endpoints secured with the `X-Sales-Copilot-Token` header; CORS restricted to localhost — **F02 + F04 FIX IMPLEMENTED (2026-05-17)**
-- SALES_COPILOT_LICENSE_SECRET placeholder fallback removed; startup fails if the secret is missing or a placeholder — **F03 FIX IMPLEMENTED (2026-05-17)**
+- ONCUE_LICENSE_SECRET placeholder fallback removed; startup fails if the secret is missing or a placeholder — **F03 FIX IMPLEMENTED (2026-05-17)**
 - Audit ledger NDJSON append-only (write mode `a`, never `w`) — **IMPLEMENTED**
 - HMAC-SHA256 signing per audit record via `AUDIT_HMAC_SECRET` — **IMPLEMENTED**
 - GDPR Art. 17 purge-session CLI (`scripts/purge_session.py`) for the right to erasure — **IMPLEMENTED**
@@ -202,7 +202,7 @@ is required for actual deletion. Bulk purge by date is possible via
 
 **Right to object (GDPR Art. 21)**
 
-The candidate can indicate during the conversation that they object to recording. On the live copilot route the recruiter disables recording via `RECORD_AUDIO=false` and restarts the system; detection and transcription continue via in-memory buffers without persistent storage. The notetaker route has no off switch and always writes the two WAV tracks, so a conversation that must not be recorded should not be started there.
+The candidate can indicate during the conversation that they object to recording. On the live copilot route the recruiter disables recording via `RECORD_AUDIO=false` and restarts the system; detection and transcription continue via in-memory buffers without persistent storage. On the notetaker route the recruiter sets `NOTETAKER_KEEP_AUDIO=false`, so the two WAV tracks are deleted once the transcript is written; the call itself is still recorded, so a conversation that must not be recorded at all should not be started there.
 
 **Right to data portability (GDPR Art. 20)**
 

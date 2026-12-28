@@ -4,14 +4,14 @@ Module 2 provides real-time transcription with diarization and streams structure
 
 ## Component Boundaries + File Locations
 
-- Transcript event model + normalization — `src/sales_copilot/modules/transcriber/engine.py`
-- Audio bufferer (VAD + buffering, shared-queue path) — `src/sales_copilot/modules/transcriber/audio_bufferer.py`
-- Shared inference queue — `src/sales_copilot/modules/transcriber/inference_queue.py`
-- Inference worker (owns the single backend + hub connection) — `src/sales_copilot/modules/transcriber/inference_worker.py`
-- Direct whisper engine (legacy dual-engine path) — `src/sales_copilot/modules/transcriber/whisper_direct.py`
-- Transcription backends — `src/sales_copilot/modules/transcriber/backends/` (`whisper_cpp_backend.py`, `mlx_backend.py`, `parakeet_backend.py`, `groq_backend.py`)
-- WebSocket hub — `src/sales_copilot/websocket/hub.py`
-- Audio capture (shared) — `src/sales_copilot/audio/capture.py`
+- Transcript event model + normalization — `src/oncue/modules/transcriber/engine.py`
+- Audio bufferer (VAD + buffering, shared-queue path) — `src/oncue/modules/transcriber/audio_bufferer.py`
+- Shared inference queue — `src/oncue/modules/transcriber/inference_queue.py`
+- Inference worker (owns the single backend + hub connection) — `src/oncue/modules/transcriber/inference_worker.py`
+- Direct whisper engine (legacy dual-engine path) — `src/oncue/modules/transcriber/whisper_direct.py`
+- Transcription backends — `src/oncue/modules/transcriber/backends/` (`whisper_cpp_backend.py`, `mlx_backend.py`, `parakeet_backend.py`, `groq_backend.py`)
+- WebSocket hub — `src/oncue/websocket/hub.py`
+- Audio capture (shared) — `src/oncue/audio/capture.py`
 
 ## Interfaces + Responsibilities
 
@@ -41,7 +41,7 @@ class TranscriptEvent:
 ### Transcription backend Protocol
 
 Backends implement the `TranscriptionBackend` Protocol in
-`src/sales_copilot/modules/transcriber/backends/base.py` (`start`, `warmup`, `transcribe`,
+`src/oncue/modules/transcriber/backends/base.py` (`start`, `warmup`, `transcribe`,
 `stop`). The default is whisper.cpp-direct; `mlx-whisper`, `parakeet`, and `groq` are
 selectable via `WHISPER_BACKEND`.
 
@@ -90,7 +90,7 @@ Channel: `/ws/transcript`
 
 ## Integration with Module 1 Audio Capture
 
-- Reuse `DualAudioCapture` from `src/sales_copilot/audio/capture.py` for mic + system audio.
+- Reuse `DualAudioCapture` from `src/oncue/audio/capture.py` for mic + system audio.
 - Mic stream indicates `self` and system stream indicates `prospect` for mapping validation.
 - The normalization/publish path is independent of capture transport and consumes backend output only.
 

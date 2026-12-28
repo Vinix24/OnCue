@@ -7,14 +7,15 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 import threading
 
 import pytest
 from pydantic import ValidationError
 
-from sales_copilot.auth import email_capture
-from sales_copilot.auth.email_capture import LeadRequest, _TokenBucket
+from oncue.auth import email_capture
+from oncue.auth.email_capture import LeadRequest, _TokenBucket
 
 # --- #22 email length cap --------------------------------------------------
 
@@ -100,3 +101,14 @@ def test_atomic_append_keeps_file_owner_only(tmp_path, monkeypatch) -> None:
     email_capture._append_lead({"email": "owner@example.com", "tier": "free"})
 
     assert stat.S_IMODE(leads.stat().st_mode) == 0o600
+
+
+def test_short_write_is_completed(tmp_path, monkeypatch) -> None:
+    leads = tmp_path / "leads.ndjson"
+    monkeypatch.setattr(email_capture, "LEADS_FILE", leads)
+    real_write = os.write
+    monkeypatch.setattr(email_capture.os, "write", lambda fd, data: real_write(fd, data[:7]))
+
+    email_capture._append_lead({"email": "short@example.com"})
+
+    assert json.loads(leads.read_text(encoding="utf-8")) == {"email": "short@example.com"}

@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 import yaml
 
-from sales_copilot.core import i18n
-from sales_copilot.core import setup_speed as ss
-from sales_copilot.core.env_writer import read_env_value
-from sales_copilot.modules.transcriber.backends.model_names import GGML_DOWNLOAD_COMMAND
-from sales_copilot.wizard.detectors import detect_speed
+from oncue.core import i18n
+from oncue.core import setup_speed as ss
+from oncue.core.env_writer import read_env_value
+from oncue.modules.transcriber.backends.model_names import GGML_DOWNLOAD_COMMAND
+from oncue.wizard.detectors import detect_speed
 
 TH = ss.SpeedThresholds(fast_max_rtf=0.5, slow_min_rtf=1.0, medium_model="base")
 I18N = Path(__file__).resolve().parents[1] / "config" / "i18n"
@@ -114,7 +114,14 @@ def _clean_env(monkeypatch):
         monkeypatch.delenv(key, raising=False)
 
 
-def _apply(tmp_path, monkeypatch, rtf, text="WHISPER_MODEL=large-v3-turbo\n", present=True, model=ss.DEFAULT_MODEL):
+def _apply(
+    tmp_path,
+    monkeypatch,
+    rtf,
+    text="WHISPER_MODEL=large-v3-turbo\nWHISPER_MODEL_SOURCE=installer\n",
+    present=True,
+    model=ss.DEFAULT_MODEL,
+):
     monkeypatch.setattr(ss, "_ggml_present", lambda m: present)
     env = tmp_path / ".env"
     env.write_text(text, encoding="utf-8")
@@ -122,7 +129,9 @@ def _apply(tmp_path, monkeypatch, rtf, text="WHISPER_MODEL=large-v3-turbo\n", pr
 
 
 def test_medium_writes_the_smaller_model_and_keeps_other_lines(tmp_path, monkeypatch):
-    keys, env = _apply(tmp_path, monkeypatch, 0.7, "WHISPER_MODEL=large-v3-turbo\n# note\n")
+    keys, env = _apply(
+        tmp_path, monkeypatch, 0.7, "WHISPER_MODEL=large-v3-turbo\nWHISPER_MODEL_SOURCE=installer\n# note\n"
+    )
     assert keys == ["setup_speed.medium"]
     assert read_env_value("WHISPER_MODEL", env_path=env) == "base"
     assert read_env_value(ss.TOO_SLOW_KEY, env_path=env) == "false"
@@ -167,9 +176,9 @@ def _no_backend(_config):
 
 
 def test_missing_backend_gives_the_advisory_result_in_wizard_and_cli(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr("sales_copilot.modules.transcriber.backends.create_backend", _no_backend)
+    monkeypatch.setattr("oncue.modules.transcriber.backends.create_backend", _no_backend)
     monkeypatch.setattr(ss, "clip_paths", lambda: [_clip(tmp_path, "a.wav", 1.0)])
-    monkeypatch.setattr("sales_copilot.core.config.load_env", lambda: None)
+    monkeypatch.setattr("oncue.core.config.load_env", lambda: None)
     failed = detect_speed()
     assert failed.details["error"] == "speed_check_failed" and "unavailable" in failed.message
     assert ss.main(["--env-path", str(tmp_path / ".env")]) == 1
@@ -189,7 +198,7 @@ def test_model_availability_follows_the_configured_backend(monkeypatch, tmp_path
         seen.append(model)
         return True
 
-    monkeypatch.setattr("sales_copilot.wizard.detectors._mlx_model_present", fake_mlx)
+    monkeypatch.setattr("oncue.wizard.detectors._mlx_model_present", fake_mlx)
     monkeypatch.setattr(ss, "resolve_app_resource", lambda rel: tmp_path / rel)
     if expected is None:
         assert ss._ggml_present("base") is False and seen == []

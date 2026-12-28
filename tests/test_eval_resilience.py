@@ -12,7 +12,7 @@ import inspect
 
 import pytest
 
-from sales_copilot.modules.detector.eval_shared import (
+from oncue.modules.detector.eval_shared import (
     DEFAULT_BASE_DELAY_S,
     DEFAULT_MAX_RETRIES,
     DEFAULT_PACE_MS,
@@ -245,7 +245,7 @@ def test_live_llm_confirm_module_has_no_eval_resilience_wiring() -> None:
     """``modules/detector/llm_confirm.py`` -- on the live copilot's 3s-budget path -- must
     never import or reference the eval-only retry/backoff/pacing helpers. A multi-second
     exponential backoff there would blow the live coaching latency budget."""
-    import sales_copilot.modules.detector.llm_confirm as llm_confirm_mod
+    import oncue.modules.detector.llm_confirm as llm_confirm_mod
 
     source = inspect.getsource(llm_confirm_mod)
 
@@ -259,7 +259,7 @@ def test_live_core_llm_client_create_has_no_retry_loop() -> None:
     (confirm_async, summary, suggestions, phase_detector, window_classifier) -- must never
     gain a retry/backoff loop of its own. Eval callers wrap their OWN instances instead (see
     ``wrap_llm_client_for_eval``); the shared seam itself must stay a single-shot call."""
-    from sales_copilot.core import llm_client as llm_client_mod
+    from oncue.core import llm_client as llm_client_mod
 
     source = inspect.getsource(llm_client_mod.LLMClient.create)
 

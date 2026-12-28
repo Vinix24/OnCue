@@ -11,7 +11,7 @@ from base64 import b64encode
 
 import pytest
 
-from sales_copilot.websocket.hub_auth import is_valid_token, websocket_token
+from oncue.websocket.hub_auth import is_valid_token, websocket_token
 
 _TOKEN = "test-hub-auth-token-32-chars-okay!"
 

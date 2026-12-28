@@ -352,7 +352,7 @@ def test_out_guard_resolves_dot_dot_escapes(tmp_path: Path) -> None:
 def test_main_refuses_out_inside_repo_for_outside_audio(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     audio = tmp_path / "call.wav"
     audio.write_bytes(b"")
-    code = ed.main(["--audio", str(audio), "--out", str(ed.REPO_ROOT / "claudedocs" / "diar-out")])
+    code = ed.main(["--audio", str(audio), "--out", str(ed.REPO_ROOT / "data" / "tmp" / "diar-out")])
     assert code == 2
     assert "inside the repository" in capsys.readouterr().err
 

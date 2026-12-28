@@ -3,16 +3,16 @@
 
 One-command runner for watching an already-recorded call (real transcription +
 detection) live in the dashboard, e.g. to compare Free vs Pro on the same
-conversation by toggling SALES_COPILOT_DEV_TIER in the environment:
+conversation by toggling ONCUE_DEV_TIER in the environment:
 
-    SALES_COPILOT_DEV_TIER=free .venv/bin/python scripts/replay_session.py data/sessions/<id>
-    SALES_COPILOT_DEV_TIER=pro  .venv/bin/python scripts/replay_session.py data/sessions/<id> --speed 2
+    ONCUE_DEV_TIER=free .venv/bin/python scripts/replay_session.py data/sessions/<id>
+    ONCUE_DEV_TIER=pro  .venv/bin/python scripts/replay_session.py data/sessions/<id> --speed 2
 
 Then open http://localhost:8760/dashboard and start the call as usual.
 
 The script sets AUDIO_CAPTURE_METHOD=replay + REPLAY_SESSION_DIR and execs the
-normal server (python -m sales_copilot) — the tier is NOT set here; it is
-inherited from the environment (SALES_COPILOT_DEV_TIER / license key) exactly
+normal server (python -m oncue) — the tier is NOT set here; it is
+inherited from the environment (ONCUE_DEV_TIER / license key) exactly
 like a normal run.
 """
 
@@ -71,12 +71,12 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["REPLAY_SESSION_DIR"] = str(session_dir)
     os.environ["REPLAY_SPEED"] = str(args.speed)
 
-    tier = os.environ.get("SALES_COPILOT_DEV_TIER", "").strip() or "(license/default)"
+    tier = os.environ.get("ONCUE_DEV_TIER", "").strip() or "(license/default)"
     print(f"Replaying {session_dir} at {args.speed}x speed — tier: {tier}")
     print(f"Open the dashboard at {DASHBOARD_URL} and start the call.")
 
     # Boot the normal server in-process (replaces this process).
-    os.execvp(sys.executable, [sys.executable, "-m", "sales_copilot"])
+    os.execvp(sys.executable, [sys.executable, "-m", "oncue"])
     return 0  # unreachable: execvp replaces the process
 
 

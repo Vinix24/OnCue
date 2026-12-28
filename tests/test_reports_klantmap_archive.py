@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core import context_docs
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports.generator import CallReport, TranscriptEntry
+from oncue.core import context_docs
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports.generator import CallReport, TranscriptEntry
 
 
 def _report(**overrides: object) -> CallReport:

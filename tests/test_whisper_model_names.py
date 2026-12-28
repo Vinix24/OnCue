@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import TranscriberConfig
-from sales_copilot.modules.transcriber.backends import model_names
-from sales_copilot.modules.transcriber.backends.model_names import (
+from oncue.core.config import TranscriberConfig
+from oncue.modules.transcriber.backends import model_names
+from oncue.modules.transcriber.backends.model_names import (
     MODEL_MAP,
     download_hint,
     resolve_ggml_filename,
     resolve_mlx_repo,
 )
-from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 
 EXPECTED = {
     "tiny": ("mlx-community/whisper-tiny-mlx", "ggml-tiny.bin"),
@@ -61,9 +61,7 @@ def test_repo_id_is_refused_for_whisper_cpp():
 
 
 def test_download_hint_names_command_only_for_aliases():
-    assert download_hint("large-v3") == (
-        "bash vendor/whisper.cpp/models/download-ggml-model.sh large-v3"
-    )
+    assert download_hint("large-v3") == ("bash vendor/whisper.cpp/models/download-ggml-model.sh large-v3")
     assert download_hint("nope") == ""
 
 
@@ -110,7 +108,7 @@ def captured(monkeypatch):
     monkeypatch.setenv("WHISPER_MODEL", "large-v3")
     monkeypatch.setenv("WHISPER_BACKEND", "mlx-whisper")
     monkeypatch.setenv("WHISPER_CPP_MODEL_PATH", "/x/m.bin")
-    monkeypatch.setattr("sales_copilot.core.config.load_env", lambda *a, **k: None)
+    monkeypatch.setattr("oncue.core.config.load_env", lambda *a, **k: None)
     calls: list[dict] = []
 
     class _Backend:
@@ -130,9 +128,7 @@ def captured(monkeypatch):
         calls.append(cfg)
         return _Backend()
 
-    monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.backends.create_backend", fake_create
-    )
+    monkeypatch.setattr("oncue.modules.transcriber.backends.create_backend", fake_create)
     return calls
 
 
@@ -140,7 +136,7 @@ EXPECTED_REPO = "mlx-community/whisper-large-v3-mlx"
 
 
 def test_main_warmup_uses_table(captured, monkeypatch):
-    import sales_copilot.__main__ as entry
+    import oncue.__main__ as entry
 
     monkeypatch.setattr(entry, "create_backend", lambda cfg: captured.append(cfg) or _stub())
     asyncio.run(entry._eager_warmup_at_startup())
@@ -158,9 +154,10 @@ def _stub():
     return _B()
 
 
-def test_record_server_uses_table(captured):
-    mod = importlib.import_module("scripts.record_server")
-    mod._build_backend()
+def test_notetaker_uses_table(captured):
+    from oncue.notetaker import transcription as nt_transcription
+
+    nt_transcription.build_backend()
     assert captured[0]["model_repo"] == EXPECTED_REPO
 
 
@@ -185,7 +182,7 @@ def test_install_script_uses_table():
 
 def test_no_call_site_builds_the_repo_id_by_prefix():
     root = Path(__file__).resolve().parents[1]
-    table = root / "src/sales_copilot/modules/transcriber/backends/model_names.py"
+    table = root / "src/oncue/modules/transcriber/backends/model_names.py"
     pattern = re.compile(r"""mlx-community/whisper-\{""")
     offenders = []
     for base in ("src", "scripts"):
@@ -223,10 +220,10 @@ def test_whisper_cpp_unknown_alias_still_lists_valid_aliases(monkeypatch):
 
 
 def test_frozen_app_keeps_downloaded_model_path(monkeypatch):
-    from sales_copilot.core import config as config_module
+    from oncue.core import config as config_module
 
     _clear_model_env(monkeypatch)
-    monkeypatch.setattr(config_module, "is_frozen_app", lambda: True)
+    monkeypatch.setattr(config_module, "is_packaged_app", lambda: True)
     monkeypatch.setattr(config_module, "model_path", lambda: Path("/app-support/models/m.bin"))
     monkeypatch.setenv("WHISPER_MODEL", "owner/custom-whisper")
     assert TranscriberConfig.from_env().whisper_cpp_model_path == "/app-support/models/m.bin"
@@ -254,7 +251,7 @@ def test_explicit_missing_path_message_names_that_path_and_script_target(tmp_pat
 def test_detect_model_finds_mlx_model_in_hf_cache(monkeypatch, tmp_path):
     from huggingface_hub import constants
 
-    from sales_copilot.wizard import detectors
+    from oncue.wizard import detectors
 
     repo_id = model_names.resolve_mlx_repo("large-v3")
     cache = tmp_path / "hub"
@@ -277,7 +274,7 @@ def test_detect_model_finds_mlx_model_in_hf_cache(monkeypatch, tmp_path):
 def test_mlx_model_absent_from_cache_and_unknown_alias(monkeypatch, tmp_path):
     from huggingface_hub import constants
 
-    from sales_copilot.wizard import detectors
+    from oncue.wizard import detectors
 
     monkeypatch.setattr(constants, "HF_HUB_CACHE", str(tmp_path / "empty"))
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "empty"))

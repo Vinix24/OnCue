@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sales_copilot.websocket import hub
+from oncue.websocket import hub
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVED_DIRS = [ROOT / "presentation", ROOT / "dashboard"]

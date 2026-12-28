@@ -22,19 +22,19 @@ from _dev_anchor import requires_dev_anchor
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from sales_copilot.audio.blackhole import BlackHoleStream
-from sales_copilot.audio.calltap import CallTapStream
-from sales_copilot.audio.capture import AudioConfig, DualAudioCapture
-from sales_copilot.auth import revocation_cache
-from sales_copilot.auth.feature_policy import FEATURE_CALLTAP, FeaturePolicy
-from sales_copilot.auth.license_format import (
+from oncue.audio.blackhole import BlackHoleStream
+from oncue.audio.calltap import CallTapStream
+from oncue.audio.capture import AudioConfig, DualAudioCapture
+from oncue.auth import revocation_cache
+from oncue.auth.feature_policy import FEATURE_CALLTAP, FeaturePolicy
+from oncue.auth.license_format import (
     FEATURE_IDS,
     FEATURE_LIVE_COACHING,
     FEATURE_SCRIPT_TRACKING_COMPUTE,
     TIER_FEATURES,
 )
-from sales_copilot.websocket import hub, hub_core
-from sales_copilot.websocket.hub_auth import get_hub_token
+from oncue.websocket import hub, hub_core
+from oncue.websocket.hub_auth import get_hub_token
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -107,7 +107,7 @@ class TestHttpEntitlementGate:
         # and the app's config.load_dotenv(override=False) re-injects it at
         # TestClient startup after a delenv, flipping this "free" gate to Pro (200).
         # A present-but-empty value is never overridden, so the gate stays free.
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+        monkeypatch.setenv("ONCUE_LICENSE", "")
         hub.reset_config_state()
         client = _authed_client(monkeypatch)
 
@@ -124,7 +124,7 @@ class TestHttpEntitlementGate:
         _isolate_revocation(monkeypatch, tmp_path)
         # Empty, not delenv — see test_free_calltap_returns_403 for why the .env
         # Pro license would otherwise be reloaded at TestClient startup.
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+        monkeypatch.setenv("ONCUE_LICENSE", "")
         hub.reset_config_state()
         client = _authed_client(monkeypatch)
 
@@ -135,7 +135,7 @@ class TestHttpEntitlementGate:
     @requires_dev_anchor
     def test_pro_calltap_returns_200(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         _isolate_revocation(monkeypatch, tmp_path)
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+        monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
         hub.reset_config_state()
         client = _authed_client(monkeypatch)
 
@@ -165,7 +165,7 @@ class TestHttpEntitlementGate:
         _isolate_revocation(monkeypatch, tmp_path)
         # Empty, not delenv — see test_free_calltap_returns_403 for why the .env
         # Pro license would otherwise be reloaded at TestClient startup.
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+        monkeypatch.setenv("ONCUE_LICENSE", "")
         hub.reset_config_state()
         client = _authed_client(monkeypatch)
 
@@ -181,7 +181,7 @@ class TestHttpEntitlementGate:
         _isolate_revocation(monkeypatch, tmp_path)
         # Empty, not delenv — see test_free_calltap_returns_403 for why the .env
         # Pro license would otherwise be reloaded at TestClient startup.
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+        monkeypatch.setenv("ONCUE_LICENSE", "")
         hub.reset_config_state()
         client = _authed_client(monkeypatch)
 
@@ -281,7 +281,7 @@ class TestFactoryEntitlementLayer:
     def _pro_policy(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FeaturePolicy:
         """A real FeaturePolicy backed by the public Pro test vector key."""
         _isolate_revocation(monkeypatch, tmp_path)
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+        monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
         return FeaturePolicy()
 
     def test_free_factory_yields_blackhole_not_calltap(
@@ -387,7 +387,7 @@ class TestEntitlementEndpoint:
         _isolate_revocation(monkeypatch, tmp_path)
         # Empty, not delenv — see test_free_calltap_returns_403 for why the .env
         # Pro license would otherwise be reloaded at TestClient startup.
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+        monkeypatch.setenv("ONCUE_LICENSE", "")
         client = TestClient(hub.app)
 
         response = client.get("/api/v1/license/features")
@@ -404,7 +404,7 @@ class TestEntitlementEndpoint:
         _isolate_revocation(monkeypatch, tmp_path)
         # Empty, not delenv — see test_free_calltap_returns_403 for why the .env
         # Pro license would otherwise be reloaded at TestClient startup.
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+        monkeypatch.setenv("ONCUE_LICENSE", "")
         client = TestClient(hub.app)
 
         response = client.get("/api/v1/license/features")
@@ -421,7 +421,7 @@ class TestEntitlementEndpoint:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         _isolate_revocation(monkeypatch, tmp_path)
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+        monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
         client = TestClient(hub.app)
 
         response = client.get("/api/v1/license/features")
@@ -437,7 +437,7 @@ class TestEntitlementEndpoint:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         stub = _EnterprisePolicy()
-        monkeypatch.setattr("sales_copilot.websocket.hub_api.get_feature_policy", lambda: stub)
+        monkeypatch.setattr("oncue.websocket.hub_api.get_feature_policy", lambda: stub)
         client = TestClient(hub.app)
 
         response = client.get("/api/v1/license/features")
@@ -453,7 +453,7 @@ class TestEntitlementEndpoint:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         _isolate_revocation(monkeypatch, tmp_path)
-        monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+        monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
         client = TestClient(hub.app)
 
         body = client.get("/api/v1/license/features").json()

@@ -9,9 +9,9 @@ import logging
 
 import pytest
 
-from sales_copilot.audio import wasapi_endpoint as we
-from sales_copilot.audio.capture import AudioConfig
-from sales_copilot.audio.wasapi_endpoint import select_endpoint
+from oncue.audio import wasapi_endpoint as we
+from oncue.audio.capture import AudioConfig
+from oncue.audio.wasapi_endpoint import select_endpoint
 
 APPS = frozenset({"chrome.exe", "teams.exe"})
 

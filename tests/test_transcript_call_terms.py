@@ -14,9 +14,9 @@ import logging
 
 import pytest
 
-from sales_copilot.core.outbound_policy import apply_outbound_pii
-from sales_copilot.modules.transcriber import __main__ as transcriber_main
-from sales_copilot.modules.transcriber import normalize as norm
+from oncue.core.outbound_policy import apply_outbound_pii
+from oncue.modules.transcriber import __main__ as transcriber_main
+from oncue.modules.transcriber import normalize as norm
 
 FIXED = norm.NormalizationLists(
     enabled=True,

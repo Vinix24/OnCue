@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay a recorded dialogue through the real live path and count hub events per channel.
 
-Starts ``python -m sales_copilot`` as a child (AUDIO_CAPTURE_METHOD=replay, LLM_PROVIDER=none),
+Starts ``python -m oncue`` as a child (AUDIO_CAPTURE_METHOD=replay, LLM_PROVIDER=none),
 subscribes to every hub channel, POSTs /api/start-call, records events for ``--wait`` seconds,
 POSTs /api/end-call and stops only the child it started. No cloud call, no API key.
 
@@ -37,7 +37,7 @@ CHANNELS = (
     "suggestions", "summary", "phase", "script-tracking", "insights", "slide-control",
     "system", "detector-status", "config", "wizard",
 )  # fmt: skip
-_STRIPPED_ENV_PREFIXES = ("SALES_COPILOT_", "LLM_", "WHISPER_", "GROQ", "OPENAI", "GEMINI", "ANTHROPIC")
+_STRIPPED_ENV_PREFIXES = ("SALES_COPILOT_", "ONCUE_", "LLM_", "WHISPER_", "GROQ", "OPENAI", "GEMINI", "ANTHROPIC")
 # Provider keys set to an explicit empty value in the child: load_dotenv(override=False) keeps a
 # variable that is already set, so a repo .env cannot re-inject a key into a measurement.
 _EMPTIED_PROVIDER_KEYS = (
@@ -144,8 +144,8 @@ def build_env(args: argparse.Namespace, token: str, base_env: dict[str, str]) ->
             "REPLAY_SPEED": str(args.speed),
             "WS_HUB_PORT": str(args.port),
             "SHUTDOWN_TOKEN": token,
-            "SALES_COPILOT_NO_BROWSER": "1",
-            "SALES_COPILOT_DEV_TIER": args.tier,
+            "ONCUE_NO_BROWSER": "1",
+            "ONCUE_DEV_TIER": args.tier,
             "LOG_LEVEL": "DEBUG",
             "WHISPER_BACKEND": "whisper.cpp",
             "WHISPER_LANGUAGE": args.lang,
@@ -153,6 +153,7 @@ def build_env(args: argparse.Namespace, token: str, base_env: dict[str, str]) ->
             # cannot change the UI or call language of the run.
             "LANGUAGE": args.lang,
             "CALL_LANGUAGE": args.lang,
+            "CALL_LANGUAGE_SOURCE": "user",
             "RECORD_AUDIO": "false",
             "LLM_PROVIDER": "none",
         }
@@ -281,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         proc: subprocess.Popen | None = None
         try:
             proc = subprocess.Popen(
-                [args.python, "-m", "sales_copilot"],
+                [args.python, "-m", "oncue"],
                 cwd=Path(__file__).resolve().parents[1],
                 env=build_env(args, token, dict(os.environ)),
                 stdout=logf,

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+from unittest import mock
 
-import sales_copilot.core.audit_ledger as ledger_module
-import sales_copilot.core.compliance_audit as compliance_audit
-from sales_copilot.core.audit_ledger import NDJSONAuditWriter, get_audit_writer
-from sales_copilot.core.compliance_audit import TieredAuditWriter, payload_hash
+import oncue.core.audit_ledger as ledger_module
+import oncue.core.compliance_audit as compliance_audit
+from oncue import __version__
+from oncue.core.audit_ledger import NDJSONAuditWriter, get_audit_writer
+from oncue.core.compliance_audit import TieredAuditWriter, payload_hash
 
 
 class _Local:
@@ -28,10 +30,8 @@ class _Policy:
 
 def test_free_writes_local_only(monkeypatch) -> None:
     posted: list[str] = []
-    monkeypatch.setattr(
-        compliance_audit, "_post_hash", lambda h, k, u: posted.append(h) or True
-    )
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-anything")
+    monkeypatch.setattr(compliance_audit, "_post_hash", lambda h, k, u: posted.append(h) or True)
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-anything")
     local = _Local()
 
     TieredAuditWriter(local, feature_policy=_Policy(False)).write({"event_type": "x"})
@@ -42,10 +42,8 @@ def test_free_writes_local_only(monkeypatch) -> None:
 
 def test_pro_ships_only_the_hash(monkeypatch) -> None:
     posted: list[tuple[str, str]] = []
-    monkeypatch.setattr(
-        compliance_audit, "_post_hash", lambda h, k, u: posted.append((h, k)) or True
-    )
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-key")
+    monkeypatch.setattr(compliance_audit, "_post_hash", lambda h, k, u: posted.append((h, k)) or True)
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-key")
     local = _Local()
     record = {"event_type": "pain_point", "name": "Jan de Vries"}
 
@@ -62,7 +60,7 @@ def test_pro_central_failure_does_not_break_local(monkeypatch) -> None:
         raise RuntimeError("network down")
 
     monkeypatch.setattr(compliance_audit, "_post_hash", _boom)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-key")
     local = _Local()
 
     # Must not raise — local audit is authoritative.
@@ -87,18 +85,12 @@ def _redirect_ndjson(tmp_path):
 
 def test_wired_free_writes_local_only_no_post(monkeypatch, tmp_path) -> None:
     """Free tier: local NDJSON is written, no central POST is attempted."""
-    monkeypatch.setattr(
-        ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path)
-    )
-    monkeypatch.setattr(
-        compliance_audit, "get_feature_policy", lambda: _Policy(False)
-    )
+    monkeypatch.setattr(ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path))
+    monkeypatch.setattr(compliance_audit, "get_feature_policy", lambda: _Policy(False))
     posted: list[tuple[str, str, str]] = []
-    monkeypatch.setattr(
-        compliance_audit, "_post_hash", lambda h, k, u: posted.append((h, k, u)) or True
-    )
+    monkeypatch.setattr(compliance_audit, "_post_hash", lambda h, k, u: posted.append((h, k, u)) or True)
     monkeypatch.setenv("AUDIT_BACKEND", "ndjson")
-    monkeypatch.delenv("SALES_COPILOT_LICENSE", raising=False)
+    monkeypatch.delenv("ONCUE_LICENSE", raising=False)
 
     writer = get_audit_writer()
     assert isinstance(writer, TieredAuditWriter)
@@ -112,18 +104,12 @@ def test_wired_free_writes_local_only_no_post(monkeypatch, tmp_path) -> None:
 
 def test_wired_pro_posts_hash_only(monkeypatch, tmp_path) -> None:
     """Pro with central_audit: local record is kept, only a SHA-256 hash is posted."""
-    monkeypatch.setattr(
-        ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path)
-    )
-    monkeypatch.setattr(
-        compliance_audit, "get_feature_policy", lambda: _Policy(True)
-    )
+    monkeypatch.setattr(ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path))
+    monkeypatch.setattr(compliance_audit, "get_feature_policy", lambda: _Policy(True))
     posted: list[tuple[str, str, str]] = []
-    monkeypatch.setattr(
-        compliance_audit, "_post_hash", lambda h, k, u: posted.append((h, k, u)) or True
-    )
+    monkeypatch.setattr(compliance_audit, "_post_hash", lambda h, k, u: posted.append((h, k, u)) or True)
     monkeypatch.setenv("AUDIT_BACKEND", "ndjson")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-pro-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-pro-key")
 
     writer = get_audit_writer()
     assert isinstance(writer, TieredAuditWriter)
@@ -143,29 +129,25 @@ def test_wired_pro_posts_hash_only(monkeypatch, tmp_path) -> None:
     assert hash_hex == payload_hash(record)
     assert len(hash_hex) == 64  # SHA-256 hex digest
     assert key == "SCP-pro-key"
-    assert base_url == "https://license.salescopilot.app"
+    assert base_url == "https://license-worker.vincentvandeth.workers.dev"
 
 
 def test_wired_pro_central_down_keeps_local_and_logs(monkeypatch, tmp_path, caplog) -> None:
     """A failed central POST must not break the local audit write or raise."""
-    monkeypatch.setattr(
-        ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path)
-    )
-    monkeypatch.setattr(
-        compliance_audit, "get_feature_policy", lambda: _Policy(True)
-    )
+    monkeypatch.setattr(ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path))
+    monkeypatch.setattr(compliance_audit, "get_feature_policy", lambda: _Policy(True))
 
     def _failing_post(hash_hex: str, key: str, base_url: str) -> bool:
         return False
 
     monkeypatch.setattr(compliance_audit, "_post_hash", _failing_post)
     monkeypatch.setenv("AUDIT_BACKEND", "ndjson")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-pro-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-pro-key")
 
     writer = get_audit_writer()
     record = {"event_type": "session_end", "session_id": "s3"}
 
-    with caplog.at_level("WARNING", logger="sales_copilot.core.compliance_audit"):
+    with caplog.at_level("WARNING", logger="oncue.core.compliance_audit"):
         writer.write(record)
 
     lines = (tmp_path / "audit.ndjson").read_text(encoding="utf-8").strip().splitlines()
@@ -174,14 +156,33 @@ def test_wired_pro_central_down_keeps_local_and_logs(monkeypatch, tmp_path, capl
     assert "central audit hash post failed (non-blocking)" in caplog.text
 
 
+def test_post_hash_sends_oncue_user_agent(monkeypatch) -> None:
+    """The central-audit POST identifies as OnCue, never as the urllib default."""
+    captured: list = []
+    response = mock.MagicMock(status=200)
+    response.__enter__.return_value = response
+
+    def _fake_urlopen(request, timeout):  # noqa: ANN001, ARG001
+        captured.append(request)
+        return response
+
+    monkeypatch.setattr(compliance_audit.urllib.request, "urlopen", _fake_urlopen)
+
+    assert compliance_audit._post_hash("a" * 64, "SCP-key", "https://license-worker.example") is True
+
+    request = captured[0]
+    headers = {key.lower(): value for key, value in request.headers.items()}
+    assert request.full_url == "https://license-worker.example/audit/ingest"
+    assert headers["user-agent"] == f"OnCue/{__version__}"
+    assert not headers["user-agent"].lower().startswith("python-urllib")
+    assert headers["content-type"] == "application/json"
+    assert headers["authorization"] == "Bearer SCP-key"
+
+
 def test_wired_post_payload_never_contains_pii(monkeypatch, tmp_path) -> None:
     """The actual JSON body sent to /audit/ingest contains no raw record fields."""
-    monkeypatch.setattr(
-        ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path)
-    )
-    monkeypatch.setattr(
-        compliance_audit, "get_feature_policy", lambda: _Policy(True)
-    )
+    monkeypatch.setattr(ledger_module, "NDJSONAuditWriter", _redirect_ndjson(tmp_path))
+    monkeypatch.setattr(compliance_audit, "get_feature_policy", lambda: _Policy(True))
     bodies: list[bytes] = []
 
     def _capture_body(hash_hex: str, key: str, base_url: str) -> bool:
@@ -190,7 +191,7 @@ def test_wired_post_payload_never_contains_pii(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(compliance_audit, "_post_hash", _capture_body)
     monkeypatch.setenv("AUDIT_BACKEND", "ndjson")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-pro-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-pro-key")
 
     writer = get_audit_writer()
     record = {

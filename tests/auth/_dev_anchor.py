@@ -1,6 +1,6 @@
 """Shared skip predicate for auth tests that require the private dev signing anchor.
 
-The OSS export ships neither the dev signing seed (``sales_copilot.auth._dev_keys``,
+The OSS export ships neither the dev signing seed (``oncue.auth._dev_keys``,
 excluded from the public allowlist) nor — before the pre-launch pubkey-swap — an
 embedded production pubkey. Tests that need a *dev* trust anchor (the ``_dev_keys``
 module itself, a dev-signed license vector, or ``dev_pubkey_fingerprint()``) cannot
@@ -25,10 +25,10 @@ def dev_anchor_present() -> bool:
     the OSS export) and ``dev_pubkey_fingerprint()`` to resolve a key.
     """
     try:
-        from sales_copilot.auth import _dev_keys  # noqa: F401
+        from oncue.auth import _dev_keys  # noqa: F401
     except ImportError:
         return False
-    from sales_copilot.auth.build_pubkey import dev_pubkey_fingerprint
+    from oncue.auth.build_pubkey import dev_pubkey_fingerprint
 
     return dev_pubkey_fingerprint() is not None
 

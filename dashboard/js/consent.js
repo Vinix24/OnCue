@@ -87,15 +87,8 @@ const loadConsentState = () => {
   if (!elements.checkbox) {
     return;
   }
-  const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
-  try {
-    const state = raw ? JSON.parse(raw) : null;
-    if (state && typeof state.given === "boolean") {
-      elements.checkbox.checked = state.given;
-    }
-  } catch {
-    localStorage.removeItem(CONSENT_STORAGE_KEY);
-  }
+  // Consent is asked once per recording: a stored Yes is never restored.
+  elements.checkbox.checked = false;
 };
 
 const saveConsentState = () => {
@@ -112,7 +105,7 @@ const fetchConsentConfig = async () => {
   try {
     const response = await fetch(CONFIG_ENDPOINT);
     const config = await safeJson(response);
-    await window.SalesCopilotI18n.ready;
+    await window.OnCueI18n.ready;
     if (config && typeof config.consent_tier === "string") {
       applyTier(config.consent_tier);
     }

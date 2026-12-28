@@ -36,12 +36,12 @@ fallback below runs; this sliding-window path runs once a provider is configured
 path (it is only used by the fallback router below).
 
 Components and locations:
-- `SlidingWindowBuffer`, `TranscriptChunk`: `src/sales_copilot/modules/detector/sliding_window.py`
-- `WindowClassifier`, `WindowAnalysis`, `WindowDetection`: `src/sales_copilot/modules/detector/window_classifier.py`
-- Detector runner (owns the consume loop, wiring, dispatch): `src/sales_copilot/modules/detector/__main__.py`
-- `SlideInjector.handle_window_detection`: `src/sales_copilot/modules/copilot/injector.py`
-- Case DB: `src/sales_copilot/modules/slides/case_db.py`
-- Preset system (per-vertical pain point / objection / doubt taxonomies): `src/sales_copilot/core/preset.py`, `config/presets/*.yaml`
+- `SlidingWindowBuffer`, `TranscriptChunk`: `src/oncue/modules/detector/sliding_window.py`
+- `WindowClassifier`, `WindowAnalysis`, `WindowDetection`: `src/oncue/modules/detector/window_classifier.py`
+- Detector runner (owns the consume loop, wiring, dispatch): `src/oncue/modules/detector/__main__.py`
+- `SlideInjector.handle_window_detection`: `src/oncue/modules/copilot/injector.py`
+- Case DB: `src/oncue/modules/slides/case_db.py`
+- Preset system (per-vertical pain point / objection / doubt taxonomies): `src/oncue/core/preset.py`, `config/presets/*.yaml`
 
 ## Data Flow
 
@@ -221,7 +221,7 @@ Fallback path (`LLM_PROVIDER=none`) + shared thresholds:
 - `CONFIDENCE_THRESHOLD_HIGH` (default 0.85) — used only by the fallback router's tier decision
 - `PAIN_POINTS_CONFIG` (default `config/pain_points.yaml`), `OBJECTIONS_CONFIG` (default `config/objections.yaml`)
 - `ONLY_CLASSIFY_PROSPECT` (default `true`)
-- `CALL_LANGUAGE` (default `nl`)
+- `CALL_LANGUAGE` with `CALL_LANGUAGE_SOURCE=user`, else `DEFAULT_CALL_LANGUAGE` (default `nl`)
 
 Case DB:
 - `CASE_DB_SQLITE_PATH` (default `data/cases.db`)
@@ -249,15 +249,17 @@ WebSocket hub:
   "case_matched": true,
   "case_id": "case-017",
   "case_title": "Klant X — 70% snellere offertes",
-  "response_suggestion": "string (matched case description) | teaser | \"\""
+  "response_suggestion": "string (matched case description) | teaser | \"\"",
+  "response_locked": false
 }
 ```
 
 `category` is the detection's subcategory (route name from `config/pain_points.yaml` /
 the active preset), falling back to the literal `"pain_point"` if the classifier left
 it empty. `response_suggestion` is gated by `FEATURE_RESPONSE_PLAYBOOK`: the matched
-case's description on Pro, the fixed `RESPONSE_LOCKED_TEASER` teaser on Free, or `""`
-when no case matched. `live`/`provisional` only vary on the fallback path (async
+case's description on Pro, the locked teaser from the language catalogue (`policy.response_locked_teaser`) on Free, or `""`
+when no case matched; `response_locked` is `true` exactly when it is that teaser.
+`live`/`provisional` only vary on the fallback path (async
 embedding match confirmed by the LLM in the background); the sliding-window path always
 publishes a single, final detection per window.
 
@@ -307,6 +309,7 @@ This is a distinct message shape from Module 1's talk-time `coaching_alert`
   "confidence": 0.88,
   "trigger_phrase": "dat is echt te duur voor ons",
   "response_suggestion": "string (curated) | teaser",
+  "response_locked": false,
   "timestamp_ms": 145200
 }
 ```
@@ -320,13 +323,15 @@ This is a distinct message shape from Module 1's talk-time `coaching_alert`
   "confidence": 0.81,
   "trigger_phrase": "dat klinkt wel als iets wat we kunnen gebruiken",
   "response_suggestion": "string (curated) | teaser",
+  "response_locked": false,
   "timestamp_ms": 167800
 }
 ```
 
 Both `response_suggestion` fields are gated by `FEATURE_RESPONSE_PLAYBOOK`: curated text
 from `config/objection_responses.yaml` / `config/opportunity_responses.yaml` on Pro, the
-fixed `RESPONSE_LOCKED_TEASER` teaser on Free.
+locked teaser from the language catalogue (`policy.response_locked_teaser`) on Free.
+`response_locked` is `true` exactly when it is that teaser.
 
 ## Dashboard
 
@@ -344,7 +349,7 @@ implementation is not documented publicly.
 ## Running Module 3
 
 ```bash
-PYTHONPATH=src python -m sales_copilot.modules.detector
+PYTHONPATH=src python -m oncue.modules.detector
 ```
 
 This connects to `/ws/transcript` and emits detection cards on `/ws/pain-points`,

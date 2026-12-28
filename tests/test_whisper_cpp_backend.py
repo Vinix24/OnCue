@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import TranscriberConfig
-from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+from oncue.core.config import TranscriberConfig
+from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 
 
 def _make_backend(tmp_path, *, vocabulary_enabled: bool = False) -> WhisperCppBackend:

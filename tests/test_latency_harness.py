@@ -20,11 +20,11 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.llm_confirm import PainPointDetection
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import RouteMatch
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.llm_confirm import PainPointDetection
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import RouteMatch
 from tests.latency_harness import (
     PassThroughDebouncer,
     RouteStats,
@@ -284,9 +284,9 @@ async def test_real_router_produces_fast_route() -> None:
     fakes above. It guards against the harness being unusable with the real
     pipeline.
     """
-    from sales_copilot.modules.detector.router import PainPointRouter
+    from oncue.modules.detector.router import PainPointRouter
 
-    config = DetectorConfig()
+    config = DetectorConfig(call_language="nl")
     router = PainPointRouter(config)
     llm = _FakeLLM(None)
     pipeline = DetectionPipeline(
@@ -391,9 +391,7 @@ async def test_async_live_path_middle_band_is_embedding_only(tmp_path: Path) -> 
 
     assert event is not None
     assert event.provisional is True
-    assert live_latency_ms < 50.0, (
-        f"live middle-band flag took {live_latency_ms:.1f}ms, expected <50ms"
-    )
+    assert live_latency_ms < 50.0, f"live middle-band flag took {live_latency_ms:.1f}ms, expected <50ms"
 
     # Background LLM still completes and enriches the result.
     await asyncio.sleep(0.25)

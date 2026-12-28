@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate ``THIRD_PARTY_LICENSES.md`` from the installed environment.
 
-Live Sales Copilot is distributed under AGPL-3.0 (see ``LICENSE`` and
+OnCue is distributed under AGPL-3.0 (see ``LICENSE`` and
 ``docs/LICENSING.md``). MIT, BSD and Apache-licensed dependencies all require
 their copyright and permission notices to travel with the distribution, so
 this file exists to carry that attribution. This script produces it from the
@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import re
 import sys
 import tomllib
@@ -72,6 +73,11 @@ _URL_LABEL_PRIORITY = (
 # Filenames under a distribution's own dist-info/egg-info directory that carry
 # attribution text we must preserve.
 _LICENSE_FILENAME_MARKERS = ("license", "licence", "copying", "notice", "copyright")
+
+# Packages that ship no license file, and the package in the same environment whose license
+# file is byte-identical to the one in their source repository (compared on 2026-12-26 with
+# huggingface/tokenizers v0.22.2 and ml-explore/mlx-examples).
+SAME_LICENSE_TEXT = {"tokenizers": "huggingface-hub", "mlx-whisper": "mlx"}
 
 
 def _normalize(name: str) -> str:
@@ -169,12 +175,27 @@ def _license_text_for(dist: metadata.Distribution, long_signals: list[str]) -> s
         return "\n\n".join(f"--- {filename} ---\n\n{text}" for filename, text in file_texts)
     if long_signals:
         return long_signals[0].strip()
+    twin = SAME_LICENSE_TEXT.get(_normalize(dist.metadata["Name"]))
+    if twin:
+        try:
+            return _license_text_for(metadata.distribution(twin), [])
+        except metadata.PackageNotFoundError:
+            return None
     return None
+
+
+def _distributions() -> list[metadata.Distribution]:
+    """The installed packages, then the copies inside setuptools: some of those end up in the app."""
+    found = list(metadata.distributions())
+    setuptools = importlib.util.find_spec("setuptools")
+    if setuptools is not None and setuptools.origin:
+        found.extend(metadata.distributions(path=[str(Path(setuptools.origin).parent / "_vendor")]))
+    return found
 
 
 def collect_dependencies(skip_normalized_names: set[str]) -> list[DependencyRecord]:
     seen: dict[str, DependencyRecord] = {}
-    for dist in metadata.distributions():
+    for dist in _distributions():
         meta = dist.metadata
         name = meta.get("Name")
         if not name:
@@ -266,10 +287,18 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_OUTPUT,
         help=f"Output path (default: {DEFAULT_OUTPUT}).",
     )
+    parser.add_argument(
+        "--require-texts",
+        action="store_true",
+        help="Exit 1 without writing when a package has no license text (used by the .app build).",
+    )
     args = parser.parse_args(argv)
 
     skip = {_normalize(_self_package_name())}
     records = collect_dependencies(skip)
+    if args.require_texts and (without := [r.name for r in records if not r.license_text]):
+        print(f"no license text for: {', '.join(without)}", file=sys.stderr)
+        return 1
     document = build_document(records)
 
     if args.check:

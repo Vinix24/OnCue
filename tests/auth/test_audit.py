@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 
-from sales_copilot.auth.audit import key_fingerprint, log_verify_decision
+from oncue.auth.audit import key_fingerprint, log_verify_decision
 
 
 def test_key_fingerprint_is_sha256_of_normalized_key() -> None:
@@ -18,7 +18,7 @@ def test_key_fingerprint_normalizes_case_and_spaces() -> None:
 
 
 def test_log_verify_decision_includes_required_fields(caplog) -> None:
-    with caplog.at_level("INFO", logger="sales_copilot.auth.audit"):
+    with caplog.at_level("INFO", logger="oncue.auth.audit"):
         log_verify_decision(
             "abc123",
             decision="valid",

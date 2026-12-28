@@ -13,13 +13,13 @@ import time
 import numpy as np
 import pytest
 
-import sales_copilot.audio.capture as cap
-import sales_copilot.audio.wasapi_process as wp
-from sales_copilot.audio.capture import AudioConfig, DualAudioCapture
-from sales_copilot.audio.recorder_engine import RecorderEngine
-from sales_copilot.audio.tap_health import TapSignalState
-from sales_copilot.audio.wasapi import WasapiLoopbackStream
-from sales_copilot.audio.wasapi_process import ProcessLoopbackStream, build_windows_prospect_stream
+import oncue.audio.capture as cap
+import oncue.audio.wasapi_process as wp
+from oncue.audio.capture import AudioConfig, DualAudioCapture
+from oncue.audio.recorder_engine import RecorderEngine
+from oncue.audio.tap_health import TapSignalState
+from oncue.audio.wasapi import WasapiLoopbackStream
+from oncue.audio.wasapi_process import ProcessLoopbackStream, build_windows_prospect_stream
 
 
 def _config(**overrides) -> AudioConfig:
@@ -77,7 +77,7 @@ def _clean_handler_registry():
 @pytest.fixture
 def windows(monkeypatch):
     monkeypatch.setattr(wp.sys, "platform", "win32")
-    monkeypatch.setattr("sales_copilot.audio.wasapi.sys.platform", "win32")
+    monkeypatch.setattr("oncue.audio.wasapi.sys.platform", "win32")
     monkeypatch.setattr(wp, "_windows_build", lambda: wp.MIN_WINDOWS_BUILD)
 
 
@@ -162,7 +162,7 @@ def test_degrades_on_activation_failure(windows) -> None:
 
 
 def test_degrades_on_non_windows(monkeypatch) -> None:
-    monkeypatch.setattr("sales_copilot.audio.wasapi.sys.platform", "linux")
+    monkeypatch.setattr("oncue.audio.wasapi.sys.platform", "linux")
     warnings: list = []
     stream = _stream(_FakeClient(), warnings)
     stream.start()

@@ -1,58 +1,14 @@
 #!/usr/bin/env python3
-"""Fase-B track B3: live-suggestie / weerlegging-evaluator voor harde bezwaarmomenten.
+"""Fase-B track B3: live-suggestion / rebuttal evaluator for hard objection moments.
 
-Voor elke "hard moment" (een gemijnde prospect-uiting met een gedetecteerde
-bezwaarcategorie, zie ``scripts/mine_objection_eval_set.py``) genereert dit
-script twee weerleggingen -- één van de OpenRouter-kandidaat
-(``qwen/qwen3.6-35b-a3b``) en één van een Claude Sonnet referentie (eveneens
-via OpenRouter, geen ``anthropic`` SDK) -- met de klant-specifieke sales-prep
-(secties 4/5/6: bezwaren-antwoord-hoek, differentiators, trigger) als context.
-Dit is een KWALITATIEVE side-by-side vergelijking: geen scores, geen ground
-truth. De uitkomst is bedoeld om te beoordelen of de kandidaat bruikbare
-live-weerleggingen genereert in vergelijking met de referentie.
+For each mined hard-moment row this script generates two rebuttals -- an
+OpenRouter candidate and a Claude Sonnet reference, both without the ``anthropic``
+SDK -- using sales-prep sections 4/5/6 as context. Qualitative side-by-side only:
+no scores, no ground truth. The shared ``LLMClient`` seam gives the THINKING
+candidate a generous ``max_tokens`` so trace and answer both fit; rate-limit
+errors are handled EVAL-ONLY with backoff, jitter and ``--pace-ms`` pacing.
 
-Reuse: ``config/eval_model_register.yaml`` levert de kandidaat-modelspec (via
-``load_model_register`` -- zie ``_load_candidate_spec``),
-``sales_copilot.core.llm_client.LLMClient`` doet de instructor-patched
-structured-output call, en ``eval_shared.py`` levert ``ModelSpec``,
-``PricingTable`` en ``is_provider_available``. De structuur mirrort
-``scripts/run_fase_b.py``: standaard een cost dry-run (geen provider
-aangeroepen), ``--run`` voor de echte (betaalde) evaluatie.
-
-Input (gitignored, runtime-only -- dit script leest ze, genereert ze niet):
-    - ``data/objection_eval/mined_<client>__*.jsonl`` -- gemijnde objection-
-      rows per klant/transcript (``scripts/mine_objection_eval_set.py``).
-      Rows met een non-lege ``predicted_category`` gelden als "hard moment".
-    - ``data/fireflies/<client>/sales-prep.md`` -- 8-secties sales-prep per
-      klant. Secties 4 ("Waarschijnlijke bezwaren + beste antwoord-hoek"),
-      5 ("Relevante differentiators") en 6 ("Trigger") worden als context
-      geïnjecteerd; de rest (bedrijfscontext, DMU, concurrenten, next-step)
-      blijft buiten de prompt.
-
-De kandidaat is een THINKING-model (Qwen3.6 heeft thinking aan by default). De
-gedeelde ``LLMClient.create()``-seam (``src/sales_copilot/core/llm_client.py``)
-geeft daarom voor de kandidaat-call een expliciete, royale ``max_tokens`` mee
-(``_ESTIMATED_OUTPUT_TOKENS_CANDIDATE``) zodat de redeneertrace plus het
-uiteindelijke antwoord allebei passen -- zonder die budget-vloer kapt een laag
-provider-default de trace af voordat het antwoord er is en komt ``content``
-als ``None`` terug (``finish_reason='length'``). De referentie (niet-thinking,
-kort antwoord) krijgt geen ``max_tokens``-cap: het provider-default was daar
-nooit het probleem, en een cap zou alleen risico toevoegen.
-
-Rate-limit-fouten (Google 429 RESOURCE_EXHAUSTED, OpenRouter 429/rate_limit)
-worden EVAL-ONLY opgevangen met exponential backoff + jitter (tot 4 retries),
-plus een kleine, configureerbare pacing tussen calls (``--pace-ms``, default
-150ms) om quota-druk te verminderen. Beide leven in
-``sales_copilot.modules.detector.eval_shared`` en raken de live-copilot-laag
-(``core/llm_client.py``'s gedeelde seam, ``3s``-budget) niet aan.
-
-Voorbeelden:
-
-    # Cost-preview (default, veilig, geen API-calls)
-    .venv/bin/python scripts/eval_suggestion.py
-
-    # Echte run (NIET vanuit deze worktree -- betaalde inference)
-    .venv/bin/python scripts/eval_suggestion.py --run
+Usage: ``.venv/bin/python scripts/eval_suggestion.py [--run]`` (cost preview by default).
 """
 
 from __future__ import annotations
@@ -74,9 +30,9 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.core.llm_client import LLMClient  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.core.llm_client import LLMClient  # noqa: E402
+from oncue.modules.detector.eval_shared import (  # noqa: E402
     DEFAULT_BASE_DELAY_S,
     DEFAULT_MAX_RETRIES,
     DEFAULT_PACE_MS,
@@ -96,41 +52,40 @@ _DEFAULT_REGISTER = REPO_ROOT / "config" / "eval_model_register.yaml"
 _DEFAULT_FIREFLIES_DIR = REPO_ROOT / "data" / "fireflies"
 _DEFAULT_OBJECTION_DIR = REPO_ROOT / "data" / "objection_eval"
 _DEFAULT_PRICES = REPO_ROOT / "config" / "eval_model_prices.yaml"
-_DEFAULT_REPORT_MD = REPO_ROOT / "claudedocs" / "2026-07-16-b3-suggestion-results.md"
-_DEFAULT_REPORT_JSON = REPO_ROOT / "claudedocs" / "2026-07-16-b3-suggestion-results.json"
+_DEFAULT_REPORT_MD = REPO_ROOT / "data" / "tmp" / "2026-07-16-b3-suggestion-results.md"
+_DEFAULT_REPORT_JSON = REPO_ROOT / "data" / "tmp" / "2026-07-16-b3-suggestion-results.json"
 
-# Kandidaat matcht de fase-A/B "local candidate" uit config/eval_model_register.yaml.
-# De referentie is B3-specifiek (kwaliteitsvergelijking, niet onderdeel van de bredere
-# fase-B shootout-panel) en leeft daarom alleen hier, niet in de gedeelde register-yaml.
+# The candidate matches the Fase-A/B "local candidate" in eval_model_register.yaml. The
+# reference is B3-specific (a quality comparison) and lives only here, not in the register.
 _CANDIDATE_PROVIDER = "openrouter"
 _CANDIDATE_MODEL = "qwen/qwen3.6-35b-a3b"
 _REFERENCE_SPEC = ModelSpec(
     provider="openrouter",
     model="anthropic/claude-sonnet-5",
     description=(
-        "Claude Sonnet 5 via OpenRouter (OpenAI-compatible endpoint, geen anthropic SDK) -- "
-        "B3 kwaliteitsreferentie. Model-id + pricing zijn NIET geverifieerd tegen de live "
-        "OpenRouter-feed (dit worker-profiel heeft geen WebFetch/WebSearch); zie Open Items."
+        "Claude Sonnet 5 via OpenRouter (OpenAI-compatible endpoint, no anthropic SDK) -- "
+        "B3 quality reference. Model id + pricing are NOT verified against the live "
+        "OpenRouter feed (this environment has no network access); see Open Items."
     ),
 )
 
 _TOP_N_PER_CLIENT = 6
 
-# Ruwe cost-estimation heuristiek voor de dry-run, zelfde ~4 tekens/token vuistregel als
+# Rough cost-estimation heuristic for the dry-run, same ~4 chars/token rule of thumb as
 # scripts/run_fase_b.py.
 _CHARS_PER_TOKEN = 4
-# Kandidaat is een thinking model: het provider-default max_tokens staat aan (zie
-# module-docstring), dus dit is een ruwe bovengrens voor redeneertrace + antwoord samen,
-# geen precieze voorspelling.
+# The candidate is a thinking model: the provider default max_tokens is on (see the
+# module docstring), so this is a rough upper bound for reasoning trace + answer together,
+# not a precise prediction.
 _ESTIMATED_OUTPUT_TOKENS_CANDIDATE = 4096
-# Referentie is een niet-thinking model met een kort, beknopt antwoord (2-4 zinnen).
+# The reference is a non-thinking model with a short, concise answer (2-4 sentences).
 _ESTIMATED_OUTPUT_TOKENS_REFERENCE = 300
 
 _DEFAULT_TIMEOUT_MS = 30_000
 
-# Sales-prep secties zijn genummerd maar de nummering/parenthetische toevoegingen kunnen
-# per klant licht verschillen (zie "6. Trigger (waar het hem raakt)"), dus matchen op een
-# stabiel trefwoord in plaats van de exacte headertekst.
+# Sales-prep sections are numbered, but the numbering/parenthetical additions can differ
+# slightly per client (see "6. Trigger (waar het hem raakt)"), so match on a stable
+# keyword instead of the exact header text.
 _SECTION_KEYWORDS: dict[str, str] = {
     "objections": "bezwaren",
     "differentiators": "differentiator",
@@ -425,7 +380,7 @@ def _load_candidate_spec(register_path: Path) -> ModelSpec:
 
 
 # ---------------------------------------------------------------------------
-# Dry-run: cost preview, geen enkele provider aangeroepen
+# Dry-run: cost preview, no provider called
 # ---------------------------------------------------------------------------
 
 

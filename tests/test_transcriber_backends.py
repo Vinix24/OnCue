@@ -4,9 +4,10 @@ import logging
 import numpy as np
 import pytest
 
-from sales_copilot.modules.transcriber.backends import create_backend
-from sales_copilot.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
-from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+from oncue.modules.transcriber import backends as backends_pkg
+from oncue.modules.transcriber.backends import TranscriberModelNotReadyError, create_backend
+from oncue.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
+from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 
 
 def _make_whisper_cpp_artifacts(tmp_path):
@@ -23,11 +24,176 @@ def _make_whisper_cpp_artifacts(tmp_path):
     return binary, model
 
 
+MLX_REPO = "mlx-community/whisper-large-v3-turbo"
+
+
+def _cache_mlx_weights(monkeypatch: pytest.MonkeyPatch, tmp_path, repo: str = MLX_REPO) -> None:
+    """Put a snapshot of ``repo`` into an isolated hub cache and point the hub env at it."""
+    hub = tmp_path / "hub"
+    snapshot = hub / ("models--" + repo.replace("/", "--")) / "snapshots" / "abc123"
+    snapshot.mkdir(parents=True)
+    (snapshot / "weights.safetensors").write_bytes(b"weights")
+    monkeypatch.setenv("HF_HUB_CACHE", str(hub))
+
+
+def _empty_mlx_cache(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    hub = tmp_path / "empty-hub"
+    hub.mkdir()
+    monkeypatch.setenv("HF_HUB_CACHE", str(hub))
+
+
+def _hub_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
+    """Patch the hub download functions mlx-whisper uses; record every call."""
+    import huggingface_hub
+
+    calls: list[tuple] = []
+
+    def _record(*args, **kwargs):
+        calls.append((args, kwargs))
+        raise AssertionError("the Hugging Face hub must not be called")
+
+    for name in ("snapshot_download", "hf_hub_download"):
+        monkeypatch.setattr(huggingface_hub, name, _record)
+    return calls
+
+
+def test_missing_ggml_model_without_cached_mlx_weights_builds_no_backend(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    binary, _model = _make_whisper_cpp_artifacts(tmp_path)
+    _empty_mlx_cache(monkeypatch, tmp_path)
+    monkeypatch.setattr(backends_pkg, "_mlx_whisper_unusable_reason", lambda: None)
+    calls = _hub_calls(monkeypatch)
+    built: list[object] = []
+    monkeypatch.setattr(backends_pkg, "MlxWhisperBackend", lambda **kw: built.append(kw))
+
+    with pytest.raises(TranscriberModelNotReadyError, match="download"):
+        create_backend(
+            {
+                "backend": "whisper.cpp",
+                "whisper_cpp_binary": str(binary),
+                "whisper_cpp_model_path": str(tmp_path / "missing.bin"),
+            }
+        )
+
+    assert built == []
+    assert calls == []
+
+
+@pytest.mark.parametrize("module_available", [True, False], ids=["binary-missing", "module-unavailable"])
+def test_whisper_cpp_unbuildable_falls_back_to_mlx_without_cached_weights(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, module_available: bool
+) -> None:
+    _empty_mlx_cache(monkeypatch, tmp_path)
+    monkeypatch.setattr(backends_pkg, "_mlx_whisper_unusable_reason", lambda: None)
+    if not module_available:
+        monkeypatch.setattr(backends_pkg, "WhisperCppBackend", None)
+
+    backend = create_backend(
+        {"backend": "whisper.cpp", "whisper_cpp_binary": str(tmp_path / "nope")}
+    )
+
+    assert isinstance(backend, MlxWhisperBackend)
+
+
+def test_missing_ggml_model_on_non_macos_reports_the_platform(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    binary, _model = _make_whisper_cpp_artifacts(tmp_path)
+    _empty_mlx_cache(monkeypatch, tmp_path)
+    monkeypatch.setattr(backends_pkg.sys, "platform", "linux")
+
+    with pytest.raises(RuntimeError, match="mlx-whisper requires macOS") as excinfo:
+        create_backend(
+            {
+                "backend": "whisper.cpp",
+                "whisper_cpp_binary": str(binary),
+                "whisper_cpp_model_path": str(tmp_path / "missing.bin"),
+            }
+        )
+
+    # Windows and Intel Macs have no fallback; a transcription job still has to wait for the download (OI-140).
+    assert isinstance(excinfo.value, TranscriberModelNotReadyError)
+
+
+def test_not_ready_error_is_a_runtime_error() -> None:
+    # setup_speed.measure_realtime_factor catches RuntimeError and reports a failed check.
+    assert issubclass(TranscriberModelNotReadyError, RuntimeError)
+
+
+def test_present_ggml_model_returns_whisper_cpp_even_when_mlx_is_not_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    binary, model = _make_whisper_cpp_artifacts(tmp_path)
+    _empty_mlx_cache(monkeypatch, tmp_path)
+    calls = _hub_calls(monkeypatch)
+
+    backend = create_backend(
+        {
+            "backend": "whisper.cpp",
+            "whisper_cpp_binary": str(binary),
+            "whisper_cpp_model_path": str(model),
+        }
+    )
+
+    assert isinstance(backend, WhisperCppBackend)
+    assert calls == []
+
+
+def test_missing_ggml_model_falls_back_to_mlx_when_weights_are_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, caplog: pytest.LogCaptureFixture
+) -> None:
+    binary, _model = _make_whisper_cpp_artifacts(tmp_path)
+    _cache_mlx_weights(monkeypatch, tmp_path)
+    monkeypatch.setattr(backends_pkg, "_mlx_whisper_unusable_reason", lambda: None)
+    caplog.set_level(logging.WARNING)
+
+    backend = create_backend(
+        {
+            "backend": "whisper.cpp",
+            "whisper_cpp_binary": str(binary),
+            "whisper_cpp_model_path": str(tmp_path / "missing.bin"),
+        }
+    )
+
+    assert isinstance(backend, MlxWhisperBackend)
+    assert "Falling back to mlx-whisper" in caplog.text
+
+
+def test_mlx_weights_cached_edge_cases(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from oncue.modules.transcriber.backends import mlx_weights_cached
+
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "does-not-exist"))
+    assert mlx_weights_cached(MLX_REPO) is False
+    hub = tmp_path / "hub"
+    (hub / "models--org--name" / "snapshots").mkdir(parents=True)  # repo dir, no snapshot
+    monkeypatch.setenv("HF_HUB_CACHE", str(hub))
+    assert mlx_weights_cached("org/name") is False
+    snapshot = hub / "models--org--name" / "snapshots" / "rev"
+    snapshot.mkdir()
+    (snapshot / "weights.npz").write_bytes(b"weights")
+    assert mlx_weights_cached("org/name") is True
+    assert mlx_weights_cached(str(tmp_path)) is True  # a local directory needs no hub
+
+
+@pytest.mark.parametrize("files", [[], ["config.json"]], ids=["empty", "partial"])
+def test_snapshot_without_weights_file_is_not_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, files: list[str]
+) -> None:
+    snapshot = tmp_path / "models--org--name" / "snapshots" / "rev"
+    snapshot.mkdir(parents=True)
+    for name in files:
+        (snapshot / name).write_text("{}")
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))
+    assert backends_pkg.mlx_weights_cached("org/name") is False
+
+
 def test_create_backend_default_is_whisper_cpp_with_graceful_fallback(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    _cache_mlx_weights(monkeypatch, tmp_path)
     # The default backend is now whisper.cpp. When the compiled binary is absent,
     # create_backend must degrade to mlx-whisper instead of crashing the engine.
     missing = tmp_path / "nope" / "whisper-cli"
@@ -46,9 +212,11 @@ def test_create_backend_rejects_unknown_backend() -> None:
 
 
 def test_create_backend_whisper_cpp_missing_binary_falls_back_to_mlx(
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    _cache_mlx_weights(monkeypatch, tmp_path)
     # whisper.cpp explicitly selected, but the binary path points at nothing:
     # graceful fallback to mlx-whisper, with an actionable warning, no raise.
     missing = tmp_path / "build" / "bin" / "whisper-cli"
@@ -99,7 +267,7 @@ def test_create_backend_supports_whisper_cpp(tmp_path, monkeypatch: pytest.Monke
             created["threads"] = config.whisper_cpp_threads
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.backends.WhisperCppBackend",
+        "oncue.modules.transcriber.backends.WhisperCppBackend",
         _FakeWhisperCppBackend,
     )
 

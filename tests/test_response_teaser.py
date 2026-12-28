@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.auth import feature_policy
+from oncue.auth import feature_policy
 
 
 def test_english_teaser() -> None:
@@ -23,7 +23,7 @@ def test_teaser_follows_the_configured_language(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_unknown_language_falls_back_to_english_not_the_key() -> None:
-    assert feature_policy.response_locked_teaser("fr") == feature_policy.response_locked_teaser("en")
+    assert feature_policy.response_locked_teaser("xx") == feature_policy.response_locked_teaser("en")
 
 
 def test_the_gate_returns_the_teaser_in_the_configured_language(monkeypatch: pytest.MonkeyPatch) -> None:

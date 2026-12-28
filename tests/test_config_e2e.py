@@ -11,18 +11,18 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.__main__ import _parse_call_config, _run_call
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import WebSocketConfig, build_module_configs
-from sales_copilot.modules.detector.sliding_window import TranscriptChunk
-from sales_copilot.modules.detector.window_classifier import (
+from oncue.__main__ import _parse_call_config, _run_call
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import WebSocketConfig, build_module_configs
+from oncue.modules.detector.sliding_window import TranscriptChunk
+from oncue.modules.detector.window_classifier import (
     WindowAnalysis,
     WindowClassifier,
     WindowDetection,
 )
-from sales_copilot.modules.reports.enrichment import wait_for_pending_reports
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB
-from sales_copilot.websocket import hub
+from oncue.modules.reports.enrichment import wait_for_pending_reports
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB
+from oncue.websocket import hub
 from tests.ws_helpers import ws_url
 
 
@@ -185,7 +185,7 @@ async def test_config_flow_e2e(
     monkeypatch.setenv("DETECTOR_MIN_CHUNKS", "1")
     monkeypatch.setenv("DETECTOR_DEBOUNCE_S", "0")
     monkeypatch.setenv("SHUTDOWN_TOKEN", "test-config-e2e-token")
-    monkeypatch.setattr("sales_copilot.__main__.transcriber_main", _idle_module)
+    monkeypatch.setattr("oncue.__main__.transcriber_main", _idle_module)
 
     async def _mock_classify(
         self: WindowClassifier,
@@ -207,14 +207,14 @@ async def test_config_flow_e2e(
 
     monkeypatch.setattr(WindowClassifier, "classify", _mock_classify)
     monkeypatch.setattr(
-        "sales_copilot.modules.copilot.injector.get_feature_policy",
+        "oncue.modules.copilot.injector.get_feature_policy",
         lambda: pro_feature_policy,
     )
     monkeypatch.setattr(
-        "sales_copilot.websocket.hub_core.get_feature_policy",
+        "oncue.websocket.hub_core.get_feature_policy",
         lambda: pro_feature_policy,
     )
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     hub_core._feature_policy = None
 

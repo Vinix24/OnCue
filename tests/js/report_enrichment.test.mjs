@@ -226,7 +226,7 @@ test("the Markdown export ends with the transcript, speakers named by the report
 
   const markdown = await downloadMarkdown(env, nodes);
 
-  const summaryAt = markdown.indexOf("## Final conversation summary");
+  const summaryAt = markdown.indexOf("## Samenvatting van het gesprek");
   const transcriptAt = markdown.indexOf("## Transcript");
   assert.ok(summaryAt >= 0 && transcriptAt > summaryAt, "the transcript is the last section");
   assert.equal(markdown.indexOf("\n## ", transcriptAt + 1), -1, "nothing follows the transcript");

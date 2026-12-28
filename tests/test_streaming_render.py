@@ -28,13 +28,13 @@ from collections.abc import Callable, Iterator
 import pytest
 import websockets
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.copilot.slide_generator import GeneratedSlide, SlideGenerator
-from sales_copilot.modules.detector.pipeline import PainPointEvent
-from sales_copilot.modules.detector.suggestions import SuggestionEngine, SuggestionResponse
-from sales_copilot.websocket import hub
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.copilot.slide_generator import GeneratedSlide, SlideGenerator
+from oncue.modules.detector.pipeline import PainPointEvent
+from oncue.modules.detector.suggestions import SuggestionEngine, SuggestionResponse
+from oncue.websocket import hub
 from tests.ws_helpers import ws_url
 
 # openai is an OpenAI-compatible (non-genai) provider, so it exercises the true partial-streaming

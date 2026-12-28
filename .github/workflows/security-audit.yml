@@ -1,14 +1,7 @@
 name: Security audit
 
-# Aparte workflow zodat een nieuw upstream advisory als eigen rode run verschijnt
-# en niet de CI-badge (tests) op de README laat falen. Dagelijkse schedule vangt
-# advisories die verschijnen zonder dat er een commit is.
-#
-# Push en pull_request draaien alleen als de afhankelijkheden (of deze workflow)
-# veranderen: pip-audit leest alleen pyproject.toml, constraints.txt en uv.lock,
-# dus een run op elke andere commit vindt niets nieuws en kost een runner-slot en
-# een venv-controle. Nieuwe advisories op ongewijzigde afhankelijkheden vangt de
-# dagelijkse schedule; workflow_dispatch blijft voor een handmatige run.
+# Separate workflow so a new advisory is its own red run and does not fail the CI badge;
+# daily schedule catches advisories without a commit. workflow_dispatch is manual.
 on:
   push:
     branches: [main]
@@ -39,14 +32,13 @@ jobs:
         if: vars.CI_RUNNER != 'self-hosted'
         with:
           python-version: '3.11'
-      # Self-hosted: de venv leeft buiten de werkmap en is gekeyd op de inhoud, zodat
-      # actions/checkout (clean: true) hem niet bij elke run wegvaagt en opnieuw bouwt.
-      # .venv in de werkmap is een symlink; git clean volgt geen symlinks naar mappen.
+      # Self-hosted: the venv lives outside the work tree, keyed on its contents;
+      # .venv is a symlink, so checkout (clean: true) does not rebuild it.
       - name: Prepare cached venv (self-hosted)
         if: vars.CI_RUNNER == 'self-hosted'
         env:
-          # Homebrew verzet `python3` bij een upgrade (op 2026-11-05 naar 3.15) en de lock
-          # begrenst onder 3.15. Daarom een vaste, geversioneerde interpreter.
+          # Homebrew moves `python3` on upgrade and the lock caps below 3.15;
+          # hence a fixed, versioned interpreter.
           SELF_HOSTED_PYTHON: python3.13
           BASE_TOOLS: 'pip>=26.2 setuptools>=84.1.0'
           EXTRAS: 'full,dev'
@@ -55,20 +47,20 @@ jobs:
           ROOT="$HOME/actions-runner/_venvs"
           mkdir -p "$ROOT"
           if ! command -v "$SELF_HOSTED_PYTHON" >/dev/null 2>&1; then
-            echo "interpreter $SELF_HOSTED_PYTHON ontbreekt op de runner (brew install python@3.13)" >&2
+            echo "interpreter $SELF_HOSTED_PYTHON missing on the runner (brew install python@3.13)" >&2
             exit 1
           fi
           KEY=$( { cat pyproject.toml constraints.txt; "$SELF_HOSTED_PYTHON" --version; printf '%s\n%s\n' "$BASE_TOOLS" "$EXTRAS"; } | shasum -a 256 | cut -c1-16 )
           VENV="$ROOT/sales-copilot-$KEY"
           BUILDING="$ROOT/.building-sales-copilot-$KEY"
           if [ -d "$VENV" ]; then
-            echo "venv cache hit: $VENV (geen pip install van de afhankelijkheden)"
+            echo "venv cache hit: $VENV (no pip install of the dependencies)"
           else
-            echo "venv cache miss: $VENV wordt gebouwd"
-            # Een afgebroken bouw van een eerdere run laat alleen een .building-map achter.
+            echo "venv cache miss: building $VENV"
+            # An aborted build from an earlier run leaves only a .building directory behind.
             for stale in "$ROOT"/.building-sales-copilot-*; do
               if [ -d "$stale" ]; then
-                echo "ruim achtergebleven bouwmap op: $stale"
+                echo "removing leftover build directory: $stale"
                 rm -rf "$stale"
               fi
             done
@@ -76,25 +68,25 @@ jobs:
             read -r -a UPGRADE_SPECS <<< "$BASE_TOOLS"
             "$BUILDING/bin/python" -m pip install --upgrade "${UPGRADE_SPECS[@]}"
             "$BUILDING/bin/python" -m pip install -e ".[$EXTRAS]" -c constraints.txt
-            # Een venv is niet verplaatsbaar: herschrijf het bouwpad in bin/ (shebangs, activate).
+            # A venv is not relocatable: rewrite the build path in bin/ (shebangs, activate).
             grep -rlIF "$BUILDING" "$BUILDING/bin" | while IFS= read -r f; do
               sed -i '' "s|$BUILDING|$VENV|g" "$f"
             done
             mv "$BUILDING" "$VENV"
           fi
-          # Gebruik telt als mtime, ook van deze run.
+          # Use counts as mtime, including this run.
           touch "$VENV"
           if [ -e .venv ] && [ ! -L .venv ]; then
-            echo ".venv is geen symlink" >&2
+            echo ".venv is not a symlink" >&2
             exit 1
           fi
           ln -sfn "$VENV" .venv
           source .venv/bin/activate
           python -m pip install -e . --no-deps
-          # Bewaar de twee nieuwste (deze run is de nieuwste), verwijder de rest.
+          # Keep the two newest (this run is the newest), remove the rest.
           ls -1dt "$ROOT"/sales-copilot-* | tail -n +3 | while IFS= read -r old; do
             if [ "$old" != "$VENV" ] && [ -d "$old" ]; then
-              echo "ruim oude venv op: $old"
+              echo "removing old venv: $old"
               rm -rf "$old"
             fi
           done
@@ -109,5 +101,5 @@ jobs:
       - name: Dependency audit
         run: |
           source .venv/bin/activate
-          # Ignore-lijst identiek aan scripts/ci.sh gate 4 en scripts/export_public.sh; reden staat in ci.sh.
-          pip-audit --skip-editable --ignore-vuln CVE-2025-3000 --ignore-vuln PYSEC-2026-3447
+          # Ignore list identical to ci.sh gate 4 and export_public.sh; reason in ci.sh.
+          pip-audit --skip-editable --ignore-vuln CVE-2025-3000 --ignore-vuln PYSEC-2026-3447 --ignore-vuln CVE-2026-145808 --ignore-vuln CVE-2026-137940

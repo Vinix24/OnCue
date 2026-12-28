@@ -14,11 +14,13 @@ For macOS (the stable, primary platform): the one-line install for everyone, a d
 ## Download the app (.dmg), for everyone
 
 1. Download `OnCue-<version>-arm64.dmg` from the [latest release page](https://github.com/Vinix24/OnCue/releases/latest). The `.sha256` file next to it lets you check the download with `shasum -a 256 -c`.
-2. Open the .dmg and drag **OnCue** to **Applications**. The app carries the floating recording bar (`Contents/Helpers/OnCue Bar.app`): it starts with the notetaker and quits with OnCue.
+2. Open the .dmg and drag **OnCue** to **Applications**. OnCue is one Mac app: its own windows (first start, library, settings and the recording bar) open inside it, with no browser tab. When the app started the server, quitting the app stops it, and it asks first while a recording is running.
 3. Open **OnCue** from Applications. macOS asks for the microphone and for system-audio recording: click Allow.
-4. The speech model downloads at the first start, so the first start takes a while. Then choose **Record and transcribe**.
+4. The speech model downloads at the first start, so the first start takes a while. Then OnCue opens on your library of recordings. Press **Record** to take notes. The **Live coach** button in that window switches the coach on and opens the coach screen; **Open coach screen** in the app menu leads back to it. **Start Call** on the coach screen starts a recording with the coach, or joins the running one. The coach screen's **Transcription** button switches the coach off and goes to the recorder page. Switching never restarts a recording.
 
-The app is signed and notarized by Apple. It keeps its data in `~/Library/Application Support/SalesCopilot`, separate from a one-line install in `~/OnCue`. If an OnCue already runs on port 8760, the app does not start a second one.
+The .dmg is the official Mac app: signed with a Developer ID and notarised by Apple. An earlier signed build was installed from Finder and used on a clean MacBook Air on 18 December 2026. The app keeps its data in `~/Library/Application Support/OnCue`, separate from a one-line install in `~/OnCue`. Used an earlier version? The old `SalesCopilot` data folder and the old `SALES_COPILOT_*` setting names are still picked up: the folder is moved to `OnCue` automatically on first start (if it cannot be moved, it keeps being used), and the old settings are still read. OnCue is one server on one port (8760, or `WS_HUB_PORT`): if an OnCue already runs, the app attaches to it and does not start a second one. Older versions used port 8780 for the notetaker; that port is gone, so use the library on 8760.
+
+**Open OnCue at login** is an explicit setting, off until you switch it on: **Settings > Appearance > Open OnCue at login** in the app. macOS may ask you to approve it in **System Settings > General > Login Items**. A start at login opens no window; open OnCue yourself to see the library. This is separate from the question "Record this call?" for automatic call detection (see [docs/FEATURES.md](docs/FEATURES.md)).
 
 ## One line in Terminal, the second route
 
@@ -43,7 +45,7 @@ Add `--dry-run` after the closing quote (`... )" bash --dry-run`) to see every s
 
 **Gatekeeper.** The one-line route has no Gatekeeper step. Nothing is downloaded through a browser, so macOS puts no quarantine mark on it. There is no "right-click > Open" and no "Open Anyway". The app is ad-hoc signed on your own Mac, not notarized by Apple.
 
-**First launch.** Open `~/Applications/OnCue.app` (or Launchpad). Choose **Record and transcribe** (**Opnemen en uitschrijven** on a Dutch install, `LANGUAGE=nl`). macOS asks for the microphone and for system-audio recording: click Allow. Press **REC**, and after **Stop** OnCue writes `transcript.md` into `~/OnCue/data/sessions/<time>/`. **Live coach** opens the dashboard instead.
+**First launch.** Open `~/Applications/OnCue.app` (or Launchpad). It starts the one OnCue server and opens the library in your browser at `http://127.0.0.1:8760/` (this route has no app shell; the browser is the window). macOS asks for the microphone and for system-audio recording: click Allow. Press **Record**, and after **Stop** OnCue writes `transcript.md` into `~/OnCue/data/sessions/<time>/`. The **Live coach** button switches the coach on and opens the coach screen. There is no mode question at start.
 
 **An AI assistant can do this for you.** Give it this prompt: `Install OnCue on my Mac. First read https://raw.githubusercontent.com/Vinix24/OnCue/main/docs/INSTALL_WITH_AI.md and follow those steps exactly. Tell me if I have to click something or type my password.` The guide it follows is [docs/INSTALL_WITH_AI.md](docs/INSTALL_WITH_AI.md).
 
@@ -58,20 +60,20 @@ Best for developers who want a clean, isolated install that stays out of the sys
 **Prerequisites:** `pipx` installed (`brew install pipx`)
 
 ```bash
-pipx install "git+https://github.com/Vinix24/OnCue.git#egg=live-sales-copilot[smart]"
-sales-copilot start
+pipx install "git+https://github.com/Vinix24/OnCue.git#egg=oncue[smart]"
+oncue start
 ```
 
-`sales-copilot start` launches the local hub and opens the dashboard in your default browser. It drives two UIs:
-- `dashboard/index.html` — private coaching UI, opened for you
-- `presentation/index.html` — Reveal.js deck to screen-share to your prospect (open this tab yourself and share it)
+`oncue start` (the same as `oncue`) starts the one OnCue server and opens the library in your default browser. The library is the home screen; from it you record, browse, import and download. The Live coach has two more pages on the same port:
+- `http://localhost:8760/dashboard` — private coaching UI (the **Live coach** button in the library switches the coach on and opens it)
+- `http://localhost:8760/presentation` — Reveal.js deck to screen-share to your prospect (open this tab yourself and share it)
 
 If the browser doesn't open, go to `http://localhost:8760` manually.
-To keep the browser from opening automatically, set `SALES_COPILOT_NO_BROWSER=1`.
+To keep the browser from opening automatically, set `ONCUE_NO_BROWSER=1`.
 
 **To update:**
 ```bash
-pipx reinstall live-sales-copilot
+pipx reinstall oncue
 ```
 
 Use `reinstall`, not `upgrade`. This install tracks the git branch, whose version
@@ -85,10 +87,10 @@ and writes them.
 
 **To uninstall:**
 ```bash
-pipx uninstall live-sales-copilot
+pipx uninstall oncue
 ```
 
-**Limitation:** the Whisper model download and AudioTee build happen on first `sales-copilot start`. The first run takes 3-5 minutes on a clean machine.
+**Limitation:** the Whisper model download and AudioTee build happen on first `oncue start`. The first run takes 3-5 minutes on a clean machine.
 
 ---
 
@@ -122,9 +124,9 @@ Nothing else is required. OnCue runs without an LLM and without editing `.env`. 
 Then open `~/Applications/OnCue.app`, or start from the terminal:
 
 ```bash
-.venv/bin/sales-copilot start
+.venv/bin/oncue start
 # or
-.venv/bin/python -m sales_copilot
+.venv/bin/python -m oncue
 ```
 
 ---
@@ -176,16 +178,25 @@ Full walkthrough with screenshots: [docs/BETA_TESTER_GUIDE.md](docs/BETA_TESTER_
 
 ## Windows
 
+Windows support is experimental; the Mac is the main platform. You install it with a script, [`scripts/install.ps1`](#developer-route-install-with-one-command). There is no official signed app.
+
 OnCue supports Windows via a WASAPI loopback capture path (no virtual-audio-device install needed, unlike the macOS BlackHole route).
 
 **Windows requirements:**
 - Windows 10 2004+ or Windows 11 (WASAPI loopback + per-process loopback API)
 - Python 3.11 to 3.14, 64-bit (3.13 verified working as of 2026-07-26). PyTorch, which the voice activity detection (Silero VAD) needs, published no Windows wheels for Python 3.15 when this was checked on 2026-10-22
 - A headset — WASAPI loopback captures the whole system-output endpoint, not a single app; speakers cause echo/self-capture (OnCue removes the other side's echo from the post-call transcript and report, but a headset still gives the cleanest audio; live talk-time and the live dashboard are not filtered)
+- The optional calendar names ("Use calendar for names") read a private ICS link with `icalendar` (BSD-2-Clause) and `recurring-ical-events` (LGPL-3.0-or-later). Both are in the `windows` extra, unmodified and separately installed; the installer ships their licence texts, and `THIRD_PARTY_LICENSES.md` lists them
 - Telephony (phone-relay) audio is confirmed recordable on Windows via Stereo Mix, but whether it reaches the render pipeline OnCue's WASAPI tap reads from is unconfirmed — Stereo Mix and WASAPI loopback tap different points in the audio stack and can diverge; you must also start the session manually, since automatic call detection is macOS-only; see **Telephony capture** under Known Windows caveats below
 - An NVIDIA GPU with 4+ GB VRAM if you want GPU-accelerated transcription (CPU-only transcription also works, see below)
 
-### Install with one command
+### Windows installer (not published yet)
+
+The repo can build a per-user installer (`packaging/windows/oncue.iss`, ADR-012). It is unsigned and no `.exe` is on the release page yet. Use the script below.
+
+### Developer route: install with one command
+
+This is the route for Windows. It runs from a clone or ZIP of the source and needs Python.
 
 Open a normal PowerShell window (not as administrator) in the OnCue folder you cloned or unzipped, and run:
 
@@ -198,7 +209,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
 The script runs these steps in order. Running it again resumes where it stopped.
 
 1. **Preflight, which changes nothing.** Windows version, CPU and cores, RAM, free disk space, Python 3.11 to 3.14 (64-bit), and whether pypi.org, github.com and huggingface.co answer. Run it on its own with `-PreflightOnly`. The script does not install Python. When Python is missing it prints the install command: `winget install -e --id Python.Python.3.13 --scope user` (no administrator rights needed), or the 64-bit installer from [python.org](https://www.python.org/downloads/windows/).
-2. **A virtual environment in `.venv`** with the pip extras in the order of the manual route below, including the `--only-binary` route for litellm. The package is installed editable (`-e`). OnCue then keeps its data in the project folder, where a plain install would write it to `%LOCALAPPDATA%\SalesCopilot`.
+2. **A virtual environment in `.venv`** with the pip extras in the order of the manual route below, including the `--only-binary` route for litellm. The package is installed editable (`-e`). OnCue then keeps its data in the project folder, where a plain install would write it to `%LOCALAPPDATA%\OnCue`.
 3. **Prebuilt whisper.cpp v1.9.1**, the CPU build `whisper-bin-x64.zip` from the [ggml-org releases](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.1). The release ships no checksum file. The script checks the download against the sha256 digest GitHub publishes for that asset, pinned in the script.
 4. **The model `large-v3-turbo-q8_0`** (874 MB), the value pick on CPU in [docs/BENCHMARKS.md](docs/BENCHMARKS.md). It is pinned to one revision of the Hugging Face repository and checked against its sha256.
 5. **A `.env`** from `.env.example` with the Windows defaults: `AUDIO_CAPTURE_METHOD` left empty (wasapi is picked automatically), `WHISPER_CPP_THREADS` set to the physical core count minus one (between 2 and 8), `LLM_PROVIDER=none`, and the whisper.cpp paths. An existing `.env` is never overwritten. When it points at files that do not exist, the script prints the lines to put in.
@@ -219,10 +230,10 @@ The script runs these steps in order. Running it again resumes where it stopped.
 **Start OnCue.** The installer prints this line with your folder filled in:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\you\OnCue'; .\.venv\Scripts\python.exe -m sales_copilot
+Set-Location -LiteralPath 'C:\Users\you\OnCue'; .\.venv\Scripts\python.exe -m oncue
 ```
 
-The browser opens the setup wizard. For a call, go to `http://localhost:8760/dashboard`. Stop OnCue with Ctrl+C in that PowerShell window.
+The browser opens the setup wizard. The library is at `http://localhost:8760/`; for a call with the Live coach, go to `http://localhost:8760/dashboard`. Stop OnCue with Ctrl+C in that PowerShell window.
 
 **Uninstall.**
 
@@ -234,9 +245,19 @@ It lists what it will remove and asks for confirmation first. It removes only wh
 
 **GPU.** The script installs the CPU build of whisper.cpp. For an NVIDIA GPU, follow the cuBLAS route under the manual install below and point `.env` at those binaries.
 
-**LLM provider.** Optional, as on macOS, and it builds on the full profile. Install the provider extra into the same environment, for example `.\.venv\Scripts\python.exe -m pip install -e ".[openai]" -c constraints.txt`, and set it in `.env` as described under [Add an LLM provider for pain-point detection](#add-an-llm-provider-for-pain-point-detection).
+**LLM provider.** Optional, as on macOS, and it builds on the full profile. Install the provider extra into the same environment, for example `.\.venv\Scripts\python.exe -m pip install -e ".[openai]" -c constraints.txt`, and set it in `.env` as described under [Add an LLM provider](#add-an-llm-provider-optional-summaries-and-suggestions).
 
 The installer's protocol is in [docs/WINDOWS_TESTPLAN.md](docs/WINDOWS_TESTPLAN.md).
+
+### Antivirus alert: IDP.Generic
+
+During the Windows test on 2026-12-06, Norton's behaviour protection blocked `scripts/install.ps1` with `IDP.Generic`, rated high risk. This is a heuristic alert on the unsigned install script run with PowerShell's `-ExecutionPolicy Bypass`, not a known threat. Avast and AVG use the same detection engine and detection name.
+
+1. Check that you downloaded the script from the [official OnCue GitHub repository](https://github.com/Vinix24/OnCue) or its [release page](https://github.com/Vinix24/OnCue/releases). Compare the published checksum where one exists.
+2. After checking that you have the genuine script, restore the file from your scanner's quarantine and allow that file.
+3. Run the installer again using the command above.
+
+OnCue reports these false positives to the vendors.
 
 ### Manual install (fallback)
 
@@ -248,7 +269,7 @@ Every `pip install` below carries `-c constraints.txt`. That file pins each pack
 pip install ".[windows]" -c constraints.txt
 ```
 
-That's enough to boot a capture-only run — talk-time tracking and live transcription, no pain-point detection. The orchestrator (`src/sales_copilot/__main__.py`) only imports the detector and reports modules from inside `_run_call()`, once a call actually enables them, so a plain `.[windows]` install never needs `litellm`, `instructor`, `semantic-router`, `sentence-transformers`, or `aiosqlite` just to start.
+That's enough to boot a capture-only run — talk-time tracking and live transcription, no pain-point detection. The orchestrator (`src/oncue/__main__.py`) only imports the detector and reports modules from inside `_run_call()`, once a call actually enables them, so a plain `.[windows]` install never needs `litellm`, `instructor`, `semantic-router`, `sentence-transformers`, or `aiosqlite` just to start.
 
 **Full install, with pain-point detection:**
 
@@ -293,7 +314,9 @@ With a GPU, model warm-up takes ~3 seconds (tested on an RTX 2050 4 GB, large-v3
 
 Use the non-CUDA binaries from the same v1.9.1 release instead of the cuBLAS zip. All other steps are identical — set the same env vars, pointing `WHISPER_CPP_BINARY` and `WHISPER_CPP_SERVER_BINARY` at the CPU-only executables. Transcription will be slower but needs no GPU.
 
-### Add an LLM provider for pain-point detection
+### Add an LLM provider (optional: summaries and suggestions)
+
+Pain-point detection needs no LLM: it runs on local embedding routers. A provider adds summaries and suggestions.
 
 ```bash
 pip install ".[openai]" -c constraints.txt
@@ -340,7 +363,7 @@ What Windows does *not* have, independent of the above: (1) automatic call detec
 
 **First-chunk whisper onset.** The very first partial transcription segment may be garbled before the model settles. This is cosmetic and clears within the first few seconds of a call.
 
-> **Supported.** The one-command installer was tested on Windows in October 2026. Earlier field tests are on record: physical hardware on 2026-07-26 (WASAPI loopback capture, 312/312 real-audio chunks; whisper.cpp GPU transcription on an RTX 2050 with cuBLAS; the full dashboard and transcript pipeline for a PC-app call, see [GitHub issue #148](https://github.com/Vinix24/OnCue/issues/148)) and a second field test on 2026-09-06/07 that led to the fixes in #223, #224 and #227.
+> **Preview.** The one-command installer was tested on Windows in October 2026. Earlier field tests are on record: physical hardware on 2026-07-26 (WASAPI loopback capture, 312/312 real-audio chunks; whisper.cpp GPU transcription on an RTX 2050 with cuBLAS; the full dashboard and transcript pipeline for a PC-app call, see [GitHub issue #148](https://github.com/Vinix24/OnCue/issues/148)) and a second field test on 2026-09-06/07 that led to the fixes in #223, #224 and #227.
 >
 > The limits that remain are the ones listed above: use a headset, start the session manually (automatic call detection is macOS-only), and telephony (phone-relay) audio is not confirmed to reach OnCue's WASAPI tap. Report what works and what does not, with your audio setup, on [GitHub Issues](https://github.com/Vinix24/OnCue/issues).
 
@@ -351,7 +374,7 @@ What Windows does *not* have, independent of the above: (1) automatic call detec
 An LLM is optional. `LLM_PROVIDER=none` is the default: the live cues (embedding detection and talk-time) run fully local and no transcript text is sent anywhere. With a provider set, OnCue also uses it for window classification, a rolling summary, live suggestions and the post-call report. Never audio. What is sent per task is listed in [docs/PRIVACY.md](docs/PRIVACY.md). Set `LLM_PROVIDER` in `.env`:
 
 | Tier | `LLM_PROVIDER` | Privacy |
-|---|---|---|---|
+|---|---|---|
 | No LLM (default) | `none` | Nothing is sent |
 | Local | `ollama` | Fully local |
 | Own cloud tenant | `azure`, `vertex` | Stays in your own governed tenant |
@@ -381,7 +404,7 @@ The start screen (the **Recordings** library page) has a **Check for updates** b
 
 **Path 1 (pipx):**
 ```bash
-pipx reinstall live-sales-copilot
+pipx reinstall oncue
 ```
 `pipx upgrade` short-circuits on an unchanged version number and then installs
 nothing at all — see [Path 1](#path-1-power-user-pipx) above.
@@ -406,7 +429,7 @@ missing (line `1b. Entrypoints`).
 
 ## Troubleshooting
 
-**"sales-copilot: command not found" after pipx install**
+**"oncue: command not found" after pipx install**
 
 Add pipx bin dir to your PATH:
 ```bash
@@ -422,9 +445,9 @@ macOS requires explicit permission. Go to **System Settings > Privacy & Security
 
 Confirm BlackHole 2ch is installed (`brew install --cask blackhole-2ch`) and the Multi-Output Device is set as your system output. See the BlackHole section above.
 
-**"No module named sales_copilot"**
+**"No module named oncue"**
 
-You are running the wrong Python. Use `.venv/bin/python` or `.venv/bin/sales-copilot`, not the system `python3`.
+You are running the wrong Python. Use `.venv/bin/python` or `.venv/bin/oncue`, not the system `python3`.
 
 **Pain points not detected during call**
 

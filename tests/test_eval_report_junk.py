@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.modules.reports.enrichment import ReportEnrichment
+from oncue.modules.reports.enrichment import ReportEnrichment
 from scripts import eval_report_junk as erj
 
 SECRET = "GEHEIMEKLANTNAAM"

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
 import stt_compare as sc  # noqa: E402
 
-from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
+from oncue.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
 from tests.conftest_replay import make_synthetic_wav  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -428,7 +428,7 @@ def test_main_returns_zero_when_no_sessions_found(tmp_path: Path, capsys: pytest
 
 # ---------------------------------------------------------------------------
 # Real session fixtures (skipped when data/sessions/ is absent -- always true in
-# CI and dispatch worktrees, see CLAUDE.md)
+# CI runs and isolated worktrees)
 # ---------------------------------------------------------------------------
 
 

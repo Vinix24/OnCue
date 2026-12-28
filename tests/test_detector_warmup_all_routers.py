@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.audio import blackhole as blackhole_module
-from sales_copilot.core import i18n
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.coaching import script_tracker as script_module
-from sales_copilot.modules.coaching.script_tracker import ScriptPoint, ScriptRouter
-from sales_copilot.modules.detector import __main__ as detector_main
-from sales_copilot.modules.detector import router as router_module
-from sales_copilot.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
+from oncue.audio import blackhole as blackhole_module
+from oncue.core import i18n
+from oncue.core.config import DetectorConfig
+from oncue.modules.coaching import script_tracker as script_module
+from oncue.modules.coaching.script_tracker import ScriptPoint, ScriptRouter
+from oncue.modules.detector import __main__ as detector_main
+from oncue.modules.detector import router as router_module
+from oncue.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
 
 CATALOGS = Path(__file__).resolve().parents[1] / "config" / "i18n"
 

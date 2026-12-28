@@ -16,11 +16,11 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.enrichment import ReportEnrichment
-from sales_copilot.modules.reports.generator import CallReport, TranscriptEntry
-from sales_copilot.modules.reports.junk import (
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports import generator
+from oncue.modules.reports.enrichment import ReportEnrichment
+from oncue.modules.reports.generator import CallReport, TranscriptEntry
+from oncue.modules.reports.junk import (
     JunkConfig,
     count_prospect_words,
     decide_junk,
@@ -223,7 +223,7 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> _Harness:
 
 def _model_says(monkeypatch: pytest.MonkeyPatch, enrichment: ReportEnrichment) -> None:
     async def _enrich(
-        session: Any, detector_config: Any = None, *, terms: Any = (), roles: Any = None
+        session: Any, detector_config: Any = None, *, terms: Any = (), roles: Any = None, recording_choice: Any = None
     ) -> ReportEnrichment:
         return enrichment
 
@@ -373,7 +373,7 @@ async def test_a_junk_call_is_still_archived_in_the_klantmap(
 def test_reports_written_before_the_junk_keys_still_load_and_deliver(
     reports_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sales_copilot.modules.reports import delivery
+    from oncue.modules.reports import delivery
 
     written = generator.write_report(_session(_CONVERSATION))
     data = json.loads(written.path.read_text(encoding="utf-8"))

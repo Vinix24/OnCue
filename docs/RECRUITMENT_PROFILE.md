@@ -43,7 +43,7 @@ Names are not caught by the regex filter. Use GLiNER NER as an additional layer 
 Set the environment variable `PRESET=recruitment` before the server starts:
 
 ```bash
-PRESET=recruitment .venv/bin/python -m sales_copilot
+PRESET=recruitment .venv/bin/python -m oncue
 ```
 
 Or via `.env`:
@@ -55,7 +55,7 @@ PRESET=recruitment
 Verification after start:
 
 ```python
-from sales_copilot.core.preset import load_preset
+from oncue.core.preset import load_preset
 p = load_preset("recruitment")
 print(p.ui_labels)        # {'prospect': 'kandidaat', 'self': 'consultant', ...}
 print(p.apply_pii_filter) # True

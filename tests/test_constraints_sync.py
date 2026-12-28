@@ -38,7 +38,7 @@ version = "4.5.6"
 source = { registry = "https://pypi.org/simple" }
 
 [[package]]
-name = "live-sales-copilot"
+name = "oncue"
 version = "1.0.0rc3"
 source = { editable = "." }
 """

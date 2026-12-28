@@ -7,9 +7,9 @@ import json
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.modules.transcriber.engine import PartialTranscriptEvent
-from sales_copilot.modules.transcriber.whisper_direct import DirectWhisperEngine
+from oncue.core.config import WebSocketConfig
+from oncue.modules.transcriber.engine import PartialTranscriptEvent
+from oncue.modules.transcriber.whisper_direct import DirectWhisperEngine
 
 
 def test_partial_transcript_event_to_dict() -> None:
@@ -106,7 +106,7 @@ async def test_engine_emits_partial_before_final(monkeypatch: pytest.MonkeyPatch
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -147,7 +147,7 @@ async def test_engine_partials_precede_final(monkeypatch: pytest.MonkeyPatch) ->
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -201,7 +201,7 @@ async def test_engine_partial_reset_between_utterances(monkeypatch: pytest.Monke
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))

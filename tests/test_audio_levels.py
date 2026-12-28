@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from sales_copilot.audio.levels import (
+from oncue.audio.levels import (
     SILENCE_FLOOR_DB,
     LevelTracker,
     render_meter_bar,

@@ -29,8 +29,8 @@ description: >
 prompt_prefix: "Nederlands zakelijk gesprek. Belangrijke termen:"
 
 terms:
-  # --- Productnamen die Whisper verhaspelt ---
-  # Persoonsnamen horen hier niet: zet ze in een eigen bestand via
+  # --- Product names Whisper mangles ---
+  # Personal names do not belong here: put them in a separate file via
   # WHISPER_VOCABULARY_CONFIG.
   - OnCue
   - copilot
@@ -77,7 +77,7 @@ terms:
   - business case
   - budgethouder
 
-  # --- Samengestelde termen uit operatie en finance ---
+  # --- Compound terms from operations and finance ---
   - ziekteverzuim
   - debiteurenbeheer
   - voorraadbeheer

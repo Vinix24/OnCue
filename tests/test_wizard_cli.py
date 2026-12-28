@@ -4,9 +4,9 @@ from unittest.mock import patch
 
 import pytest
 
-from sales_copilot.wizard.cli import get_steps, main, parse_args, run_wizard
-from sales_copilot.wizard.state import WizardState
-from sales_copilot.wizard.steps import StepResult, WizardStep
+from oncue.wizard.cli import get_steps, main, parse_args, run_wizard
+from oncue.wizard.state import WizardState
+from oncue.wizard.steps import StepResult, WizardStep
 
 
 def test_get_steps_returns_ordered_six_steps_for_free(free_feature_policy: object) -> None:
@@ -36,13 +36,13 @@ def test_run_wizard_skips_completed_steps_and_runs_doctor(monkeypatch: pytest.Mo
     def _counting_save(state, path=None):  # noqa: ANN001, ANN001
         save_count.append(1)
 
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", _counting_save)
+    monkeypatch.setattr("oncue.wizard.cli.save_state", _counting_save)
 
     state = WizardState(
         completed=["mic"],
         results={"mic": {"ok": True, "message": "mic ok", "details": {}}},
     )
-    monkeypatch.setattr("sales_copilot.wizard.cli.load_state", lambda path=None: state)
+    monkeypatch.setattr("oncue.wizard.cli.load_state", lambda path=None: state)
 
     fake_steps = [
         WizardStep(
@@ -64,7 +64,7 @@ def test_run_wizard_skips_completed_steps_and_runs_doctor(monkeypatch: pytest.Mo
     ]
 
     output = io.StringIO()
-    with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+    with patch("oncue.wizard.detectors.Path.exists", return_value=True):
         _state, results, all_ok = run_wizard(steps=fake_steps, state_path=state_path, file=output)
 
     assert all_ok is True
@@ -76,10 +76,10 @@ def test_run_wizard_skips_completed_steps_and_runs_doctor(monkeypatch: pytest.Mo
 
 def test_run_wizard_resume_without_result_is_incomplete(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
 
     state = WizardState(completed=["mic"], results={})
-    monkeypatch.setattr("sales_copilot.wizard.cli.load_state", lambda path=None: state)
+    monkeypatch.setattr("oncue.wizard.cli.load_state", lambda path=None: state)
 
     fake_steps = [
         WizardStep(
@@ -107,7 +107,7 @@ def test_run_wizard_resume_without_result_is_incomplete(monkeypatch: pytest.Monk
 
 def test_run_wizard_stops_on_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
 
     fake_steps = [
         WizardStep(
@@ -134,7 +134,7 @@ def test_run_wizard_stops_on_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: 
 
 def test_run_wizard_meter_proof_uses_injected_emitter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
 
     emitted: list[float] = []
 
@@ -167,7 +167,7 @@ def test_run_wizard_meter_proof_uses_injected_emitter(monkeypatch: pytest.Monkey
 
 def test_main_exits_zero_when_all_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
 
     fake_steps = [
         WizardStep(
@@ -182,16 +182,16 @@ def test_main_exits_zero_when_all_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         ),
     ]
 
-    monkeypatch.setattr("sales_copilot.wizard.cli.get_steps", lambda _=None: fake_steps)
+    monkeypatch.setattr("oncue.wizard.cli.get_steps", lambda _=None: fake_steps)
 
-    with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+    with patch("oncue.wizard.detectors.Path.exists", return_value=True):
         rc = main(["--state-path", str(state_path)])
     assert rc == 0
 
 
 def test_main_exits_one_when_failed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
-    monkeypatch.setattr("sales_copilot.wizard.cli.save_state", lambda state, path=None: None)
+    monkeypatch.setattr("oncue.wizard.cli.save_state", lambda state, path=None: None)
 
     fake_steps = [
         WizardStep(
@@ -201,7 +201,7 @@ def test_main_exits_one_when_failed(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         ),
     ]
 
-    monkeypatch.setattr("sales_copilot.wizard.cli.get_steps", lambda _=None: fake_steps)
+    monkeypatch.setattr("oncue.wizard.cli.get_steps", lambda _=None: fake_steps)
 
     rc = main(["--state-path", str(state_path)])
     assert rc == 1

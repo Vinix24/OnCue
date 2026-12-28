@@ -9,20 +9,26 @@ Subcommands (every external call goes through run(), the seam the tests replace)
         order and the codesign commands and signs nothing.
   dmg  <file.dmg> --identity NAME --profile NAME
         sign the .dmg, submit it with a notarytool keychain profile, wait, staple.
-        Any status other than Accepted fails and prints the notarytool log.
+        When the submit's wait times out but a submission id came back, keep polling
+        ``notarytool info`` until the status is final or ONCUE_NOTARY_MAX_WAIT
+        runs out. Accepted staples; Invalid or Rejected fails and prints the notarytool log.
   verify <OnCue.app> <file.dmg>
         codesign --verify --strict on the app, stapler validate and spctl on the .dmg,
         spctl --assess --type execute on the app inside the mounted .dmg.
 Exit code 0 only when every step passed.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 _MACHO_MAGICS = {
@@ -84,8 +90,12 @@ def _inside_nested_app(app: Path, path: Path) -> bool:
 
 def nested_apps(app: Path) -> list[Path]:
     """Nested .app bundles (the embedded recording bar), deepest first, without following symlinks."""
-    found = [Path(r) / d for r, dirs, _f in os.walk(app, followlinks=False) for d in dirs
-             if d.endswith(".app") and not (Path(r) / d).is_symlink()]
+    found = [
+        Path(r) / d
+        for r, dirs, _f in os.walk(app, followlinks=False)
+        for d in dirs
+        if d.endswith(".app") and not (Path(r) / d).is_symlink()
+    ]
     return sorted(found, key=lambda p: (-len(p.relative_to(app).parts), str(p)))
 
 
@@ -109,8 +119,12 @@ def macho_files(app: Path) -> list[Path]:
 
 def frameworks(app: Path) -> list[Path]:
     """The .framework bundles, deepest first, without following symlinks."""
-    found = [Path(r) / d for r, dirs, _f in os.walk(app, followlinks=False) for d in dirs
-             if d.endswith(".framework") and not (Path(r) / d).is_symlink()]
+    found = [
+        Path(r) / d
+        for r, dirs, _f in os.walk(app, followlinks=False)
+        for d in dirs
+        if d.endswith(".framework") and not (Path(r) / d).is_symlink()
+    ]
     return sorted(found, key=lambda p: (-len(p.relative_to(app).parts), str(p)))
 
 
@@ -127,9 +141,22 @@ def sign_app(app: Path, identity: str, entitlements: Path, runner=run) -> list[P
         raise SigningError("no signing identity")
     if not entitlements.is_file():
         raise SigningError(f"entitlements file missing: {entitlements}")
+    main = app / "Contents/MacOS/OnCue"
+    runtime = main.with_name("OnCue-runtime")
+    plist = app / "Contents/Info.plist"
+    info = plistlib.loads(plist.read_bytes()) if plist.exists() else {}
+    shell = runtime.exists() or info.get("LSMultipleInstancesProhibited") is True
+    shell_entitlements = Path(__file__).with_name("oncue-shell.entitlements") if shell else entitlements
+    if shell:
+        for executable in (main, runtime):
+            if not executable.is_file() or not os.access(executable, os.X_OK) or not is_executable(executable):
+                raise SigningError(f"missing executable Mach-O: {executable}")
+        if not shell_entitlements.is_file():
+            raise SigningError(f"entitlements file missing: {shell_entitlements}")
     order: list[Path] = []
     for f in macho_files(app):
-        _codesign(f, identity, entitlements if is_executable(f) else None, runner)
+        selected = shell_entitlements if f == main else entitlements
+        _codesign(f, identity, selected if is_executable(f) else None, runner)
         order.append(f)
     for fw in frameworks(app):
         _codesign(fw, identity, None, runner)
@@ -137,40 +164,151 @@ def sign_app(app: Path, identity: str, entitlements: Path, runner=run) -> list[P
     for nested in nested_apps(app):
         _codesign(nested, identity, None, runner)  # the bar reads a localhost port; it needs no entitlements
         order.append(nested)
-    _codesign(app, identity, entitlements, runner)
+    _codesign(app, identity, shell_entitlements, runner)
     order.append(app)
+    if shell:
+        for executable in (main, runtime):
+            _must(["codesign", "--verify", "--strict", str(executable)], runner)
     return order
 
 
-def notarize(dmg: Path, profile: str, runner=run, timeout: str | None = None) -> str:
-    """Submit and wait. Returns the submission id; raises unless the status is exactly Accepted."""
-    if not profile:
-        raise SigningError("SALES_COPILOT_NOTARY_PROFILE is not set (a notarytool keychain profile name)")
-    timeout = timeout or os.environ.get("SALES_COPILOT_NOTARY_TIMEOUT", "20m")
-    proc = runner(["xcrun", "notarytool", "submit", str(dmg), "--keychain-profile", profile,
-                   "--wait", "--timeout", timeout, "--output-format", "json"])
+_DURATION_UNITS = {"s": 1.0, "m": 60.0, "h": 3600.0}
+_FINAL_OK = "Accepted"
+_FINAL_FAILED = ("Invalid", "Rejected")
+_STILL_RUNNING = ("In Progress", "")
+
+
+def _env(suffix: str, default: str) -> tuple[str, str]:
+    """(name, value) of ONCUE_<suffix>, or of the pre-rebrand SALES_COPILOT_<suffix> when only that is filled."""
+    new, old = f"ONCUE_{suffix}", f"SALES_COPILOT_{suffix}"
+    if os.environ.get(new):
+        return new, os.environ[new]
+    if os.environ.get(old):
+        print(f"{old} is deprecated; use {new}", file=sys.stderr)
+        return old, os.environ[old]
+    return new, default
+
+
+def parse_duration(value: str, label: str = "duration") -> float:
+    """Seconds from a notarytool-style duration such as ``20m``, ``90m``, ``4h`` or ``300s``."""
+    text = str(value).strip()
+    unit = text[-1:].lower()
+    hint = "use a number followed by s, m or h (for example 4h or 90m)"
+    if unit not in _DURATION_UNITS:
+        raise SigningError(f"bad {label} {value!r}: {hint}")
+    try:
+        amount = float(text[:-1])
+    except ValueError:
+        raise SigningError(f"bad {label} {value!r}: {hint}") from None
+    if not math.isfinite(amount) or amount < 0:
+        raise SigningError(f"bad {label} {value!r}: must be a finite, non-negative amount")
+    return amount * _DURATION_UNITS[unit]
+
+
+def _elapsed_text(seconds: float) -> str:
+    hours, rest = divmod(int(seconds), 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}h{minutes:02d}m{secs:02d}s" if hours else f"{minutes}m{secs:02d}s"
+
+
+def _poll_seconds() -> float:
+    name, raw = _env("NOTARY_POLL_SECONDS", "300")
+    try:
+        seconds = float(raw)
+    except ValueError:
+        raise SigningError(f"bad {name} {raw!r}: use a number of seconds") from None
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise SigningError(f"bad {name} {raw!r}: must be a finite number greater than zero")
+    return seconds
+
+
+def _polled_status(proc: subprocess.CompletedProcess) -> str | None:
+    """The status from a notarytool info call, or None when the answer could not be read."""
     try:
         info = json.loads(proc.stdout or "")
-        sub_id, status = str(info["id"]), str(info["status"])
+        return str(info["status"])
     except (ValueError, KeyError, TypeError):
-        raise SigningError(f"notarytool gave no submission id and status ({proc.returncode}): "
-                           f"{(proc.stderr or proc.stdout or '').strip()}") from None
-    print(f"notarytool submission id: {sub_id}, status: {status}")
-    if status == "Accepted" and proc.returncode == 0:
-        return sub_id
-    if status == "In Progress":
-        raise SigningError(f"notarization of {sub_id} is still In Progress; not resubmitting. "
-                           f"Check later: xcrun notarytool info {sub_id} --keychain-profile {profile}")
+        return None
+
+
+def _fail_with_log(sub_id: str, status: str, profile: str, runner) -> None:
     log = runner(["xcrun", "notarytool", "log", sub_id, "--keychain-profile", profile])
     print((log.stdout or log.stderr or "").strip())
     raise SigningError(f"notarization of {sub_id} ended as {status!r}, not Accepted")
 
 
-def sign_and_notarize_dmg(dmg: Path, identity: str, profile: str, runner=run) -> str:
+def notarize(dmg: Path, profile: str, runner=run, timeout: str | None = None, sleep=time.sleep) -> str:
+    """Submit and wait, then poll until final. Returns the submission id; raises unless Accepted.
+
+    ``notarytool submit --wait`` gives up when its own timeout runs out and leaves the submission
+    In Progress (or reports no status at all). In that case the submission id is known, so keep
+    asking ``notarytool info`` until a final status or ONCUE_NOTARY_MAX_WAIT. ``sleep`` is
+    the seam the tests replace so no poll interval is actually waited.
+    """
+    if not profile:
+        raise SigningError("ONCUE_NOTARY_PROFILE is not set (a notarytool keychain profile name)")
+    timeout = timeout or _env("NOTARY_TIMEOUT", "20m")[1]
+    proc = runner(
+        [
+            "xcrun",
+            "notarytool",
+            "submit",
+            str(dmg),
+            "--keychain-profile",
+            profile,
+            "--wait",
+            "--timeout",
+            timeout,
+            "--output-format",
+            "json",
+        ]
+    )
+    try:
+        info = json.loads(proc.stdout or "")
+        sub_id, status = str(info["id"]), str(info["status"])
+    except (ValueError, KeyError, TypeError):
+        raise SigningError(
+            f"notarytool gave no submission id and status ({proc.returncode}): "
+            f"{(proc.stderr or proc.stdout or '').strip()}"
+        ) from None
+    print(f"notarytool submission id: {sub_id}, status: {status}")
+    if status == _FINAL_OK and proc.returncode == 0:
+        return sub_id
+    if status not in _STILL_RUNNING:
+        _fail_with_log(sub_id, status, profile, runner)
+    return _poll_until_final(sub_id, profile, runner, sleep)
+
+
+def _poll_until_final(sub_id: str, profile: str, runner, sleep) -> str:
+    """Poll ``notarytool info`` after a timed-out wait; returns the id only on Accepted."""
+    poll = _poll_seconds()
+    label, raw_wait = _env("NOTARY_MAX_WAIT", "4h")
+    max_wait = parse_duration(raw_wait, label)
+    info_cmd = ["xcrun", "notarytool", "info", sub_id, "--keychain-profile", profile, "--output-format", "json"]
+    waited = 0.0
+    while waited < max_wait:
+        step = min(poll, max_wait - waited)
+        sleep(step)
+        waited += step
+        info = runner(info_cmd)
+        status = _polled_status(info)
+        print(f"notarization {sub_id}: {status or 'status unreadable'} after {_elapsed_text(waited)}")
+        if status == _FINAL_OK and info.returncode == 0:
+            return sub_id
+        if status in _FINAL_FAILED:
+            _fail_with_log(sub_id, status, profile, runner)
+    raise SigningError(
+        f"notarization of {sub_id} was not final after {_elapsed_text(max_wait)} "
+        f"(ONCUE_NOTARY_MAX_WAIT); not resubmitting. "
+        f"Check later: xcrun notarytool info {sub_id} --keychain-profile {profile}"
+    )
+
+
+def sign_and_notarize_dmg(dmg: Path, identity: str, profile: str, runner=run, sleep=time.sleep) -> str:
     if not profile:  # refuse before anything is signed or uploaded
-        raise SigningError("SALES_COPILOT_NOTARY_PROFILE is not set (a notarytool keychain profile name)")
+        raise SigningError("ONCUE_NOTARY_PROFILE is not set (a notarytool keychain profile name)")
     _codesign(dmg, identity, None, runner)
-    sub_id = notarize(dmg, profile, runner)
+    sub_id = notarize(dmg, profile, runner, sleep=sleep)
     _must(["xcrun", "stapler", "staple", str(dmg)], runner)
     return sub_id
 
@@ -207,12 +345,17 @@ def verify(app: Path, dmg: Path, runner=run) -> None:
                 pass
     if failure is not None:
         if not detached:
-            print(f"WARNING: hdiutil detach {mount} failed ({detach.returncode}): "
-                  f"{(detach.stderr or detach.stdout or '').strip()}", file=sys.stderr)
+            print(
+                f"WARNING: hdiutil detach {mount} failed ({detach.returncode}): "
+                f"{(detach.stderr or detach.stdout or '').strip()}",
+                file=sys.stderr,
+            )
         raise failure
     if not detached:
-        raise SigningError(f"hdiutil detach {mount} failed ({detach.returncode}), the image is still mounted: "
-                           f"{(detach.stderr or detach.stdout or '').strip()}")
+        raise SigningError(
+            f"hdiutil detach {mount} failed ({detach.returncode}), the image is still mounted: "
+            f"{(detach.stderr or detach.stdout or '').strip()}"
+        )
 
 
 def _dry_run(cmd: list[str]) -> subprocess.CompletedProcess:

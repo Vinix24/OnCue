@@ -121,7 +121,7 @@ const loadPresets = async () => {
   } catch (error) {
     presets = [];
   }
-  await window.SalesCopilotI18n.ready;
+  await window.OnCueI18n.ready;
   renderPresets();
 };
 
@@ -202,11 +202,11 @@ const loadLlmModelOptions = async () => {
   } catch (error) {
     providers = null;
   }
-  await window.SalesCopilotI18n.ready;
+  await window.OnCueI18n.ready;
   renderLlmModelOptions(providers);
 };
 
-// klantmap-als-eenheid D2: "Server leidt af, dashboard kiest alleen" -- this picker is
+// Client-folder design: "the server derives, the dashboard only picks" -- this picker is
 // the only client-related control left in the setup menu. It replaces the old free-typed
 // "Prospect bedrijf" / "Industry" fields and the "Klantdossier" checkbox; /api/start-call
 // derives prospect_company, prospect_industry, call_terms and privacy from the picked
@@ -277,7 +277,7 @@ const loadClients = async () => {
   } catch (error) {
     payload = null;
   }
-  await window.SalesCopilotI18n.ready;
+  await window.OnCueI18n.ready;
   renderClientOptions(payload?.clients);
   renderCloudSyncWarning(payload?.cloud_sync_warning);
 };
@@ -415,9 +415,9 @@ const collectConfig = () => {
     prospect_source: setupSelectors.callMedium?.value || "blackhole",
     context_doc_ids: uploadedFiles.map((file) => file.id).filter(Boolean),
     uploads: uploadedFiles,
-    // "Server leidt af, dashboard kiest alleen" (klantmap-als-eenheid D2): the only
+    // "The server derives, the dashboard only picks": the only
     // client-related thing this dashboard sends is which client folder was picked (or
-    // null, "geen klant"). /api/start-call derives prospect_company, prospect_industry,
+    // null, no client). /api/start-call derives prospect_company, prospect_industry,
     // call_terms and privacy itself from that client's klant.yaml.
     client_slug: setupSelectors.clientSelect?.value || null,
   };
@@ -622,7 +622,17 @@ const sendStartCall = async (config) => {
     // Dutch `detail` naming the client and the provider tier that failed -- surface that
     // exact reason instead of the generic failure message.
     const payload = await safeJson(response);
-    throw new Error(payload?.detail || "Start call failed");
+    if (payload?.detail === "coach_settings_locked") {
+      throw new Error(window.t("setup.coach_settings_locked"));
+    }
+    // The start-call handler matches consent_required on the code itself.
+    const detail = payload?.detail;
+    if (detail === "consent_required") throw new Error(detail);
+    throw new Error(detail ? window.OnCueI18n.coachReason(detail) : "Start call failed");
+  }
+  const reason = (await safeJson(response))?.coach_reason;
+  if (reason) {
+    window.alert(window.t("autostart.coach_refused", { reason: window.OnCueI18n.coachReason(reason) }));
   }
 };
 
@@ -699,6 +709,10 @@ const initStartCall = () => {
     }
     try {
       await sendStartCall(config);
+      // The Yes belonged to this recording; the next start asks again.
+      if (typeof window.resetConsentState === "function") {
+        window.resetConsentState();
+      }
       // Go through window.showCallView: dashboard-shell.js wraps that property
       // to set body.in-call, which swaps the sidebar Start button for
       // "Stop & rapport". Calling the local binding skips the wrapper, leaving
@@ -755,7 +769,7 @@ initScreenToggle();
 initDropzone();
 initFieldListeners();
 initStartCall();
-window.SalesCopilotI18n.ready.then(() => {
+window.OnCueI18n.ready.then(() => {
   if (uploadedFiles.length) {
     renderFileList();
   }

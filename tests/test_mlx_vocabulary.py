@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
+from oncue.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
 
 
 def _inject_fake_mlx_whisper(monkeypatch: pytest.MonkeyPatch, result: dict[str, Any]) -> dict:
@@ -48,3 +48,9 @@ def test_mlx_backend_omits_initial_prompt_when_none(monkeypatch: pytest.MonkeyPa
     backend._transcribe_sync(audio=None)  # noqa: SLF001
 
     assert "initial_prompt" not in captured["kwargs"]
+
+
+def test_auto_language_uses_backend_detection(monkeypatch):
+    captured = _inject_fake_mlx_whisper(monkeypatch, {"text": "test"})
+    MlxWhisperBackend(language="auto")._transcribe_sync(audio=None)
+    assert captured["kwargs"]["language"] is None

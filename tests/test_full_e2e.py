@@ -11,19 +11,19 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import DetectorConfig, SlidesConfig, TalkTimeConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import PainPointRouter
-from sales_copilot.modules.reports import generator as report_generator
-from sales_copilot.modules.reports.__main__ import _build_generator_session
-from sales_copilot.modules.reports.session import SessionTracker
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB
-from sales_copilot.modules.talk_time.publisher import TalkTimePublisher
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
-from sales_copilot.websocket import hub
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import DetectorConfig, SlidesConfig, TalkTimeConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import PainPointRouter
+from oncue.modules.reports import generator as report_generator
+from oncue.modules.reports.__main__ import _build_generator_session
+from oncue.modules.reports.session import SessionTracker
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB
+from oncue.modules.talk_time.publisher import TalkTimePublisher
+from oncue.modules.talk_time.tracker import TalkTimeTracker
+from oncue.websocket import hub
 from tests.ws_helpers import ws_url
 
 
@@ -126,6 +126,7 @@ async def test_full_system_e2e(running_hub: int, tmp_path: Path, pro_feature_pol
         confidence_threshold_low=0.0,
         debounce_seconds=45,
         only_classify_prospect=True,
+        call_language="nl",
     )
     router = PainPointRouter(detector_config)
     router.classify("warmup")
@@ -213,24 +214,18 @@ async def test_full_system_e2e(running_hub: int, tmp_path: Path, pro_feature_pol
                     )
                 )
 
-                pain_payload = json.loads(
-                    await asyncio.wait_for(pain_points_client.recv(), timeout=1.0)
-                )
+                pain_payload = json.loads(await asyncio.wait_for(pain_points_client.recv(), timeout=1.0))
                 latency = time.perf_counter() - start
                 # Latency is recorded informationally only. A single round-trip
                 # sample is too noisy under CI load for a hard threshold; the
                 # functional gate is the wait_for(timeout=1.0) above, which fails
                 # the test if the pain_point never arrives.
-                logging.getLogger(__name__).info(
-                    "full_system_e2e transcript->pain_point latency: %.3fs", latency
-                )
+                logging.getLogger(__name__).info("full_system_e2e transcript->pain_point latency: %.3fs", latency)
 
                 assert pain_payload["category"] == "offerteproces"
                 assert pain_payload["case_id"] == "case-017"
 
-                slide_payload = json.loads(
-                    await asyncio.wait_for(slide_control_client.recv(), timeout=1.0)
-                )
+                slide_payload = json.loads(await asyncio.wait_for(slide_control_client.recv(), timeout=1.0))
                 assert slide_payload == {"action": "navigate_to_case", "slide_id": "case-017"}
 
                 await asyncio.sleep(0.2)

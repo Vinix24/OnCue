@@ -1,6 +1,6 @@
 import numpy as np
 
-from sales_copilot.modules.transcriber.chunker import AudioChunker
+from oncue.modules.transcriber.chunker import AudioChunker
 
 
 def _frames(samples: int) -> np.ndarray:

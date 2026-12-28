@@ -5,8 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.window_classifier import (
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.window_classifier import (
     PHASE_FOCUS,
     WindowAnalysis,
     WindowClassifier,

@@ -1,15 +1,23 @@
 # Configuration Panel
 
-The dashboard setup screen is the primary way to configure a call before starting modules.
-It drives the `start_call` payload sent to the WebSocket hub and overrides `.env` defaults
-for a single session.
+OnCue is one server on one port (`WS_HUB_PORT`, default 8760). The library and the recorder
+read `.env` and use the `notetaker` preset; they have no setup screen. When Live coach is switched
+on, the dashboard setup screen is the way to configure a call before starting modules. It drives
+the `start_call` payload sent to the WebSocket hub and overrides `.env` defaults for a single
+session. Which model each setting
+selects is in [MODELS.md](MODELS.md).
 
 ## Setup Screen Overview
 
 - **Screen mode**: Single (one display) or Dual (dashboard + presentation).
 - **Module toggles**: Enable or disable individual modules per call.
-- **LLM settings**: Provider and model for pain point confirmation.
-- **Prospect details**: Company and industry for report context.
+- **Domain preset**: `preset_name`, the call-type preset (see Presets below).
+- **LLM settings**: Provider and model. The pick overrides the conversation's `LLM_PROVIDER` and
+  `LLM_MODEL`, so it applies to every task without its own `<TASK>_LLM_*` value.
+- **Transcript backend**: whisper.cpp, MLX Whisper or Groq (cloud), for this call.
+- **Call medium**: video call or phone; sets `prospect_source`.
+- **Client**: a client folder (`/api/v1/clients`). Company and industry come from its `klant.yaml`.
+- **Show my own transcript live**: `transcribe_self_live`.
 - **Context docs**: Upload files to add extra sales context for detection and reporting.
 
 ## Module Toggles
@@ -28,8 +36,8 @@ the default). A disabled `pain_points` additionally produces a warning, because 
 without detection is a copilot that cannot do its main job.
 
 `pain_points` is the AI-detection master switch: it gates pain points, objections,
-buying signals and suggestions in one. Two shipped presets set it to `false` on purpose
-(`discovery`, `coaching_only`). The dashboard writes the module checkboxes from a
+buying signals and suggestions in one. Three shipped presets set it to `false` on purpose
+(`discovery`, `coaching_only`, `notetaker`). The dashboard writes the module checkboxes from a
 preset only once on a fresh browser with no stored config; a deliberate preset click or
 a restored session always wins, and a call with detection off carries a standing
 indicator in the UI. Before 2026-09-05 the first preset was re-applied on every page
@@ -44,6 +52,8 @@ and broadcasts it to module processes (and the dashboard itself) on `/ws/config`
 {
   "type": "start_call",
   "config": {
+    "preset_name": "sales",
+    "install_code": "",
     "screen_mode": "dual",
     "modules": {
       "talk_time": true,
@@ -56,14 +66,24 @@ and broadcasts it to module processes (and the dashboard itself) on `/ws/config`
       "provider": "openrouter",
       "model": "anthropic/claude-haiku-4.5"
     },
-    "prospect": {
-      "company": "Acme BV",
-      "industry": "SaaS"
+    "transcript": {
+      "backend": "whisper.cpp",
+      "transcribe_self_live": false
     },
-    "uploads": ["/path/to/context.pdf"]
+    "prospect_source": "blackhole",
+    "context_doc_ids": [],
+    "uploads": [],
+    "client_slug": null
   }
 }
 ```
+
+The dashboard also sends `ui_labels` (when the call preset sets labels) and `consent` (when
+recording consent was given). There is no `prospect` object: the hub derives company, industry,
+call terms and the privacy ceiling from the picked client's `klant.yaml`. `prospect_source` is
+`blackhole` (the historical name for the system mix) or `audiotee_call` (phone). The model in the
+example is the code default when a provider is set without `LLM_MODEL`; the provider itself
+defaults to `none`.
 
 To end a session, the dashboard `POST`s to `/api/end-call`; the hub broadcasts on `/ws/config`:
 
@@ -78,7 +98,7 @@ They map into the same configuration fields as the setup screen.
 
 ## Uploads
 
-Context documents are uploaded via `/upload` and passed in `config.uploads`.
+Context documents are uploaded via `/upload` and passed in `config.uploads` and `config.context_doc_ids`.
 These files are appended to the LLM confirmation prompt and the report context.
 
 ## Client-specific terms (`klant.yaml`)
@@ -116,8 +136,8 @@ transcriber log at DEBUG only.
 
 `termen` is validated (max 200 entries, 64 characters each) and passed
 through to the transcriber as `config.call_terms` on session start -- see
-`src/sales_copilot/core/klant_config.py` for the schema and
-`src/sales_copilot/websocket/hub_core.py` for where it's added to the
+`src/oncue/core/klant_config.py` for the schema and
+`src/oncue/websocket/hub_core.py` for where it's added to the
 outgoing config.
 
 ## Post-call term list (`termenlijst.yaml`)
@@ -127,7 +147,7 @@ was meant while speech recognition wrote an ordinary word or a name that looks
 or sounds alike (`ROI` written as the first name `Roy`, `Teamleader` written as
 `Team Leader`). This is its own task, `report_terms` (`REPORT_TERMS_LLM_*`),
 that rides along in the one report call as long as it resolves to the same
-provider and model as `report`; see `src/sales_copilot/modules/reports/term_corrections.py`.
+provider and model as `report`; see `src/oncue/modules/reports/term_corrections.py`.
 
 The term list for that step merges three sources, in this order, without
 duplicates:
@@ -193,8 +213,73 @@ should be at least 90. Both recorders read the `RECORDER_AUTOSTOP_*` settings fr
   microphone's room noise after the hang-up stays under -38 (99th percentile) and the system track
   after the call is digital silence. The longest quiet stretch inside a call was about 2 minutes
   on the microphone, but never on both tracks at once for as long as the window.
+
+### Silence is not transcribed
+
+After a recording, a track whose peak level stays below `TRANSCRIBE_SILENT_TRACK_PEAK_DBFS`
+(default -60 dBFS) is not sent to the transcription backend, because a speech model can invent a
+sentence on silence. This covers a solo recording, or a call where the other side never made a
+sound. When every track is silent there is no transcript. An invalid or positive value falls back
+to -60 with a warning. Live transcription is not affected.
+
+A track with speech can still have long quiet stretches. On the other side's track (`prospect` or
+`system`), a transcribed segment is dropped when no 100 ms chunk between its start and end reaches
+`RECORDER_AUTOSTOP_PROSPECT_DB`. The microphone track and tracks with any other name keep every
+segment, because soft speech of your own can stay below the microphone's quiet level. A segment
+that cannot be measured is kept, and so is every segment when the level is invalid or positive
+(with a warning). The log names the number of dropped segments per filtered track.
+
+### "Is the call over?" when only the other side goes quiet
+
+When the other side's track has been quiet for `RECORDER_PROSPECT_QUIET_ASK_SECONDS` (default 180)
+while the microphone still carries sound, as in a room conversation after the meeting ended, every
+recording (with or without Live coach) asks "Is the call over?". It uses the same answer window and
+stop-on-no-answer as the keep-recording question. `0` switches it off.
+
+- It arms only after the other side was heard once, and not while paused. It asks whatever the capture state: a finished call with the window left open shows up as a lost capture, and that is the case it exists for.
+- Any sound from the other side restarts the clock and closes a pending question.
+- After "keep" it asks again only after another full quiet window.
+- When both tracks are quiet the auto-stop and the Live coach question own it.
 - A stop by silence is visible: the recorder page and the bar show "stopped after N s of silence",
   `metadata.json` gets an `auto_stop` entry, and the transcript ends with a line at the stop point.
+
+## Notetaker audio and retention
+
+The notetaker (the **Record** button of the library and the bar) writes `prospect.wav` and `self.wav` into
+`data/sessions/<timestamp>/`. Both WAV files and the session folder are owner-only
+(0600 and 0700), also when start-up recovery rebuilds a WAV header.
+
+- `NOTETAKER_KEEP_AUDIO=true` (default) keeps both WAV files after transcription.
+- `NOTETAKER_KEEP_AUDIO=false` deletes them only after `transcript.md` has been written
+  successfully. A failed or still-pending transcription keeps the audio; `metadata.json`
+  then records `audio_removed` and `audio_removed_at`, and the library shows "audio removed
+  after transcription". This setting is independent of `RECORD_AUDIO`, which governs the
+  live copilot route.
+- `NOTETAKER_AUTOSTART=false` (default) keeps the automatic-start question off. On macOS
+  14.2+, `true` makes the idle notetaker ask when a listed call app uses the microphone for
+  about two seconds. Nothing records without Yes; off until the acceptance run on a real Mac
+  (ADR-005 point 9). Other platforms ignore it with one log line.
+- `AUTOSTART_NAME_FROM_BROWSER_TITLE=false` (default) keeps the browser prompt named after the
+  browser. `true` names it after the meeting service in the front tab's title (Automation
+  permission); it only names the prompt and never decides whether one is asked.
+- `CALENDAR_CONTEXT_ENABLED=false` (default; a broken value stays off) lets the Mac shell post the next call
+  items to `POST /api/context/calendar` when `true`; held in memory only, cleared when turned off. A new
+  recording is named after the matching call item (read once, at the start); a later rename wins.
+- `CALENDAR_ICS_URL=` (Windows only; empty by default) is the private ICS link of your calendar (Outlook "publish calendar", Google "secret address in iCal format"). Treat it as a password: whoever has it reads the whole calendar. It is set in the Recording tab (the field never shows it again; Save stores it, Remove clears it) and stored in `.env` inside your own profile (the app-support folder of the packaged app), never logged, and is fetched (https only, every 5 minutes) only while "Use calendar for names" is on. A new recording is then named after the matching call (a call link of Teams, Google Meet, Zoom or Proton Meet in the location, description or URL; start within 10 minutes of the recording). Only title, start, end and call service are kept in memory; removing or replacing the link drops them at once.
+- `DATA_RETENTION_DAYS` (default `0`, off) also removes whole notetaker session folders
+  older than the window. A folder that is still recording (`.recording`) or pending
+  transcription (`.transcribe-pending`) is never removed. `scripts/retention_purge.py`
+  and `scripts/purge_session.py` apply the same rule.
+- Trashed notetaker recordings are permanently deleted at the earlier of 30 days
+  after trashing and their start time plus the effective retention days. A linked
+  client's `klant.yaml` `bewaren_dagen` overrides `DATA_RETENTION_DAYS`, including
+  `0` (no recording deadline). Without a readable start time, only the 30-day
+  limit applies. A missing or unreadable deletion marker keeps the item in trash.
+  Restoring before expiry preserves the recording; dry runs delete nothing.
+  Enabled cron retention and `purge_session.py --before-date` run the same trash
+  sweep as the app; only that sweep deletes trashed items. A failed bulk session is
+  logged with its ID, counted as `failed_sessions` and keeps its folder for a retry;
+  both CLIs continue with other sessions and exit non-zero if any session failed.
 
 ## Tap warnings in the notetaker
 
@@ -211,13 +296,24 @@ and recorded in `tap_events` of `metadata.json`, and clears at the first real sy
 
 ## Model pick, report wording and word lists
 
-An empty model pick in the dashboard ("Select a model") sends no override: `LLM_PROVIDER` and
-`LLM_MODEL` from `.env` stay in force, and so does the code default when `.env` sets nothing.
+An empty model pick in the dashboard ("Select a model") sends no override: the default AI service
+(`LLM_PROVIDER`, `LLM_MODEL`) stays in force, and so does the code default when no service is the default.
+
+## AI services
+
+AI services live in `ai_services.json` next to `.env` and are managed in the AI tab of the settings
+window: several services, each with its own key, plus an optional custom OpenAI-compatible service. One
+service is the default, or none. `LLM_PROVIDER`, `LLM_MODEL` and the provider keys in `.env` are written
+from that register (the default service); editing them by hand is put back at the next start.
+Per-task variables (`<TASK>_LLM_PROVIDER`) still work and win over the default, but not over a
+recording's explicit choice: the service (or "None") chosen when a recording starts handles its summaries
+and its report. The live help during the conversation follows the default and the per-task variables.
 
 The report prompt speaks of a seller and a prospect only for a call on the `sales` domain preset
 without call-preset labels. The `notetaker` preset and any call without a sales preset get a
 neutral prompt that names the two speakers by the preset's `ui_labels` (neutral by language when
-it names none) and tells the model to write the summary in `CALL_LANGUAGE`.
+it names none) and tells the model to write the summary in the call language (`CALL_LANGUAGE`
+when chosen, else `DEFAULT_CALL_LANGUAGE`).
 
 `config/transcription_vocabulary.yaml` and `config/transcript_normalization.yaml` are found the
 way the rest of the app finds its files, whatever the working directory: a copy in the app
@@ -251,14 +347,19 @@ words and phrases the correction changed (case-insensitive, word level), ranked 
 ## One model per task
 
 Every LLM task has its own provider, model, timeout and output limit. A task
-without its own value falls back to the global `LLM_PROVIDER`, `LLM_MODEL` and
-`LLM_TIMEOUT_MS`; `report_terms` falls back to `report` first. `LLM_PROVIDER` defaults to `none` in the code as well as in `.env.example`: without a `.env` no model is configured, no client is built and nothing is sent. A provider of `none` counts as local for a `klant.yaml` privacy ceiling. A client's
+without its own value falls back to the default AI service (`LLM_PROVIDER`, `LLM_MODEL`, written from the
+register, see "AI services") and `LLM_TIMEOUT_MS`; `report_terms` falls back to `report` first. `LLM_PROVIDER` defaults to `none` in the code as well as in `.env.example`: without a `.env` no model is configured, no client is built and nothing is sent. A provider of `none` counts as local for a `klant.yaml` privacy ceiling. A client's
 `klant.yaml` privacy ceiling applies to every LLM task, and a task whose provider
 is above it is refused. The ceiling covers the transcription backend too:
 `WHISPER_BACKEND=groq`, whisper.cpp on a non-loopback `WHISPER_CPP_SERVER_HOST` and an
 unknown backend count as `public`, so a `local` or `tenant` ceiling refuses them at start-call.
 A provider other than the global one needs its own
-`<TASK>_LLM_MODEL`. Defaults live in `src/sales_copilot/core/llm_routing.py`.
+`<TASK>_LLM_MODEL`. Timeout and output-limit defaults live in `src/oncue/core/llm_routing.py`;
+the default model is in `DetectorConfig` (`core/config.py`) and the models offered in setup are in
+`config/llm_models.yaml`. Not every task runs in every call: `phase` needs `AUTO_PHASE_DETECTION`,
+`insight` needs `INSIGHT_ENABLED` plus the deep-insights entitlement, `report` and `report_terms`
+run after the call. [MODELS.md](MODELS.md) has the full rule. ADR-009 proposes a profile-to-task
+matrix but its status is Proposed: it is not built.
 
 | Task | Does | Keys |
 |---|---|---|
@@ -276,22 +377,61 @@ A provider other than the global one needs its own
 When `report` and `report_terms` resolve to the same provider and model, the
 report stays one call. When they differ, the report step makes two calls, and
 the term correction only runs when the call has candidate terms. A failing or
-refused part never costs the other. The measured recommendation (Sonnet 5.5 for
+refused part never costs the other. The measured recommendation (Sonnet 5 for
 `report_terms`, a faster model for `report`) is in `.env.example`.
 
 ### OpenRouter fallback models
 
 For tasks on `openrouter`, `<TASK>_LLM_FALLBACK_MODELS` (`INSIGHT_LLM_FALLBACK_MODELS` for
 `insight`) or the global `LLM_FALLBACK_MODELS` lists models to try, comma-separated and empty
-by default. The task's list wins; `report_terms` reads `REPORT_LLM_FALLBACK_MODELS` first.
-With a list set, the SDK does not retry a failing model and the `LLM_TIMEOUT_MS` budget is split equally over the attempts (the overall live cap is unchanged); without a list nothing changes.
+by default. The task's list wins; `report_terms` reads `REPORT_TERMS_LLM_FALLBACK_MODELS` first, then
+`REPORT_LLM_FALLBACK_MODELS`, then the global list.
+With a list set, the SDK does not retry a failing model and the task's resolved timeout (`LLM_TIMEOUT_MS` for live tasks, 30 s for `summary`, 300 s for `report`) is split equally over the attempts (the overall cap is unchanged); without a list nothing changes.
 A 5xx, 429, timeout or connection error sends the same request to the next model; any other
 4xx does not fall back. A stream falls back only before its first chunk. When every model fails,
 the last error surfaces. Each attempt passes the privacy ceiling, each switch is logged as a
 warning, and other providers ignore the list. OpenRouter's `models` / `allow_fallbacks` fields are not sent.
 
+## Transcription, detection, language and ports
+
+Defaults as in `src/oncue/core/config.py`; `.env.example` carries the commented copies.
+What each choice means and where it is measured: [MODELS.md](MODELS.md).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `WHISPER_BACKEND` | `whisper.cpp` | `whisper.cpp`, `mlx-whisper` (experimental), `parakeet`, `groq` (cloud) |
+| `WHISPER_MODEL` | `large-v3-turbo` | One alias: `tiny`, `base`, `medium`, `large-v3-turbo`, `large-v3-turbo-q8_0`, `large-v3`. An unknown alias fails at start. mlx also takes an `owner/name` repo id |
+| `WHISPER_MODEL_SOURCE` | `installer` in `.env.example` | Who wrote `WHISPER_MODEL`: `installer`, `speed_check` or `user`. The setup speed check only replaces a value it or the installer wrote; a hand-set model is kept |
+| `WHISPER_CPP_MODEL_PATH` | the ggml file of the alias | Explicit model file; the way to use a model with no alias (`large-v3-turbo-q5_0`, `medium-q8_0`, `small-q8_0`) or your own file. Unless explicitly set, packaged apps use their platform model in user data and do not consult `WHISPER_MODEL` |
+| `WHISPER_CPP_SERVER_ENABLED` | `true` | Resident `whisper-server`; `false` runs `whisper-cli` per chunk |
+| `WHISPER_CPP_THREADS` | `4` | CPU threads |
+| `TRANSCRIPTION_ENGINE` | `direct` | `direct` or `whisper.cpp` (forces that backend live) |
+| `WHISPER_EAGER_WARMUP` | `false` | Load the model at start instead of on first audio |
+| `WHISPER_MIN_SEGMENT_SECONDS`, `WHISPER_MAX_BUFFER_SECONDS`, `WHISPER_MAX_BUFFER_HARD_SECONDS` | 1.2, 4.0, 7.0 | VAD-based segment length |
+| `ONCUE_MODEL_URL`, `ONCUE_MODEL_SHA256` | Hugging Face ggml URL, pinned hash | First-start download of the packaged app; a custom URL needs its own hash |
+| `EMBEDDING_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | One embedding model for every detection router |
+| `CONFIDENCE_THRESHOLD_HIGH`, `CONFIDENCE_THRESHOLD_LOW` | 0.85, 0.50 | At or above HIGH: emit; below LOW: drop; between: LLM confirm |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_TIMEOUT_MS` | `none`, code fallback `anthropic/claude-haiku-4.5`, 7000 | Default AI service (written from `ai_services.json`) and timeout; see "AI services" and "One model per task" |
+| `LANGUAGE` | `en` | UI language (`en`, `nl`) |
+| `CALL_LANGUAGE` | unset | Spoken language you chose for your calls (`en`, `nl`, `de`), for live transcription and detection routes. Counts only with `CALL_LANGUAGE_SOURCE=user`, which Settings writes; an unmarked or app-written value is no choice. The app language never sets it. After a call, the notetaker uses this choice (or `WHISPER_LANGUAGE`) for every track. Without one it detects one language per recording (whisper.cpp only): up to five 30 s samples with sound from your microphone track, or from the other track when the microphone is silent, by majority. A tie, a failure, a language other than `en`, `nl` or `de`, or another transcription backend (mlx, Groq) gives `DEFAULT_CALL_LANGUAGE` (default `nl`) |
+| `DEFAULT_CALL_LANGUAGE` | `nl` | Live call language, and the language of the report and summary, while you made no choice (`en`, `nl`, `de`; any other value means `nl`) |
+| `WHISPER_LANGUAGE` | follows `CALL_LANGUAGE` | Override for the transcriber only |
+| `WS_HUB_PORT` | `8760` | The one server: library, notetaker, Live coach, API and WebSocket |
+| `WS_HUB_HOST` | `127.0.0.1` | Address the one server binds to |
+| `BAR_HOTKEY` | the bar's default, `ctrl+option+r` | Recording-bar hotkey, read by the server when it supervises the bar (source and tarball installs) |
+| `ONCUE_NO_BROWSER` | unset | Truthy: `python -m oncue` does not open the library in the browser (the Mac app shell and the launcher set it) |
+| `NOTETAKER_IMPORT_MAX_BYTES` | `2147483648` | Largest audio file the library imports (wav, mp3, m4a) |
+| `NOTETAKER_TRANSCRIPT_IMPORT_MAX_BYTES` | `20971520` | Largest transcript file the library imports |
+| `IMPORT_CONVERT_TIMEOUT_S` | `900` | Seconds one mp3 or m4a import may take to convert (macOS `afconvert`) |
+
+There is one server and one port. `RECORDER_PORT` (8780) and `ONCUE_SWITCH_TIMEOUT_S` are no longer read.
+Login startup is not an `.env` setting: in the Mac app it is **Settings > Appearance > Open OnCue at login**. `DIARIZATION_BACKEND`, `WHISPER_CPP_CHUNK_MS`, `MIN_SPEAKERS`,
+`MAX_SPEAKERS` and `OLLAMA_MODEL` were removed: nothing reads them. `DIARIZATION_MIN_SPEAKERS` and
+`DIARIZATION_MAX_SPEAKERS` are the live diarization bounds and do apply.
+
 ## Related References
 
+- [MODELS.md](MODELS.md) for the model behind each setting
 - `.env.example` for global defaults
 - `docs/TTD.md` section 7 for WebSocket schemas
 - `dashboard/js/setup.js` for config payload construction

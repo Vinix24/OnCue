@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sales_copilot.wizard.state import WizardState, load_state, save_state
+from oncue.wizard.state import WizardState, load_state, save_state
 
 
 def test_fresh_state_is_empty() -> None:

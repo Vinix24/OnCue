@@ -5,13 +5,13 @@ from logging.handlers import RotatingFileHandler
 
 import pytest
 
-from sales_copilot.core.logging import _parse_log_level, configure_logging
+from oncue.core.logging import _parse_log_level, configure_logging
 
 
-def _cleanup_sales_copilot_handlers() -> None:
+def _cleanup_oncue_handlers() -> None:
     root_logger = logging.getLogger()
     for handler in list(root_logger.handlers):
-        if getattr(handler, "_sales_copilot_handler", False):
+        if getattr(handler, "_oncue_handler", False):
             root_logger.removeHandler(handler)
             handler.close()
 
@@ -32,13 +32,13 @@ def test_configure_logging_writes_to_rotating_file_and_stdout(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
 ) -> None:
-    _cleanup_sales_copilot_handlers()
+    _cleanup_oncue_handlers()
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
 
     log_path = configure_logging(log_dir=tmp_path)
 
     root_logger = logging.getLogger()
-    handlers = [handler for handler in root_logger.handlers if getattr(handler, "_sales_copilot_handler", False)]
+    handlers = [handler for handler in root_logger.handlers if getattr(handler, "_oncue_handler", False)]
     assert root_logger.level == logging.DEBUG
     assert len(handlers) == 2
     assert any(isinstance(handler, logging.StreamHandler) for handler in handlers)
@@ -48,26 +48,26 @@ def test_configure_logging_writes_to_rotating_file_and_stdout(
     assert file_handlers[0].maxBytes == 10 * 1024 * 1024
     assert file_handlers[0].backupCount == 5
 
-    logging.getLogger("sales_copilot.test").info("structured logging works")
+    logging.getLogger("oncue.test").info("structured logging works")
     for handler in handlers:
         handler.flush()
 
     assert log_path.read_text(encoding="utf-8").strip()
     assert "structured logging works" in log_path.read_text(encoding="utf-8")
-    _cleanup_sales_copilot_handlers()
+    _cleanup_oncue_handlers()
 
 
-def test_configure_logging_replaces_previous_sales_copilot_handlers(
+def test_configure_logging_replaces_previous_oncue_handlers(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
 ) -> None:
-    _cleanup_sales_copilot_handlers()
+    _cleanup_oncue_handlers()
     monkeypatch.setenv("LOG_LEVEL", "INFO")
 
     configure_logging(log_dir=tmp_path)
     configure_logging(log_dir=tmp_path)
 
     root_logger = logging.getLogger()
-    handlers = [handler for handler in root_logger.handlers if getattr(handler, "_sales_copilot_handler", False)]
+    handlers = [handler for handler in root_logger.handlers if getattr(handler, "_oncue_handler", False)]
     assert len(handlers) == 2
-    _cleanup_sales_copilot_handlers()
+    _cleanup_oncue_handlers()

@@ -24,7 +24,7 @@ two mutually exclusive causes:
 copied verbatim, with the reason recorded at each of its two rejection exits
 instead of both collapsing to the same ``None``.
 
-## Measured result (see dispatch report for the full table)
+## Measured result (full table at the time of the fix)
 
 The negative class is not inert, on either layer: of the 28
 ``negative_class``-attributed rejections on the full 120-row fixture, 15 come
@@ -63,8 +63,8 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.router import PainPointRouter, RouteMatch
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.router import PainPointRouter, RouteMatch
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "pain_point_routing_eval.jsonl"
 
@@ -170,12 +170,12 @@ def fixture_rows() -> list[dict[str, Any]]:
 
 @pytest.fixture(scope="module")
 def router_with_negatives() -> PainPointRouter:
-    return PainPointRouter(DetectorConfig.from_env(), include_negatives=True)
+    return PainPointRouter(DetectorConfig.from_env(), language="nl", include_negatives=True)
 
 
 @pytest.fixture(scope="module")
 def router_without_negatives() -> PainPointRouter:
-    return PainPointRouter(DetectorConfig.from_env(), include_negatives=False)
+    return PainPointRouter(DetectorConfig.from_env(), language="nl", include_negatives=False)
 
 
 def test_negative_class_rejection_breakdown_and_precision_recall(
@@ -232,7 +232,7 @@ def test_negative_class_catch_on_hard_negative_rows(
     router_without_negatives: PainPointRouter,
     fixture_rows: list[dict[str, Any]],
 ) -> None:
-    """The specific question this dispatch asks: of the 60 hard-negative
+    """The specific question measured here: of the 60 hard-negative
     fixture rows (``kind == "negative"``), how many does the negative class
     catch that the threshold alone would have let through as a wrong route?
 

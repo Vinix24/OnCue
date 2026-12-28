@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.modules.detector.eval_mining import (
+from oncue.modules.detector.eval_mining import (
     classify_records,
     load_jsonl_records,
     load_records,

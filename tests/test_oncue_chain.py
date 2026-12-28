@@ -5,7 +5,7 @@ Python) against a throwaway fake repo skeleton, so nothing here touches the
 developer's real .venv, MCP registration, or a real `claude` binary. The fake
 repo's `.venv/bin/python` is a thin wrapper around *this* interpreter with
 PYTHONPATH pointed at this repo's real `src/`, so checks that shell out to
-Python still exercise the real `sales_copilot` package (e.g. the real
+Python still exercise the real `oncue` package (e.g. the real
 MEETING_APP_CANDIDATES tuple) instead of a duplicated stub.
 """
 
@@ -41,11 +41,7 @@ def _free_port() -> int:
 
 def _write_python_wrapper(venv_python: Path) -> None:
     venv_python.parent.mkdir(parents=True, exist_ok=True)
-    venv_python.write_text(
-        "#!/bin/sh\n"
-        f'export PYTHONPATH="{REAL_SRC}"\n'
-        f'exec "{sys.executable}" "$@"\n'
-    )
+    venv_python.write_text(f'#!/bin/sh\nexport PYTHONPATH="{REAL_SRC}"\nexec "{sys.executable}" "$@"\n')
     _make_executable(venv_python)
 
 
@@ -84,6 +80,8 @@ def _run(
     extra_env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
     env = dict(os.environ)
+    env.pop("WS_HUB_HOST", None)
+    env.pop("WS_HUB_PORT", None)
     env["PATH"] = f"{extra_path}:{env.get('PATH', '')}"
     if extra_env:
         env.update(extra_env)
@@ -114,7 +112,7 @@ def test_script_never_kills_or_removes_anything() -> None:
 
 def test_meeting_app_candidates_are_read_from_capture_py_not_duplicated() -> None:
     content = SCRIPT_PATH.read_text()
-    assert "from sales_copilot.audio.capture import MEETING_APP_CANDIDATES" in content
+    assert "from oncue.audio.capture import MEETING_APP_CANDIDATES" in content
     # No second, hand-rolled candidate list living alongside the import.
     assert "CANDIDATES=(" not in content
 
@@ -192,13 +190,13 @@ def test_log_names_are_read_from_their_writers_not_hardcoded() -> None:
     vouches for is worse than no preflight.
     """
     content = SCRIPT_PATH.read_text()
-    assert "sales_copilot.core.logging LOG_FILE_NAME" in content
-    assert "sales_copilot.mcp_bridge.server _LOG_FILE_NAME" in content
+    assert "oncue.core.logging LOG_FILE_NAME" in content
+    assert "oncue.mcp_bridge.server _LOG_FILE_NAME" in content
     assert "launcher-dashboard.log" not in content
 
 
 def test_check_finds_the_app_log_that_actually_exists(tmp_path: Path) -> None:
-    from sales_copilot.core.logging import LOG_FILE_NAME
+    from oncue.core.logging import LOG_FILE_NAME
 
     script_copy = _build_fake_repo(tmp_path, with_venv=True)
     bindir = tmp_path / "bin"
@@ -226,7 +224,7 @@ def test_check_finds_the_mcp_bridge_log_in_the_repo_not_the_host_cache(tmp_path:
     # mcp_bridge is Pro-only and excluded from the public export, while this
     # test file ships with it. Skip rather than fail where the package is absent
     # — the same degradation the script itself performs for check 7b.
-    server = pytest.importorskip("sales_copilot.mcp_bridge.server")
+    server = pytest.importorskip("oncue.mcp_bridge.server")
     bridge_log_name = server._LOG_FILE_NAME
 
     script_copy = _build_fake_repo(tmp_path, with_venv=True)
@@ -251,10 +249,10 @@ def test_check_finds_the_mcp_bridge_log_in_the_repo_not_the_host_cache(tmp_path:
 
 
 def test_bridge_check_degrades_when_the_pro_package_is_absent(tmp_path: Path) -> None:
-    """`src/sales_copilot/mcp_bridge/` is excluded from the public export, so an
+    """`src/oncue/mcp_bridge/` is excluded from the public export, so an
     OSS checkout cannot import it. The check must say so calmly, not fail."""
     script_copy = _build_fake_repo(tmp_path, with_venv=False)
-    # A venv whose python has no sales_copilot at all: the import fails exactly
+    # A venv whose python has no oncue at all: the import fails exactly
     # the way it would in an export that carries no mcp_bridge package.
     venv_python = tmp_path / ".venv" / "bin" / "python"
     venv_python.parent.mkdir(parents=True, exist_ok=True)
@@ -271,8 +269,8 @@ def test_bridge_check_degrades_when_the_pro_package_is_absent(tmp_path: Path) ->
 
 def _write_pyproject(root: Path, commands: list[str]) -> None:
     """A pyproject.toml declaring exactly `commands` under [project.scripts]."""
-    lines = ["[project]", 'name = "live-sales-copilot"', 'version = "0.0.0"', "", "[project.scripts]"]
-    lines += [f'{name} = "sales_copilot.__main__:main"' for name in commands]
+    lines = ["[project]", 'name = "oncue"', 'version = "0.0.0"', "", "[project.scripts]"]
+    lines += [f'{name} = "oncue.__main__:main"' for name in commands]
     (root / "pyproject.toml").write_text("\n".join(lines) + "\n")
 
 
@@ -290,7 +288,7 @@ def test_declared_entrypoints_are_read_from_pyproject_not_duplicated() -> None:
     assert "tomllib" in content
     assert '(data.get("project") or {}).get("scripts")' in content
     # No second, hand-rolled command list living alongside the read.
-    assert "sales-copilot talk-time" not in content
+    assert "oncue talk-time" not in content
 
 
 def test_entrypoint_check_flags_a_command_the_install_never_got(tmp_path: Path) -> None:
@@ -300,15 +298,15 @@ def test_entrypoint_check_flags_a_command_the_install_never_got(tmp_path: Path) 
     script_copy = _build_fake_repo(tmp_path, with_venv=True)
     bindir = tmp_path / "bin"
     _write_claude_stub(bindir, exit_code=1)
-    _write_pyproject(tmp_path, ["sales-copilot", "oncue-brand-new"])
-    _write_console_script(tmp_path, "sales-copilot")
+    _write_pyproject(tmp_path, ["oncue", "oncue-brand-new"])
+    _write_console_script(tmp_path, "oncue")
 
     result = _run(script_copy, ["check"], cwd=tmp_path, extra_path=bindir)
 
     line = next(line for line in result.stdout.splitlines() if "1b. Entrypoints" in line)
     assert "[FAIL]" in line
     assert "oncue-brand-new" in line
-    assert "sales-copilot," not in line, "a command that IS installed must not be reported missing"
+    assert "oncue," not in line, "a command that IS installed must not be reported missing"
     assert "install.sh" in result.stdout
     assert result.returncode != 0
 
@@ -317,15 +315,15 @@ def test_entrypoint_check_is_ok_when_every_declared_command_is_present(tmp_path:
     script_copy = _build_fake_repo(tmp_path, with_venv=True)
     bindir = tmp_path / "bin"
     _write_claude_stub(bindir, exit_code=1)
-    _write_pyproject(tmp_path, ["sales-copilot", "talk-time"])
-    _write_console_script(tmp_path, "sales-copilot")
+    _write_pyproject(tmp_path, ["oncue", "talk-time"])
+    _write_console_script(tmp_path, "oncue")
     _write_console_script(tmp_path, "talk-time")
 
     result = _run(script_copy, ["check"], cwd=tmp_path, extra_path=bindir)
 
     line = next(line for line in result.stdout.splitlines() if "1b. Entrypoints" in line)
     assert "[OK]" in line
-    assert "sales-copilot" in line and "talk-time" in line
+    assert "oncue" in line and "talk-time" in line
 
 
 def test_entrypoint_check_degrades_without_a_pyproject(tmp_path: Path) -> None:
@@ -354,6 +352,33 @@ def test_detector_check_message_matches_post_206_behaviour() -> None:
     content = SCRIPT_PATH.read_text()
     assert "applyPreset(presets[0])" not in content
     assert "verse browser" in content
+
+
+@pytest.mark.parametrize("override_hub_settings", [False, True])
+def test_check_ignores_inherited_hub_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, override_hub_settings: bool
+) -> None:
+    script_copy = _build_fake_repo(tmp_path, with_venv=True)
+    bindir = tmp_path / "bin"
+    _write_claude_stub(bindir, exit_code=1)
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        monkeypatch.setenv("WS_HUB_HOST", "127.0.0.2")
+        monkeypatch.setenv("WS_HUB_PORT", str(listener.getsockname()[1]))
+        hub_host, hub_port = "127.0.0.1", _free_port()
+        (tmp_path / ".env").write_text(f"WS_HUB_HOST={hub_host}\nWS_HUB_PORT={hub_port}\n")
+        extra_env = None
+        if override_hub_settings:
+            hub_host, hub_port = "127.0.0.3", _free_port()
+            extra_env = {"WS_HUB_HOST": hub_host, "WS_HUB_PORT": str(hub_port)}
+
+        result = _run(script_copy, ["check"], cwd=tmp_path, extra_path=bindir, extra_env=extra_env)
+
+    hub_line = next(line for line in result.stdout.splitlines() if "2. Hub" in line)
+    assert "[FAIL]" in hub_line
+    assert f"niets luistert op poort {hub_port} ({hub_host})" in hub_line
+    assert result.returncode != 0
 
 
 def test_check_hub_ignores_a_client_socket_on_the_hub_port(tmp_path: Path) -> None:

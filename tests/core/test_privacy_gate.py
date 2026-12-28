@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.core.privacy_gate import (
+from oncue.core.privacy_gate import (
     PrivacyGateError,
     enforce_privacy,
     privacy_allows,

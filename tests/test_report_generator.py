@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.generator import CallReport, SessionData
+from oncue.modules.reports import generator
+from oncue.modules.reports.generator import CallReport, SessionData
 
 
 def _build_session() -> SessionData:

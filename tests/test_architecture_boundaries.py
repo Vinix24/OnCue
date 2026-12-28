@@ -53,8 +53,8 @@ def test_src_violations_fail(violation_file: str, expected_marker: str, tmp_path
     _valid_ci(root)
 
     # Enough source structure to satisfy other checks.
-    (src / "sales_copilot" / "core" / "llm_client.py").parent.mkdir(parents=True)
-    (src / "sales_copilot" / "core" / "llm_client.py").write_text("# ok\n")
+    (src / "oncue" / "core" / "llm_client.py").parent.mkdir(parents=True)
+    (src / "oncue" / "core" / "llm_client.py").write_text("# ok\n")
 
     (src / Path(violation_file).name).write_text(
         {
@@ -98,16 +98,16 @@ def test_dashboard_framework_fails(tmp_path: Path) -> None:
 def test_hub_non_localhost_fails(tmp_path: Path) -> None:
     """A non-localhost bind address in the hub is rejected."""
     root = tmp_path / "repo"
-    ws = root / "src" / "sales_copilot" / "websocket"
+    ws = root / "src" / "oncue" / "websocket"
     ws.mkdir(parents=True)
     _valid_ci(root)
     (ws / "hub.py").write_text(
-        'def run_hub(host: str, port: int) -> None:\n'
+        "def run_hub(host: str, port: int) -> None:\n"
         '    if host not in {"localhost", "127.0.0.1"}:\n'
         '        raise ValueError("The local WebSocket hub must bind to localhost")\n'
         '    uvicorn.run(app, host="0.0.0.0", port=port)\n'
         '    response.headers["Content-Security-Policy"] = '
-        '"connect-src \'self\' http://localhost:8760 http://127.0.0.1:8760 '
+        "\"connect-src 'self' http://localhost:8760 http://127.0.0.1:8760 "
         'ws://localhost:8760 ws://127.0.0.1:8760;"\n'
     )
 
@@ -193,9 +193,120 @@ def test_trigger_delivery_outbound_class_documented() -> None:
 
     # The checker docstring and network allow-list both reference the new module.
     assert "trigger delivery" in check_text.lower()
-    assert "src/sales_copilot/modules/reports/delivery.py" in check_text
+    assert "src/oncue/modules/reports/delivery.py" in check_text
 
     # The full contract lives in MODULE4.md ("Report Delivery").
     assert "## Report Delivery" in module4_text
     assert "REPORT_DELIVERY_DIR" in module4_text
     assert "REPORT_DELIVERY_ENDPOINT" in module4_text
+
+
+_SERVER_MAIN = (
+    'LOCAL_HOSTS = {"localhost", "127.0.0.1"}\n'
+    "def serve(args):\n"
+    "    if args.host not in LOCAL_HOSTS:\n"
+    '        raise ValueError("The local server must bind to localhost")\n'
+    "    uvicorn.run(create_app(), host=args.host, port=args.port)\n"
+)
+_SERVER_APP = "application = hub.build_app(port=port, one_server=True)\n"
+_HUB = (
+    'if host not in {"localhost", "127.0.0.1"}:\n'
+    '    raise ValueError("The local WebSocket hub must bind to localhost")\n'
+    "csp = \"connect-src 'self' http://localhost:8760 http://127.0.0.1:8760 "
+    'ws://localhost:8760 ws://127.0.0.1:8760"\n'
+    'application.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])\n'
+    'response.headers["Content-Security-Policy"] = csp\n'
+)
+
+
+def _server_tree(
+    tmp_path: Path,
+    *,
+    main: str = _SERVER_MAIN,
+    app: str = _SERVER_APP,
+    hub: str = _HUB,
+    extra: str = "",
+    extra_path: str = "extra.py",
+) -> Path:
+    root = tmp_path / "repo"
+    server = root / "src" / "oncue" / "server"
+    ws = root / "src" / "oncue" / "websocket"
+    server.mkdir(parents=True)
+    ws.mkdir(parents=True)
+    _valid_ci(root)
+    (server / "main.py").write_text(main)
+    (server / "app.py").write_text(app)
+    (ws / "hub.py").write_text(hub)
+    if extra:
+        target = server / extra_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(extra)
+    return root
+
+
+def test_server_tree_with_all_rules_passes(tmp_path: Path) -> None:
+    result = _run(_server_tree(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert "[server-localhost]" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        (
+            {"main": _SERVER_MAIN.replace("    if args.host not in LOCAL_HOSTS:\n", "    if False:\n")},
+            "missing the localhost guard",
+        ),
+        ({"main": _SERVER_MAIN.replace("must bind to localhost", "binds")}, "wrong error message"),
+        ({"app": "application = hub.build_app(port=port)\n"}, "hub.build_app(one_server=True)"),
+        ({"app": "application = FastAPI()\n"}, "hub.build_app(one_server=True)"),
+        ({"hub": _HUB.replace('"127.0.0.1", ', "")}, "Host guard"),
+        ({"hub": _HUB.replace("Content-Security-Policy", "X-Other")}, "must set the CSP header"),
+        ({"extra": 'uvicorn.run(app, host="0.0.0.0")\n'}, "non-localhost bind address"),
+        ({"extra": 'CORSMiddleware(allow_origins=["*"])\n'}, "wildcard CORS"),
+        ({"extra": 'h["Content-Security-Policy"] = "x"\n'}, "not a copy"),
+        ({"extra": "from oncue.mcp_bridge import server\n"}, "must not import the MCP bridge"),
+        ({"main": _SERVER_MAIN.replace("host=args.host", 'host=""')}, "validated host"),
+        ({"main": _SERVER_MAIN.replace("host=args.host", 'host="::0"')}, "validated host"),
+        (
+            {"main": _SERVER_MAIN.replace("host=args.host", 'host=os.environ.get("ONCUE_HOST", args.host)')},
+            "validated host",
+        ),
+        ({"main": _SERVER_MAIN.replace("host=args.host, ", "")}, "validated host"),
+        (
+            {"main": _SERVER_MAIN.replace("    uvicorn.run(create_app(), host=args.host, port=args.port)\n", "")},
+            "validated host",
+        ),
+        ({"main": _SERVER_MAIN + "def broken(:\n"}, "validated host"),
+        ({"extra": 'h["content-security-policy"] = "default-src *"\n'}, "not a copy"),
+        ({"extra": 'h["CONTENT-SECURITY-POLICY"] = "default-src *"\n'}, "not a copy"),
+    ],
+)
+def test_server_rule_removed_fails(tmp_path: Path, kwargs: dict[str, str], message: str) -> None:
+    result = _run(_server_tree(tmp_path, **kwargs))
+    assert result.returncode != 0
+    assert "[server-localhost]" in result.stderr
+    assert message in result.stderr
+
+
+def test_server_subpackage_bind_address_fails(tmp_path: Path) -> None:
+    result = _run(_server_tree(tmp_path, extra='HOST = "0.0.0.0"\n', extra_path="net/__init__.py"))
+    assert result.returncode != 0
+    assert "net/__init__.py" in result.stderr
+    assert "non-localhost bind address" in result.stderr
+
+
+@pytest.mark.parametrize("name", ["main.py", "app.py"])
+def test_server_file_missing_fails(tmp_path: Path, name: str) -> None:
+    root = _server_tree(tmp_path)
+    (root / "src" / "oncue" / "server" / name).unlink()
+    result = _run(root)
+    assert result.returncode != 0
+    assert "[server-localhost]" in result.stderr
+    assert f"{name}: missing" in result.stderr
+
+
+def test_server_network_client_import_fails(tmp_path: Path) -> None:
+    result = _run(_server_tree(tmp_path, extra="import websockets\n"))
+    assert result.returncode != 0
+    assert "[network-allowlist]" in result.stderr

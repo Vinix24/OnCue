@@ -22,16 +22,15 @@ tone, with no TTS engine required on the target machine. See
 ## Why
 
 The Spark question is whether fast local hardware can close the local-vs-cloud latency
-gap that made the live copilot's LLM path settle on cloud/BYO-tenant (see
-`claudedocs/` local-inference-speedup writeups -- best locally-measured structured-output
-call on a 24GB Mac was ~2815ms p50, far above the live ≤300ms target). This kit lets a
-Spark owner run the same measurement shape on their box and send back a report, without
-Vincent handing over any call recordings.
+gap that made the live copilot's LLM path settle on cloud/BYO-tenant: the best
+locally-measured structured-output call on a 24GB Mac was ~2815ms p50, far above the
+live ≤300ms target. This kit lets a Spark owner run the same measurement shape on their
+box and send back a report, without the maintainer handing over any call recordings.
 
 ## Running on the Spark
 
 1. **Get the code onto the Spark.** Clone/copy this repository (or the subset needed to
-   run `scripts/spark_benchmark.py`: `src/sales_copilot/`, `scripts/`, `pyproject.toml`,
+   run `scripts/spark_benchmark.py`: `src/oncue/`, `scripts/`, `pyproject.toml`,
    `uv.lock`). Install Python deps the usual way (`uv sync` or `pip install -e .`).
 
 2. **Build whisper.cpp with CUDA.** This repo's `scripts/install_whisper_cpp.sh` is

@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import TalkTimeConfig
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
-from sales_copilot.sample_aha import player as player_module
-from sales_copilot.sample_aha.player import SampleAhaPlayer
+from oncue.core.config import TalkTimeConfig
+from oncue.modules.talk_time.tracker import TalkTimeTracker
+from oncue.sample_aha import player as player_module
+from oncue.sample_aha.player import SampleAhaPlayer
 
 SAMPLES = [
     pytest.param(Path("data/samples/sample-aha.json"), id="nl"),

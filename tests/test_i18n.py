@@ -1,4 +1,4 @@
-"""Tests for the i18n message-catalog loader (sales_copilot.core.i18n).
+"""Tests for the i18n message-catalog loader (oncue.core.i18n).
 
 Loader/fallback/interpolation behaviour is exercised against small seeded
 catalogs written into a tmp directory, so results are deterministic and never
@@ -8,11 +8,16 @@ the ``LANGUAGE`` env var selects the real committed ``nl`` catalog.
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
-from sales_copilot.core import i18n
+from oncue.core import i18n
+
+_CATALOG_DIR = Path(__file__).resolve().parents[1] / "config" / "i18n"
 
 _NL_SEED = """\
 greeting: "Hallo {name}"
@@ -129,9 +134,7 @@ def test_configured_language_reads_and_normalizes_env(monkeypatch: pytest.Monkey
     assert i18n.configured_language() == "en"
 
 
-def test_language_env_selects_language_catalog(
-    monkeypatch: pytest.MonkeyPatch, seeded_catalogs: Path
-) -> None:
+def test_language_env_selects_language_catalog(monkeypatch: pytest.MonkeyPatch, seeded_catalogs: Path) -> None:
     monkeypatch.setenv(i18n.LANGUAGE_ENV_VAR, "en")
     assert i18n.t("coaching.empty_state") == "EN empty"
 
@@ -140,6 +143,27 @@ def test_language_env_selects_language_catalog(
 
 
 # --- real committed catalogs ------------------------------------------------
+
+
+@pytest.mark.parametrize("path", sorted(_CATALOG_DIR.glob("*.yaml")), ids=lambda path: path.stem)
+def test_catalog_keys_and_placeholders_match_english(path: Path) -> None:
+    english = yaml.safe_load((_CATALOG_DIR / "en.yaml").read_text(encoding="utf-8"))
+    catalog = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert "meta" not in english
+    if path.stem not in {"en", "nl"}:
+        assert next(iter(catalog)) == "meta"
+        assert catalog["meta"] == {"beta": True}
+    if path.stem != "en":
+        catalog.pop("meta", None)
+    assert list(catalog) == list(english)
+    for section, messages in english.items():
+        assert list(catalog[section]) == list(messages), section
+        for key, text in messages.items():
+            translated = catalog[section][key]
+            assert isinstance(translated, str) and translated.strip(), f"{section}.{key}"
+            assert Counter(re.findall(r"\{[^{}]*\}", translated)) == Counter(re.findall(r"\{[^{}]*\}", text)), (
+                f"{section}.{key}"
+            )
 
 
 def test_language_en_selects_real_en_catalog(monkeypatch: pytest.MonkeyPatch) -> None:

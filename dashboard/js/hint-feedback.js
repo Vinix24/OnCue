@@ -2,7 +2,7 @@
  * User-facing "card used" feedback control (thumbs up / thumbs down) for
  * coaching hints — the UI half of the learning loop. Each vote POSTs to the
  * hub's existing /api/hint-feedback endpoint (see
- * src/sales_copilot/websocket/hub_api.py HintFeedbackRequest), which appends
+ * src/oncue/websocket/hub_api.py HintFeedbackRequest), which appends
  * a HintFeedbackRecord to data/feedback/hints.ndjson for eval-set input.
  *
  * Mirrors the payload shape of dashboard/tester.html's submitHintFeedback(),

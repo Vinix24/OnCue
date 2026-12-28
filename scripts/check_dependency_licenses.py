@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit installed dependency licenses for AGPL-3.0 distribution compatibility.
 
-Live Sales Copilot is distributed under the GNU Affero General Public License,
+OnCue is distributed under the GNU Affero General Public License,
 version 3 (see ``LICENSE`` and ``docs/LICENSING.md``). When you distribute a
 combined work under the AGPL, every bundled dependency must carry a license that
 is compatible with AGPL-3.0. This script inspects the dependencies installed in

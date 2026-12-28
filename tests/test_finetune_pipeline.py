@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sales_copilot.modules.transcriber.backends import create_backend
-from sales_copilot.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
+from oncue.modules.transcriber.backends import create_backend
+from oncue.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
 from scripts.finetune.prepare_dataset import collect_entries, write_jsonl
 
 

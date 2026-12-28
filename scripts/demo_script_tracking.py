@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import asyncio
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.coaching import ScriptTracker
+from oncue.core.config import DetectorConfig
+from oncue.modules.coaching import ScriptTracker
 
 SAMPLE_UTTERANCES = [
     ("self", "Even kort voorstellen: ik ben de accountmanager voor dit team."),

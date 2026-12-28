@@ -17,7 +17,7 @@ import pytest_asyncio
 import uvicorn
 import websockets
 
-from sales_copilot.websocket import hub
+from oncue.websocket import hub
 from tests.ws_helpers import ws_url
 
 logger = logging.getLogger(__name__)
@@ -187,9 +187,9 @@ async def run_bufferer_until_eof(
     Returns the populated SharedInferenceQueue.  The caller can inspect
     ``queue.qsize()`` to count detected speech segments.
     """
-    from sales_copilot.audio.replay import ReplayAudioStream
-    from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer
-    from sales_copilot.modules.transcriber.inference_queue import SharedInferenceQueue
+    from oncue.audio.replay import ReplayAudioStream
+    from oncue.modules.transcriber.audio_bufferer import AudioBufferer
+    from oncue.modules.transcriber.inference_queue import SharedInferenceQueue
 
     stream = ReplayAudioStream(wav_path, chunk_size_frames=chunk_size, real_time=False)
     queue: SharedInferenceQueue = SharedInferenceQueue(max_size=queue_maxsize)

@@ -21,16 +21,16 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core import context_docs
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.llm_routing import TASKS, task_env_keys
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports import enrichment as enrichment_mod
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.enrichment import ReportEnrichment, enrich_report
-from sales_copilot.modules.reports.junk import JunkVerdict
-from sales_copilot.modules.reports.term_corrections import TERM_CORRECTION_PROMPT, TermCorrection
+from oncue.core import context_docs
+from oncue.core import llm_client as llm_client_mod
+from oncue.core.config import DetectorConfig
+from oncue.core.llm_routing import TASKS, task_env_keys
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports import enrichment as enrichment_mod
+from oncue.modules.reports import generator
+from oncue.modules.reports.enrichment import ReportEnrichment, enrich_report
+from oncue.modules.reports.junk import JunkVerdict
+from oncue.modules.reports.term_corrections import TERM_CORRECTION_PROMPT, TermCorrection
 
 TERMS = ("ROI", "Roy", "Teamleader", "Sentrix", "Bram")
 

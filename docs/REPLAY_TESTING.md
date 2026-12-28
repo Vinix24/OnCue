@@ -15,7 +15,7 @@ WAV file
                             WebSocketEventCollector captures all hub events
 ```
 
-`ReplayAudioStream` (`src/sales_copilot/audio/replay.py`) is a drop-in
+`ReplayAudioStream` (`src/oncue/audio/replay.py`) is a drop-in
 replacement for `MicStream` / `AudioTeeStream` / `BlackHoleStream`.  It reads a
 16 kHz mono WAV and returns chunks via the same sync
 `read() -> np.ndarray | None` interface.
@@ -84,16 +84,16 @@ microphone or a running call. Both streams come from a recorded session
 directory (`self.wav` = the rep, `prospect.wav` = the prospect, 16 kHz mono).
 
 The one-command runner is `scripts/replay_session.py`. It does **not** set a
-tier — run it once with `SALES_COPILOT_DEV_TIER=free` and once with `=pro` to
+tier — run it once with `ONCUE_DEV_TIER=free` and once with `=pro` to
 compare the Free lock-teaser against the Pro unlocked response on the same
 conversation:
 
 ```bash
 # Free tier run
-SALES_COPILOT_DEV_TIER=free .venv/bin/python scripts/replay_session.py data/sessions/<session-id>
+ONCUE_DEV_TIER=free .venv/bin/python scripts/replay_session.py data/sessions/<session-id>
 
 # Pro tier run (add --speed 2 for double-speed playback)
-SALES_COPILOT_DEV_TIER=pro .venv/bin/python scripts/replay_session.py data/sessions/<session-id> --speed 2
+ONCUE_DEV_TIER=pro .venv/bin/python scripts/replay_session.py data/sessions/<session-id> --speed 2
 ```
 
 Then open http://localhost:8760/dashboard and start the call as usual. The
@@ -103,7 +103,7 @@ recording ends — stop it with Ctrl+C.
 
 Under the hood the runner sets `AUDIO_CAPTURE_METHOD=replay`,
 `REPLAY_SESSION_DIR=<dir>` and `REPLAY_SPEED=<N>`, then boots the normal
-`python -m sales_copilot`. A missing directory or missing WAVs fails fast
+`python -m oncue`. A missing directory or missing WAVs fails fast
 with a clear error, before any server startup.
 
 ## Mocking the LLM for deterministic tests

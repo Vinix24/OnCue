@@ -23,9 +23,9 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.auth.license_format import TIER_FEATURES
-from sales_copilot.core.config import ReportDeliveryConfig
-from sales_copilot.modules.reports import delivery
+from oncue.auth.license_format import TIER_FEATURES
+from oncue.core.config import ReportDeliveryConfig
+from oncue.modules.reports import delivery
 
 PAYLOAD = json.dumps({"session_id": "session-1", "full_transcript": []}).encode("utf-8")
 FILENAME = "2026-09-06T12-00-00_session-1_report.json"
@@ -218,7 +218,7 @@ def test_deliver_to_endpoint_non_2xx_status_counts_as_failure(
 
 
 # ---------------------------------------------------------------------------
-# Pro gate on the endpoint sink (operator decision 2026-09-28)
+# Pro gate on the endpoint sink (endpoint delivery is Pro/Enterprise)
 # ---------------------------------------------------------------------------
 
 

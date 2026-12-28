@@ -33,8 +33,8 @@ from semantic_router import Route, SemanticRouter
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.modules.detector.eval_utils import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.modules.detector.eval_utils import (  # noqa: E402
     EvalRow,
     build_rows_from_records,
     compute_per_route_precision,
@@ -43,8 +43,8 @@ from sales_copilot.modules.detector.eval_utils import (  # noqa: E402
     compute_threshold_sweep,
     simulate_extra_route,
 )
-from sales_copilot.modules.detector.objection_detector import ObjectionRouter  # noqa: E402
-from sales_copilot.modules.detector.router import build_encoder  # noqa: E402
+from oncue.modules.detector.objection_detector import ObjectionRouter  # noqa: E402
+from oncue.modules.detector.router import build_encoder  # noqa: E402
 
 _DEFAULT_EVAL_SET = REPO_ROOT / "data" / "objection_eval" / "mined.jsonl"
 

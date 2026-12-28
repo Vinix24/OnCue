@@ -61,3 +61,36 @@ thresholds:
 
 # Phase stall detection: emit phase_stalled after this many seconds in same phase
 stall_seconds: 300
+
+# Phase gating of detections (detector/phase_gate.py): deterministic, no LLM, every
+# suppression logged at debug level and counted. PHASE_GATING=false/true overrides `enabled`.
+detection_gating:
+  enabled: true
+
+  # Opening: within `seconds` of the first transcript chunk a detection below
+  # `min_confidence` is dampened; one at or above it always passes.
+  opening:
+    seconds: 120
+    min_confidence: 0.65
+
+  # Scheduling talk blocks `blocked_kinds` and `blocked_categories` whatever the
+  # confidence (decided on content: the end of a call is not known live). A reply of
+  # at most `followup_max_words` words within `followup_seconds` is blocked too.
+  scheduling:
+    blocked_kinds: [buying_signal]
+    blocked_categories: [timing, authority, autoriteit, entscheidungsbefugnis]
+    followup_seconds: 30
+    followup_max_words: 3
+    patterns:
+      en:
+        - '\b(mon|tues|wednes|thurs|fri|satur|sun)day\b'
+        - '\b(morning|afternoon|evening)\b'
+        - '\b(tomorrow|tonight)\b'
+        - '\bnext (week|month|monday|tuesday|wednesday|thursday|friday)\b'
+        - '\b\d{1,2}(:\d{2})?\s?(am|pm|o.?clock)\b'
+      nl:
+        - '\b(maan|dins|woens|donder|vrij|zater|zon)dag\b'
+        - '\b(ochtend|ochtends|middag|middags|avond|avonds|morgenochtend|morgenmiddag)\b'
+        - '\bmorgen\b'
+        - '\b(volgende|komende|aankomende) (week|maand|maandag|dinsdag|woensdag|donderdag|vrijdag)\b'
+        - '\b\d{1,2}(:\d{2})?\s?uur\b'

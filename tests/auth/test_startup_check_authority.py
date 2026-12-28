@@ -17,18 +17,22 @@ from _dev_anchor import requires_dev_anchor
 from _scp_signing import make_scp_key
 from fastapi.testclient import TestClient
 
-from sales_copilot.auth import _embedded_keys, revocation_cache
-from sales_copilot.auth import build_pubkey as build_pubkey_module
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.auth.startup_check import LicenseStatus, check_license_at_startup
-from sales_copilot.websocket import hub
+from oncue.auth import _embedded_keys, revocation_cache
+from oncue.auth import build_pubkey as build_pubkey_module
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.auth.startup_check import LicenseStatus, check_license_at_startup
+from oncue.websocket import hub
 
 _VECTOR = json.loads(
-    (Path(__file__).parents[1] / "fixtures" / "license_pro_test_vector.json").read_text(
-        encoding="utf-8"
-    )
+    (Path(__file__).parents[1] / "fixtures" / "license_pro_test_vector.json").read_text(encoding="utf-8")
 )
 _PAID_TIERS = frozenset({"pro", "enterprise"})
+
+
+@pytest.fixture(params=["ONCUE_LICENSE", "SALES_COPILOT_LICENSE"])
+def license_env(request: pytest.FixtureRequest) -> str:
+    """The licence setting under its new name and under the pre-rebrand name it falls back to."""
+    return request.param
 
 
 def _isolate_revocation(monkeypatch, tmp_path, *, revoked: bool = False) -> None:
@@ -64,9 +68,9 @@ def _expired_pro_key(monkeypatch) -> str:
 
 
 @requires_dev_anchor
-def test_valid_scp_pro_reports_valid(monkeypatch, tmp_path) -> None:
+def test_valid_scp_pro_reports_valid(monkeypatch, tmp_path, license_env) -> None:
     _isolate_revocation(monkeypatch, tmp_path)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv(license_env, _VECTOR["key"])
 
     status, message = check_license_at_startup()
 
@@ -74,9 +78,9 @@ def test_valid_scp_pro_reports_valid(monkeypatch, tmp_path) -> None:
     assert "pro" in message.lower()
 
 
-def test_expired_scp_reports_expired_not_missing(monkeypatch, tmp_path) -> None:
+def test_expired_scp_reports_expired_not_missing(monkeypatch, tmp_path, license_env) -> None:
     _isolate_revocation(monkeypatch, tmp_path)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _expired_pro_key(monkeypatch))
+    monkeypatch.setenv(license_env, _expired_pro_key(monkeypatch))
 
     status, message = check_license_at_startup()
 
@@ -84,13 +88,13 @@ def test_expired_scp_reports_expired_not_missing(monkeypatch, tmp_path) -> None:
     assert "expired" in message.lower()
 
 
-def test_tampered_scp_reports_missing(monkeypatch, tmp_path) -> None:
+def test_tampered_scp_reports_missing(monkeypatch, tmp_path, license_env) -> None:
     _isolate_revocation(monkeypatch, tmp_path)
     # Flip the final base32 char (signature region) so the key length is
     # unchanged but the Ed25519 signature no longer verifies.
     original = _VECTOR["key"]
     tampered = original[:-1] + ("A" if original[-1] != "A" else "B")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", tampered)
+    monkeypatch.setenv(license_env, tampered)
 
     status, message = check_license_at_startup()
 
@@ -98,9 +102,9 @@ def test_tampered_scp_reports_missing(monkeypatch, tmp_path) -> None:
     assert "invalid" in message.lower()
 
 
-def test_garbage_key_reports_missing(monkeypatch, tmp_path) -> None:
+def test_garbage_key_reports_missing(monkeypatch, tmp_path, license_env) -> None:
     _isolate_revocation(monkeypatch, tmp_path)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "not-a-real-license-key")
+    monkeypatch.setenv(license_env, "not-a-real-license-key")
 
     status, _ = check_license_at_startup()
 
@@ -108,9 +112,9 @@ def test_garbage_key_reports_missing(monkeypatch, tmp_path) -> None:
 
 
 @requires_dev_anchor
-def test_revoked_scp_reports_expired(monkeypatch, tmp_path) -> None:
+def test_revoked_scp_reports_expired(monkeypatch, tmp_path, license_env) -> None:
     _isolate_revocation(monkeypatch, tmp_path, revoked=True)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv(license_env, _VECTOR["key"])
 
     status, message = check_license_at_startup()
 
@@ -129,13 +133,11 @@ def test_revoked_scp_reports_expired(monkeypatch, tmp_path) -> None:
         (lambda mp: "not-a-real-license-key", False, False),  # garbage
     ],
 )
-def test_status_agrees_with_feature_policy(
-    monkeypatch, tmp_path, make_key, revoked, expect_valid
-) -> None:
+def test_status_agrees_with_feature_policy(monkeypatch, tmp_path, license_env, make_key, revoked, expect_valid) -> None:
     """One authority: ``check_license_at_startup`` reports VALID for exactly the
     keys ``FeaturePolicy`` resolves to a paid tier — never one without the other."""
     _isolate_revocation(monkeypatch, tmp_path, revoked=revoked)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", make_key(monkeypatch))
+    monkeypatch.setenv(license_env, make_key(monkeypatch))
 
     status, _ = check_license_at_startup()
     tier = FeaturePolicy().current_tier()
@@ -146,9 +148,7 @@ def test_status_agrees_with_feature_policy(
 
 
 @requires_dev_anchor
-def test_dev_build_unavailable_reports_valid_agreeing_with_feature_policy(
-    monkeypatch, tmp_path
-) -> None:
+def test_dev_build_unavailable_reports_valid_agreeing_with_feature_policy(monkeypatch, tmp_path, license_env) -> None:
     """Dev build + revocation UNAVAILABLE must agree with FeaturePolicy: both VALID/pro.
 
     Regression guard for the split-brain this dispatch fixes: FeaturePolicy now
@@ -157,7 +157,7 @@ def test_dev_build_unavailable_reports_valid_agreeing_with_feature_policy(
     """
     monkeypatch.setattr(revocation_cache, "_CACHE_PATH", tmp_path / "rc.json")
     monkeypatch.setattr(revocation_cache, "_fetch_revocation", lambda license_id, base_url: None)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv(license_env, _VECTOR["key"])
 
     status, message = check_license_at_startup()
     tier = FeaturePolicy().current_tier()
@@ -168,7 +168,7 @@ def test_dev_build_unavailable_reports_valid_agreeing_with_feature_policy(
 
 
 def test_prod_build_unavailable_reports_expired_agreeing_with_feature_policy(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, license_env
 ) -> None:
     """Prod build + revocation UNAVAILABLE stays fail-closed on both authorities.
 
@@ -184,7 +184,7 @@ def test_prod_build_unavailable_reports_expired_agreeing_with_feature_policy(
     _trust_only(monkeypatch, prod_pubkey_hex)
     monkeypatch.setattr(revocation_cache, "_CACHE_PATH", tmp_path / "rc.json")
     monkeypatch.setattr(revocation_cache, "_fetch_revocation", lambda license_id, base_url: None)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", prod_signed_pro_key)
+    monkeypatch.setenv(license_env, prod_signed_pro_key)
 
     status, message = check_license_at_startup()
     tier = FeaturePolicy().current_tier()
@@ -195,11 +195,11 @@ def test_prod_build_unavailable_reports_expired_agreeing_with_feature_policy(
 
 
 @requires_dev_anchor
-def test_status_route_agrees_with_features_route(monkeypatch, tmp_path) -> None:
+def test_status_route_agrees_with_features_route(monkeypatch, tmp_path, license_env) -> None:
     """The live ``/api/v1/license/status`` and ``/api/v1/license/features`` routes
     resolve the same key consistently (no expired banner over unlocked Pro)."""
     _isolate_revocation(monkeypatch, tmp_path)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv(license_env, _VECTOR["key"])
 
     client = TestClient(hub.app)
     status_body = client.get("/api/v1/license/status").json()

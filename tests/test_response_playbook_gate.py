@@ -18,20 +18,20 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.auth.feature_policy import (
+from oncue.auth.feature_policy import (
     FEATURE_RESPONSE_PLAYBOOK,
     RESPONSE_LOCKED_TEASER,
     FeaturePolicy,
     resolve_response_suggestion,
 )
-from sales_copilot.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.detector import __main__ as detector_main
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
-from sales_copilot.modules.detector.pipeline import PainPointEvent
-from sales_copilot.modules.detector.window_classifier import WindowDetection
-from sales_copilot.modules.slides.case_db import Case
+from oncue.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.detector import __main__ as detector_main
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
+from oncue.modules.detector.pipeline import PainPointEvent
+from oncue.modules.detector.window_classifier import WindowDetection
+from oncue.modules.slides.case_db import Case
 
 # The curated response packs are Pro content and are absent from the OSS
 # export; tests that assert on their content only run where the pack exists.
@@ -127,9 +127,7 @@ async def test_window_classifier_no_longer_emits_objection_or_buying_signal(
             evidence_quote="het is te duur voor ons",
             reasoning="test",
         )
-        await detector_main._dispatch_window_detection(
-            detection, 1000, _StubInjector(), ws_config, config, {}
-        )
+        await detector_main._dispatch_window_detection(detection, 1000, _StubInjector(), ws_config, config, {})
 
     assert published == []
 
@@ -162,9 +160,7 @@ async def test_one_detected_objection_produces_exactly_one_emission(
         evidence_quote="het is te duur voor ons",
         reasoning="test",
     )
-    await detector_main._dispatch_window_detection(
-        detection, 1000, _StubInjector(), ws_config, config, {}
-    )
+    await detector_main._dispatch_window_detection(detection, 1000, _StubInjector(), ws_config, config, {})
     assert published == [], "WindowClassifier handler must not emit objection cards"
 
     objection_sent: list[str] = []
@@ -225,6 +221,7 @@ async def test_free_entitlement_gates_objection_response_to_teaser(
     assert event.response_suggestion  # curated text always kept on the dataclass
     payload = json.loads(sent[0])
     assert payload["response_suggestion"] == RESPONSE_LOCKED_TEASER
+    assert payload["response_locked"] is True
 
 
 @_requires_curated_pack
@@ -257,6 +254,7 @@ async def test_pro_entitlement_carries_curated_objection_response(
     payload = json.loads(sent[0])
     assert payload["response_suggestion"] == event.response_suggestion
     assert payload["response_suggestion"] != RESPONSE_LOCKED_TEASER
+    assert payload["response_locked"] is False
 
 
 @_requires_curated_pack
@@ -288,6 +286,7 @@ async def test_free_entitlement_gates_buying_signal_response_to_teaser(
     assert event is not None
     payload = json.loads(sent[0])
     assert payload["response_suggestion"] == RESPONSE_LOCKED_TEASER
+    assert payload["response_locked"] is True
 
 
 @_requires_curated_pack
@@ -320,6 +319,7 @@ async def test_pro_entitlement_carries_curated_buying_signal_response(
     payload = json.loads(sent[0])
     assert payload["response_suggestion"] == event.response_suggestion
     assert payload["response_suggestion"] != RESPONSE_LOCKED_TEASER
+    assert payload["response_locked"] is False
 
 
 @pytest.mark.asyncio
@@ -347,12 +347,13 @@ async def test_free_entitlement_gates_pain_point_response_to_teaser(
             return pain_socket
         raise AssertionError(f"unexpected connect: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     await injector.process_transcript("we verliezen offertes", "prospect", 100)
 
     payload = json.loads(pain_socket.sent[0])
     assert payload["response_suggestion"] == RESPONSE_LOCKED_TEASER
+    assert payload["response_locked"] is True
 
 
 @pytest.mark.asyncio
@@ -383,12 +384,13 @@ async def test_pro_entitlement_carries_curated_pain_point_response(
             return sockets["slide-control"]
         raise AssertionError(f"unexpected connect: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     await injector.process_transcript("we verliezen offertes", "prospect", 100)
 
     payload = json.loads(sockets["pain-points"].sent[0])
     assert payload["response_suggestion"] == description
+    assert payload["response_locked"] is False
 
 
 @pytest.mark.asyncio
@@ -422,7 +424,7 @@ async def test_handle_window_detection_pain_point_response_gate(
                 return _slide
             raise AssertionError(f"unexpected connect: {url}")
 
-        monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+        monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
         await injector.handle_window_detection(
             category="offerteproces",
@@ -433,6 +435,7 @@ async def test_handle_window_detection_pain_point_response_gate(
 
         payload = json.loads(pain_socket.sent[0])
         assert payload["response_suggestion"] == expected
+        assert payload["response_locked"] is (policy is free_feature_policy)
 
 
 def test_feature_response_playbook_constant() -> None:

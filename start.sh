@@ -48,4 +48,4 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # Start copilot (foreground)
-python -m sales_copilot
+python -m oncue

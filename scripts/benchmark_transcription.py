@@ -60,7 +60,7 @@ logger = logging.getLogger("benchmark_transcription")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREFLIES_DIR = REPO_ROOT / "data" / "fireflies"
-REPORT_PATH = REPO_ROOT / "claudedocs" / "2026-06-28-PARAKEET-VS-WHISPERCPP-BENCHMARK.md"
+REPORT_PATH = REPO_ROOT / "data" / "tmp" / "2026-06-28-PARAKEET-VS-WHISPERCPP-BENCHMARK.md"
 VOCABULARY_CONFIG_DEFAULT = REPO_ROOT / "config" / "transcription_vocabulary.yaml"
 WHISPER_CPP_BINARY = REPO_ROOT / "vendor" / "whisper.cpp" / "build" / "bin" / "whisper-cli"
 WHISPER_CPP_MODEL = REPO_ROOT / "vendor" / "whisper.cpp" / "models" / "ggml-large-v3-turbo.bin"
@@ -193,7 +193,7 @@ class RealtimeFeeder(threading.Thread):
         self.stream_start: float | None = None
 
     def run(self) -> None:
-        from sales_copilot.audio.replay import ReplayAudioStream
+        from oncue.audio.replay import ReplayAudioStream
 
         stream = ReplayAudioStream(
             self._wav_path, chunk_size_frames=self._frame_frames, real_time=True
@@ -398,7 +398,7 @@ def _vocabulary_initial_prompt(vocabulary_enabled: bool, vocabulary_config: Path
     """Return the configured prompt when enabled, else None for an unbiased run."""
     if not vocabulary_enabled:
         return None
-    from sales_copilot.modules.transcriber.vocabulary import load_vocabulary_config
+    from oncue.modules.transcriber.vocabulary import load_vocabulary_config
 
     vocab = load_vocabulary_config(vocabulary_config)
     return vocab.initial_prompt or None
@@ -411,8 +411,8 @@ def build_whisper_cpp_backend(
     vocabulary_config: Path = VOCABULARY_CONFIG_DEFAULT,
     threads: int | None = None,
 ):
-    from sales_copilot.core.config import TranscriberConfig, with_overrides
-    from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+    from oncue.core.config import TranscriberConfig, with_overrides
+    from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 
     if not WHISPER_CPP_BINARY.exists():
         raise RuntimeError(f"whisper.cpp binary missing: {WHISPER_CPP_BINARY}")
@@ -439,7 +439,7 @@ def build_mlx_backend(
     vocabulary_enabled: bool = True,
     vocabulary_config: Path = VOCABULARY_CONFIG_DEFAULT,
 ):
-    from sales_copilot.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
+    from oncue.modules.transcriber.backends.mlx_backend import MlxWhisperBackend
 
     initial_prompt = _vocabulary_initial_prompt(vocabulary_enabled, vocabulary_config)
     return MlxWhisperBackend(
@@ -450,7 +450,7 @@ def build_mlx_backend(
 
 
 def build_parakeet_backend(timeout_s: float):
-    from sales_copilot.modules.transcriber.backends.parakeet_backend import ParakeetMlxBackend
+    from oncue.modules.transcriber.backends.parakeet_backend import ParakeetMlxBackend
 
     return ParakeetMlxBackend(model_repo=PARAKEET_MODEL, language=LANGUAGE, timeout_s=timeout_s)
 
@@ -521,7 +521,7 @@ def measure_call(
         # write the (optionally capped) audio to a wav whisper.cpp reads
         wer_wav = tmp_dir / f"{call}_wer.wav"
         if wer_max_seconds > 0:
-            from sales_copilot.modules.transcriber.wav_utils import write_wav
+            from oncue.modules.transcriber.wav_utils import write_wav
 
             write_wav(wer_wav, full_audio, sample_rate=SAMPLE_RATE)
             wer_src = wer_wav

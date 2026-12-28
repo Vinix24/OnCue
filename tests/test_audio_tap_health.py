@@ -10,8 +10,8 @@ import time
 import numpy as np
 import pytest
 
-from sales_copilot.audio.capture import AudioConfig, AudioTeeStream, check_streams_liveness
-from sales_copilot.audio.tap_health import (
+from oncue.audio.capture import AudioConfig, AudioTeeStream, check_streams_liveness
+from oncue.audio.tap_health import (
     DEFAULT_SIGNAL_FLOOR_RMS,
     DEFAULT_SIGNAL_LOST_WARN_SECONDS,
     SIGNAL_LOST_MARKER,
@@ -436,7 +436,7 @@ def test_heartbeat_logs_state_at_info_without_raising_the_log_level(caplog) -> N
     tracker.observe(_loud())
 
     events: list[dict] = []
-    with caplog.at_level(logging.INFO, logger="sales_copilot.audio.tap_health"):
+    with caplog.at_level(logging.INFO, logger="oncue.audio.tap_health"):
         _run_monitor([(_FakeTapStream(tracker), "prospect")], beats=2, events=events)
 
     heartbeats = [r for r in caplog.records if "Audio tap heartbeat" in r.getMessage()]
@@ -490,7 +490,7 @@ def test_heartbeat_respects_labels_the_warmup_check_already_reported() -> None:
 
 def test_heartbeat_skips_streams_that_do_not_report_health(caplog) -> None:
     events: list[dict] = []
-    with caplog.at_level(logging.INFO, logger="sales_copilot.audio.tap_health"):
+    with caplog.at_level(logging.INFO, logger="oncue.audio.tap_health"):
         _run_monitor([(_NoHealthStream(), "self")], beats=2, events=events)
 
     assert events == []
@@ -673,7 +673,7 @@ def test_a_failing_marker_broadcast_does_not_break_the_monitor(caplog) -> None:
             broadcast_marker=_marker,
         )
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.audio.tap_health"):
+    with caplog.at_level(logging.WARNING, logger="oncue.audio.tap_health"):
         asyncio.run(_run())
 
     assert [r for r in caplog.records if "transcript marker" in r.getMessage()]
@@ -732,7 +732,7 @@ def test_check_streams_liveness_reports_tap_state() -> None:
 
 
 def _fake_audiotee(monkeypatch, tmp_path, pcm: bytes):
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     audiotee_path = tmp_path / "audiotee"
     audiotee_path.write_text("fake")
@@ -853,7 +853,7 @@ def test_audiotee_requested_stop_is_not_reported_as_a_fault(monkeypatch, tmp_pat
 
     import threading
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     pcm = np.full(400, 6000, dtype=np.int16).tobytes()
     audiotee_path = tmp_path / "audiotee"
@@ -921,7 +921,7 @@ def test_audiotee_reattach_stops_and_restarts_with_a_fresh_pid(monkeypatch, tmp_
 
     import threading
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     pcm = np.full(400, 6000, dtype=np.int16).tobytes()
     audiotee_path = tmp_path / "audiotee"
@@ -1398,7 +1398,7 @@ def test_a_failing_status_broadcast_does_not_break_the_monitor(caplog) -> None:
             broadcast_status=_status,
         )
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.audio.tap_health"):
+    with caplog.at_level(logging.WARNING, logger="oncue.audio.tap_health"):
         asyncio.run(_run())
 
     assert [r for r in caplog.records if "Failed to broadcast tap_status" in r.getMessage()]
@@ -1501,7 +1501,7 @@ def test_mic_signal_lost_message_says_microphone() -> None:
 
 
 def test_micstream_reports_itself_as_microphone() -> None:
-    from sales_copilot.audio.capture import MicStream
+    from oncue.audio.capture import MicStream
 
     assert MicStream(AudioConfig()).tap_health().is_microphone is True
 
@@ -1646,7 +1646,7 @@ def test_a_failing_lost_broadcast_does_not_stop_the_reattach(caplog) -> None:
             silent_warn_seconds=120.0,
         )
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.audio.tap_health"):
+    with caplog.at_level(logging.WARNING, logger="oncue.audio.tap_health"):
         asyncio.run(_run())
 
     assert stream.reattach_calls == 1

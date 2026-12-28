@@ -2,12 +2,16 @@ import asyncio
 import json
 import logging
 import types
+from pathlib import Path
 
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.detector import __main__ as detector_main
-from sales_copilot.modules.detector.sliding_window import SlidingWindowBuffer
-from sales_copilot.modules.detector.window_classifier import WindowAnalysis, WindowDetection
-from sales_copilot.websocket import hub_auth
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.detector import __main__ as detector_main
+from oncue.modules.detector.phase_gate import REASON_OPENING, PhaseGate
+from oncue.modules.detector.sliding_window import SlidingWindowBuffer
+from oncue.modules.detector.window_classifier import WindowAnalysis, WindowDetection
+from oncue.websocket import hub_auth
+
+_PHASES_YAML = Path(__file__).resolve().parent.parent / "config" / "phases.yaml"
 
 
 def test_decode_payload_parses_json() -> None:
@@ -212,18 +216,14 @@ async def test_main_logs_transcript_subscription_confirmed(monkeypatch, caplog) 
         enable_script_tracking=False,
     )
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
         await detector_main.main(
             detector_config=config,
             register_signals=False,
         )
 
-    connecting_records = [
-        r for r in caplog.records if "Connecting to transcript stream" in r.getMessage()
-    ]
-    subscribed_records = [
-        r for r in caplog.records if "Subscribed to transcript channel" in r.getMessage()
-    ]
+    connecting_records = [r for r in caplog.records if "Connecting to transcript stream" in r.getMessage()]
+    subscribed_records = [r for r in caplog.records if "Subscribed to transcript channel" in r.getMessage()]
     assert connecting_records, "expected the pre-connect attempt line to still fire"
     assert subscribed_records, "expected a distinct confirmation line once connect succeeded"
     # The confirmation must follow the attempt -- a failed/hung connect must
@@ -303,18 +303,14 @@ async def test_main_never_logs_the_hub_token(monkeypatch, caplog) -> None:
         enable_script_tracking=False,
     )
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
         await detector_main.main(
             detector_config=config,
             register_signals=False,
         )
 
-    connecting_records = [
-        r for r in caplog.records if "Connecting to transcript stream" in r.getMessage()
-    ]
-    subscribed_records = [
-        r for r in caplog.records if "Subscribed to transcript channel" in r.getMessage()
-    ]
+    connecting_records = [r for r in caplog.records if "Connecting to transcript stream" in r.getMessage()]
+    subscribed_records = [r for r in caplog.records if "Subscribed to transcript channel" in r.getMessage()]
     assert connecting_records, "expected the pre-connect attempt line to still fire"
     assert subscribed_records, "expected the subscription confirmation line to still fire"
 
@@ -393,6 +389,7 @@ async def _drive_consume_transcripts(
     injector: _FakeInjector | None = None,
     window_classifier: _FakeWindowClassifier | None = None,
     status_publisher=None,
+    phase_gate: PhaseGate | None = None,
 ) -> None:
     ws = _FakeTranscriptWS(messages)
     stop_event = asyncio.Event()
@@ -413,6 +410,7 @@ async def _drive_consume_transcripts(
             config=config,
             ui_labels={},
             status_publisher=status_publisher,
+            phase_gate=phase_gate,
         )
     )
     await asyncio.wait_for(ws.wait_drained(), timeout=2.0)
@@ -424,12 +422,10 @@ async def test_consume_transcripts_emits_first_chunk_line(caplog) -> None:
     config = DetectorConfig(min_chunks_to_classify=1000)
     messages = [_transcript_message("hallo daar", "prospect", 1000)]
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
         await _drive_consume_transcripts(messages, config=config)
 
-    first_chunk_records = [
-        r for r in caplog.records if "first transcript chunk received" in r.getMessage()
-    ]
+    first_chunk_records = [r for r in caplog.records if "first transcript chunk received" in r.getMessage()]
     assert first_chunk_records, "Expected an INFO line for the first transcript chunk"
     msg = first_chunk_records[0].getMessage()
     assert "speaker=prospect" in msg
@@ -441,11 +437,9 @@ async def test_consume_transcripts_heartbeat_fires_every_interval(caplog) -> Non
     counters, so activity is visible at INFO without waiting for call end."""
     interval = detector_main._HEARTBEAT_CHUNK_INTERVAL
     config = DetectorConfig(min_chunks_to_classify=1000)  # never reaches classify
-    messages = [
-        _transcript_message(f"chunk {i}", "prospect", i * 1000) for i in range(interval)
-    ]
+    messages = [_transcript_message(f"chunk {i}", "prospect", i * 1000) for i in range(interval)]
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
         await _drive_consume_transcripts(messages, config=config)
 
     heartbeat_records = [r for r in caplog.records if "Detector heartbeat" in r.getMessage()]
@@ -466,11 +460,9 @@ async def test_consume_transcripts_all_dropped_by_only_classify_prospect(caplog)
     that looks identical to a detector that never started."""
     interval = detector_main._HEARTBEAT_CHUNK_INTERVAL
     config = DetectorConfig(only_classify_prospect=True)
-    messages = [
-        _transcript_message(f"chunk {i}", "self", i * 1000) for i in range(interval)
-    ]
+    messages = [_transcript_message(f"chunk {i}", "self", i * 1000) for i in range(interval)]
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
         await _drive_consume_transcripts(messages, config=config)
 
     summary_records = [r for r in caplog.records if "Detector session summary" in r.getMessage()]
@@ -488,7 +480,7 @@ async def test_consume_transcripts_closing_summary_emitted_below_heartbeat_inter
     messages = [_transcript_message("chunk", "prospect", 1000)]
     assert len(messages) < detector_main._HEARTBEAT_CHUNK_INTERVAL
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
         await _drive_consume_transcripts(messages, config=config)
 
     heartbeat_records = [r for r in caplog.records if "Detector heartbeat" in r.getMessage()]
@@ -518,10 +510,8 @@ async def test_consume_transcripts_dispatches_pain_point_detection(caplog) -> No
     injector = _FakeInjector()
     messages = [_transcript_message("we zitten uren aan offertes", "prospect", 1000)]
 
-    with caplog.at_level(logging.INFO, logger="sales_copilot.modules.detector.__main__"):
-        await _drive_consume_transcripts(
-            messages, config=config, injector=injector, window_classifier=classifier
-        )
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
+        await _drive_consume_transcripts(messages, config=config, injector=injector, window_classifier=classifier)
 
     assert classifier.calls == 1
     assert injector.dispatched == [("offerteproces", 0.9, "we zitten uren aan offertes", 1000)]
@@ -531,6 +521,80 @@ async def test_consume_transcripts_dispatches_pain_point_detection(caplog) -> No
     summary_msg = summary_records[0].getMessage()
     assert "classified=1" in summary_msg
     assert "dispatched=1" in summary_msg
+
+
+async def test_consume_transcripts_phase_gates_a_cloud_window_detection(caplog) -> None:
+    """The window (cloud LLM) path must be gated by the same rules as the free
+    embedding pipeline: a low-confidence pain point in the opening never reaches
+    the injector, and the suppression is counted."""
+    config = DetectorConfig(
+        min_chunks_to_classify=1,
+        classification_debounce_seconds=0.0,
+        confidence_threshold_low=0.5,
+        llm_provider="gemini",  # cloud path: detections come from WindowClassifier
+    )
+    detection = WindowDetection(
+        category="pain_point",
+        subcategory="offerteproces",
+        confidence=0.59,
+        evidence_quote="we zitten uren aan offertes",
+        reasoning="test detectie",
+    )
+    injector = _FakeInjector()
+    # The first chunk sets the call start, so this detection lands in the opening.
+    messages = [_transcript_message("we zitten uren aan offertes", "prospect", 20_000)]
+    gate = PhaseGate.from_config(_PHASES_YAML)
+
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
+        await _drive_consume_transcripts(
+            messages,
+            config=config,
+            injector=injector,
+            window_classifier=_FakeWindowClassifier(detections=[detection]),
+            phase_gate=gate,
+        )
+
+    assert injector.dispatched == []
+    assert gate.counts[REASON_OPENING] == 1
+    summary_records = [r for r in caplog.records if "Detector session summary" in r.getMessage()]
+    assert summary_records
+    summary_msg = summary_records[0].getMessage()
+    assert "dispatched=0" in summary_msg
+    assert "suppressed_phase=1" in summary_msg
+
+
+async def test_consume_transcripts_keeps_a_confident_window_detection(caplog) -> None:
+    """Same cloud path, confident pain point in the opening: it must be dispatched."""
+    config = DetectorConfig(
+        min_chunks_to_classify=1,
+        classification_debounce_seconds=0.0,
+        confidence_threshold_low=0.5,
+        llm_provider="gemini",
+    )
+    detection = WindowDetection(
+        category="pain_point",
+        subcategory="offerteproces",
+        confidence=0.92,
+        evidence_quote="we zitten uren aan offertes",
+        reasoning="test detectie",
+    )
+    injector = _FakeInjector()
+    messages = [_transcript_message("we zitten uren aan offertes", "prospect", 20_000)]
+    gate = PhaseGate.from_config(_PHASES_YAML)
+
+    with caplog.at_level(logging.INFO, logger="oncue.modules.detector.__main__"):
+        await _drive_consume_transcripts(
+            messages,
+            config=config,
+            injector=injector,
+            window_classifier=_FakeWindowClassifier(detections=[detection]),
+            phase_gate=gate,
+        )
+
+    assert injector.dispatched == [("offerteproces", 0.92, "we zitten uren aan offertes", 20_000)]
+    assert gate.counts[REASON_OPENING] == 0
+    summary_records = [r for r in caplog.records if "Detector session summary" in r.getMessage()]
+    assert "dispatched=1" in summary_records[0].getMessage()
 
 
 # --- detector status published to the dashboard ------------------------------
@@ -581,7 +645,8 @@ async def test_consume_transcripts_forces_a_publish_on_the_first_chunk() -> None
     await _drive_consume_transcripts(messages, config=config, status_publisher=publisher)
 
     forced_with_a_chunk = [
-        entry for entry in publisher.publishes
+        entry
+        for entry in publisher.publishes
         if entry["force"] and not entry["stopped"] and entry["counts"]["received"] == 1
     ]
     assert forced_with_a_chunk, "the first chunk must force a status publish"

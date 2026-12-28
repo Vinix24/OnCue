@@ -28,8 +28,8 @@ def _install(tmp_path: Path, env_text: str | None) -> Path:
     return tmp_path
 
 
-DUTCH = "Onbekende modus: 'bogus'. Gebruik 'dashboard' of 'record'."
-ENGLISH = "Unknown mode: 'bogus'. Use 'dashboard' or 'record'."
+DUTCH = "de virtualenv ontbreekt"
+ENGLISH = "the virtualenv is missing"
 
 
 @pytest.mark.parametrize(
@@ -37,15 +37,18 @@ ENGLISH = "Unknown mode: 'bogus'. Use 'dashboard' or 'record'."
     [(None, ENGLISH), ("LANGUAGE=nl\n", DUTCH), ("LANGUAGE = nl\n", DUTCH), ("LANGUAGE=en\n", ENGLISH)],
 )
 def test_launcher_error_follows_the_language_of_the_install(tmp_path: Path, env_text, expected) -> None:
-    result = _launch(_install(tmp_path, env_text), ["bogus"])
+    install = _install(tmp_path, env_text)
+    (install / "src/oncue").mkdir(parents=True)
+    (install / "src/oncue/__main__.py").touch()
+    result = _launch(install, [])
     assert result.returncode == 1
-    assert result.stderr.strip() == expected
+    assert expected in result.stderr
 
 
 def test_launcher_error_names_the_key_when_the_message_is_missing(tmp_path: Path) -> None:
     install = _install(tmp_path, None)
     for lang in ("en", "nl"):
         (install / "config" / "i18n" / f"{lang}.yaml").write_text('launcher:\n  other: "x"\n', encoding="utf-8")
-    result = _launch(install, ["bogus"])
+    result = _launch(install, [])
     assert result.returncode == 1
     assert result.stderr.strip() != ""

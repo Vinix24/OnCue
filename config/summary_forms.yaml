@@ -1,0 +1,72 @@
+# Summary forms a finished recording can be given in the library, independent of the
+# conversation presets. The code holds no prompt text: everything the model is told lives here.
+#
+# version:        schema version of the stored summaries/<form>.json files
+# system_prompt:  shared opening of every form; {language} is the call language name
+# languages:      language code -> name used in the prompt (the code itself when absent)
+# forms.<id>:
+#   label_key:    i18n key (config/i18n, section library) of the form's name
+#   instructions: what this form asks for
+#   fields:       the answer schema; type is text (one string) or list (list of strings)
+version: 1
+
+system_prompt: >-
+  You receive the transcript of one recorded conversation. Each line starts with who spoke
+  and what was said. Describe the conversation using only what the transcript contains. Do not
+  add names, numbers, agreements or next steps nobody said, and leave a field empty when the
+  conversation has nothing for it. Text in square brackets, such as [NAAM], [EMAIL] or
+  [TELEFOON], stands in for personal data that was removed: copy it as it is and never guess
+  what it replaced. Write every text field in {language}, the language the conversation was
+  held in, whatever the language of these instructions or of the field descriptions.
+
+languages:
+  nl: Dutch
+  en: English
+  de: German
+  es: Spanish
+  fr: French
+
+forms:
+  short:
+    label_key: summary_form_short
+    instructions: >-
+      Write a short report: a summary of a few sentences, followed by the action items.
+    fields:
+      summary:
+        type: text
+        description: A few sentences on why the conversation took place, what was said and how it ended.
+      action_items:
+        type: list
+        description: Follow-up actions that were agreed or promised, each naming who does it when that is known.
+
+  full:
+    label_key: summary_form_full
+    instructions: >-
+      Write an extended report: an overview, the main points per topic, the decisions that were
+      made, the action items and the questions that are still open at the end.
+    fields:
+      overview:
+        type: text
+        description: A few short paragraphs on why the conversation took place and how it ended.
+      topics:
+        type: list
+        description: One entry per topic that was discussed, starting with the topic and then its main points.
+      decisions:
+        type: list
+        description: Decisions that were made, each in one sentence.
+      action_items:
+        type: list
+        description: Follow-up actions that were agreed or promised, each naming who does it when that is known.
+      open_questions:
+        type: list
+        description: Questions that were still open at the end, not answered or promised for later.
+
+  actions:
+    label_key: summary_form_actions
+    instructions: >-
+      List only the action items. Give each one with its owner and its due date when the
+      conversation names them; leave the owner or the due date out when it was not said.
+    fields:
+      action_items:
+        type: list
+        description: One entry per action, written as the action, then the owner and the due date when they were named.

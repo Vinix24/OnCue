@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.audio.telephony_guard import ProcessWatcher, TelephonyTapGuard
+from oncue.audio.telephony_guard import ProcessWatcher, TelephonyTapGuard
 
 
 class _FakePolicy:
@@ -22,7 +22,7 @@ def free_policy() -> _FakePolicy:
 
 @pytest.fixture
 def pro_policy() -> _FakePolicy:
-    from sales_copilot.auth.license_format import FEATURE_CALLTAP
+    from oncue.auth.license_format import FEATURE_CALLTAP
 
     return _FakePolicy({FEATURE_CALLTAP})
 
@@ -31,7 +31,7 @@ def pro_policy() -> _FakePolicy:
 
 
 def test_process_watcher_detects_running_process(monkeypatch: pytest.MonkeyPatch) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     monkeypatch.setattr(tg, "_find_pid", lambda name: 12345 if name == "avconferenced" else None)
     watcher = ProcessWatcher("avconferenced")
@@ -41,7 +41,7 @@ def test_process_watcher_detects_running_process(monkeypatch: pytest.MonkeyPatch
 
 
 def test_process_watcher_detects_missing_process(monkeypatch: pytest.MonkeyPatch) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     monkeypatch.setattr(tg, "_find_pid", lambda name: None)
     watcher = ProcessWatcher("avconferenced")
@@ -84,7 +84,7 @@ def test_guard_excludes_telephony_even_when_process_not_running(
     # not running yet. A telephony target must stay excluded in the free tier
     # regardless of current PID state, because AudioTee re-resolves the PID at
     # tap-start.
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     monkeypatch.setattr(tg, "_find_pid", lambda name: None)
     guard = TelephonyTapGuard(feature_policy=free_policy)
@@ -99,7 +99,7 @@ def test_guard_treats_fuzzy_name_match_as_telephony(
     # Regression: a user could pass the substring "avconference" and have
     # AudioTee's pgrep -f resolve it to the same PID as avconferenced, while
     # the guard only matched the exact canonical name.
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     def _fake_find_pid(name: str) -> int | None:
         if "avconference" in name.lower():
@@ -117,7 +117,7 @@ def test_guard_fuzzy_match_does_not_false_positive_for_unrelated_process(
     free_policy: _FakePolicy,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     def _fake_find_pid(name: str) -> int | None:
         if name.lower() == "avconferenced":

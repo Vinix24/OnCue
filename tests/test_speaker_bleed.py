@@ -10,17 +10,17 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.speaker_bleed import (
+from oncue.core.config import DetectorConfig
+from oncue.core.speaker_bleed import (
     BleedSegment,
     drop_speaker_bleed,
     normalise_words,
 )
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.enrichment import ReportEnrichment, wait_for_pending_reports
-from sales_copilot.modules.reports.session import SessionData as TrackerSessionData
-from sales_copilot.modules.transcriber.postcall import merge_labeled_segments
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports import generator
+from oncue.modules.reports.enrichment import ReportEnrichment, wait_for_pending_reports
+from oncue.modules.reports.session import SessionData as TrackerSessionData
+from oncue.modules.transcriber.postcall import merge_labeled_segments
 
 SENTENCE = "Wij hebben een probleem met de facturatie van onze klanten"
 
@@ -145,7 +145,7 @@ def test_no_system_segments_returns_the_input_unchanged() -> None:
 
 
 def test_removal_is_logged_per_call_without_text(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="sales_copilot.core.speaker_bleed"):
+    with caplog.at_level(logging.INFO, logger="oncue.core.speaker_bleed"):
         run([seg("prospect", 10.0, 13.0, SENTENCE), seg("self", 10.3, 13.4, SENTENCE)])
     assert any("1 microphone lines (1 long, 0 short)" in r.getMessage() for r in caplog.records)
     assert "facturatie" not in caplog.text

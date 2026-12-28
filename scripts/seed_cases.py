@@ -3,7 +3,7 @@
 import asyncio
 from pathlib import Path
 
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB
 
 DB_PATH = Path(__file__).parent.parent / "data" / "cases.db"
 

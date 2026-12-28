@@ -5,15 +5,15 @@ two pure normalization helpers (``normalize_capture_method``,
 ``resolve_prospect_source``) are exercised directly via their injectable
 ``platform`` kwarg. ``DualAudioCapture.create()`` reads ``sys.platform``
 dynamically at call time, so its win32 routing is exercised by monkeypatching
-``sales_copilot.audio.capture.sys.platform`` instead.
+``oncue.audio.capture.sys.platform`` instead.
 """
 
 from __future__ import annotations
 
-import sales_copilot.audio.capture as cap
-from sales_copilot.audio.blackhole import BlackHoleStream
-from sales_copilot.audio.calltap import CallTapStream
-from sales_copilot.audio.capture import (
+import oncue.audio.capture as cap
+from oncue.audio.blackhole import BlackHoleStream
+from oncue.audio.calltap import CallTapStream
+from oncue.audio.capture import (
     AudioConfig,
     AudioTeeStream,
     DualAudioCapture,
@@ -21,7 +21,7 @@ from sales_copilot.audio.capture import (
     normalize_capture_method,
     resolve_prospect_source,
 )
-from sales_copilot.audio.wasapi import WasapiLoopbackStream
+from oncue.audio.wasapi import WasapiLoopbackStream
 
 # --- normalize_capture_method ------------------------------------------------
 

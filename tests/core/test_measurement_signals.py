@@ -14,9 +14,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from sales_copilot.core import measurement_signals as ms
-from sales_copilot.core.config import MeasurementConfig
-from sales_copilot.core.measurement_signals import (
+from oncue.core import measurement_signals as ms
+from oncue.core.config import MeasurementConfig
+from oncue.core.measurement_signals import (
     CorrectionAccumulator,
     ProLicenseHeartbeat,
     _license_fingerprint,
@@ -71,7 +71,7 @@ def test_correction_opt_in_payload_has_no_transcript(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("MEASUREMENT_CORRECTION_OPT_IN", "true")
     monkeypatch.setenv("MEASUREMENT_CORRECTION_ENDPOINT", "http://localhost:9999/correction")
     monkeypatch.setenv("INSTALL_CODE", "landing-42")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-test-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-test-key")
     posted: list[dict[str, Any]] = []
     monkeypatch.setattr(ms, "_post_json", lambda url, payload: posted.append(payload) or True)
 
@@ -150,7 +150,7 @@ def test_heartbeat_sends_when_pro(monkeypatch: pytest.MonkeyPatch) -> None:
     """Heartbeat sends license fingerprint + timestamp when Pro is active."""
     monkeypatch.setenv("MEASUREMENT_HEARTBEAT_ENABLED", "true")
     monkeypatch.setenv("MEASUREMENT_HEARTBEAT_ENDPOINT", "http://localhost:9999/beat")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-pro-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-pro-key")
     monkeypatch.setenv("INSTALL_CODE", "partner-x")
     posted: list[dict[str, Any]] = []
     monkeypatch.setattr(ms, "_post_json", lambda url, payload: posted.append(payload) or True)
@@ -173,7 +173,7 @@ def test_heartbeat_graceful_when_endpoint_down(monkeypatch: pytest.MonkeyPatch) 
     """Endpoint failure is non-fatal and does not raise."""
     monkeypatch.setenv("MEASUREMENT_HEARTBEAT_ENABLED", "true")
     monkeypatch.setenv("MEASUREMENT_HEARTBEAT_ENDPOINT", "http://localhost:1/beat")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "SCP-pro-key")
+    monkeypatch.setenv("ONCUE_LICENSE", "SCP-pro-key")
 
     heartbeat = ProLicenseHeartbeat(feature_policy=_FakePolicy(pro=True))
 

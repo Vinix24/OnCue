@@ -157,7 +157,7 @@ It should become the backend-agnostic transcript event publisher.
 
 Create a backend adapter protocol, for example in:
 
-- `src/sales_copilot/modules/transcriber/backends/base.py`
+- `src/oncue/modules/transcriber/backends/base.py`
 
 Suggested interface:
 
@@ -284,17 +284,17 @@ Reason:
 
 New files:
 
-- `src/sales_copilot/modules/transcriber/backends/base.py`
-- `src/sales_copilot/modules/transcriber/backends/wlk.py`
-- `src/sales_copilot/modules/transcriber/backends/whisper_cpp.py`
-- `src/sales_copilot/modules/transcriber/chunker.py`
-- `src/sales_copilot/modules/transcriber/wav_utils.py`
+- `src/oncue/modules/transcriber/backends/base.py`
+- `src/oncue/modules/transcriber/backends/wlk.py`
+- `src/oncue/modules/transcriber/backends/whisper_cpp.py`
+- `src/oncue/modules/transcriber/chunker.py`
+- `src/oncue/modules/transcriber/wav_utils.py`
 
 Existing files to refactor:
 
-- `src/sales_copilot/modules/transcriber/__main__.py`
-- `src/sales_copilot/modules/transcriber/engine.py`
-- `src/sales_copilot/core/config.py`
+- `src/oncue/modules/transcriber/__main__.py`
+- `src/oncue/modules/transcriber/engine.py`
+- `src/oncue/core/config.py`
 - `dashboard/index.html`
 - `dashboard/js/setup.js`
 - `config/presets.yaml`
@@ -390,7 +390,7 @@ Backward compatibility:
 
 ## 10. Orchestrator Parsing
 
-Update `_parse_call_config()` in `src/sales_copilot/__main__.py` to accept:
+Update `_parse_call_config()` in `src/oncue/__main__.py` to accept:
 
 ```json
 {

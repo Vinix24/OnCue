@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sales_copilot.audio.replay import ReplayAudioStream
+from oncue.audio.replay import ReplayAudioStream
 from tests.conftest_replay import make_synthetic_wav, run_bufferer_until_eof
 
 

@@ -14,7 +14,7 @@ bypasses ``PainPointRouter._keyword_match`` (layer 1's exact/near-exact
 fast path) via ``_embedding_only_classify`` below: ``classify()`` tries the
 keyword path first, and mixing its hits into this measurement would attribute
 keyword-layer behavior to the embedding layer. See
-``sales_copilot.modules.detector.cascade_eval._classify_layer`` for the same
+``oncue.modules.detector.cascade_eval._classify_layer`` for the same
 ``embedding_fast_path`` vs. keyword (``deterministic_accept``) distinction in
 the production pipeline.
 
@@ -36,11 +36,10 @@ utterances that are true positives for a *different*, semantically close
 route (e.g. a `capaciteit` utterance offered as a `lead_generation` foil).
 
 Precision/recall floors below are hardcoded from an actual measurement run
-against this fixture (see the module docstring's measurement note in the
-dispatch report), each relaxed by tolerating exactly one additional miss on
+against this fixture, each relaxed by tolerating exactly one additional miss on
 the observed sample size. They are not aspirational targets: several routes
 (`lead_generation`, `cross_sell`, `kosten`) measured well under 0.7 precision
-or recall and are flagged as findings in the dispatch report, not silently
+or recall and are reported as findings, not silently
 propped up by a lenient threshold.
 """
 
@@ -52,8 +51,8 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.router import PainPointRouter, RouteMatch
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.router import PainPointRouter, RouteMatch
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "pain_point_routing_eval.jsonl"
 
@@ -72,7 +71,7 @@ ROUTE_NAMES = [
     "kosten",
 ]
 
-# Measured on this exact fixture (see dispatch report). Floor = observed
+# Measured on this exact fixture. Floor = observed
 # count with one additional miss tolerated, not a re-derivation of the
 # measurement itself -- a real regression still trips these.
 PRECISION_FLOORS: dict[str, float] = {
@@ -178,7 +177,7 @@ def _per_route_metrics(
 
 @pytest.fixture(scope="module")
 def pain_point_router() -> PainPointRouter:
-    return PainPointRouter(DetectorConfig.from_env())
+    return PainPointRouter(DetectorConfig.from_env(), language="nl")
 
 
 @pytest.fixture(scope="module")

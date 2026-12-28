@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.detector.phase_detector import (
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.detector.phase_detector import (
     AutomaticPhaseDetector,
     TriggerBasedPhaseDetector,
     _extract_transcript_line,

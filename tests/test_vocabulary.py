@@ -1,10 +1,10 @@
-"""Tests for sales_copilot.modules.transcriber.vocabulary."""
+"""Tests for oncue.modules.transcriber.vocabulary."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from sales_copilot.modules.transcriber.vocabulary import (
+from oncue.modules.transcriber.vocabulary import (
     VocabularyConfig,
     load_vocabulary_config,
 )
@@ -79,7 +79,7 @@ def test_initial_prompt_without_prefix() -> None:
 
 def test_vocabulary_config_defaults_are_sensible() -> None:
     """The shipped default config must parse and contain known NL-B2B terms."""
-    from sales_copilot.modules.transcriber.vocabulary import DEFAULT_VOCABULARY_PATH
+    from oncue.modules.transcriber.vocabulary import DEFAULT_VOCABULARY_PATH
 
     vocab = load_vocabulary_config(DEFAULT_VOCABULARY_PATH)
 

@@ -2,8 +2,8 @@
 
 Covers normalisation, matching, threshold exit codes, and baseline-delta
 comparison against synthetic transcript strings. The real audio/pipeline path
-is exercised separately (see tests/fixtures/entity_recall_demo/ and the
-dispatch report) -- these tests stub ``transcribe_via_pipeline`` so they run
+is exercised separately (see tests/fixtures/entity_recall_demo/) -- these
+tests stub ``transcribe_via_pipeline`` so they run
 without a whisper.cpp/mlx-whisper backend installed.
 """
 

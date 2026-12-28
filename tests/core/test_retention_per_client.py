@@ -12,8 +12,8 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sales_copilot.core import retention
-from sales_copilot.core.session_store import SessionStore
+from oncue.core import retention
+from oncue.core.session_store import SessionStore
 
 
 def _write_klant_yaml(klanten_root: Path, slug: str, *, bewaren_dagen: int | None) -> None:

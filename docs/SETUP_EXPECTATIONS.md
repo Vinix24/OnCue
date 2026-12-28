@@ -1,25 +1,30 @@
 # Setup Expectations (the honest version)
 
-This document is deliberately direct and honest.
-If you're setting up OnCue for the first time on macOS, the one-line install does most of the work.
-You still download a 1.5 GB speech model and grant two macOS permissions yourself.
+This document says plainly what setting up OnCue takes.
+On macOS there are two routes: the `.dmg` app, or the one-line install. Either way a 1.5 GB speech model is downloaded and you grant two macOS permissions yourself.
 That's simple, but not magic.
+
+## Two routes
+
+- **The `.dmg` app** ([INSTALL.md](../INSTALL.md#download-the-app-dmg-for-everyone)): download `OnCue-<version>-arm64.dmg` from the release page, drag OnCue to Applications and open it. The release is built, signed with a Developer ID and notarized with `scripts/build_dmg.sh` and checked by `scripts/release_dmg.sh` (ADR-006). A check of the `.dmg` on a clean Mac is still pending. Data and logs live in `~/Library/Application Support/OnCue`.
+- **The one-line install**: everything below, inside `~/OnCue`.
 
 ## What you get (and what you don't)
 
 ### What you do get
 
-- A **one-line installer** you paste in Terminal (see [INSTALL.md](../INSTALL.md#one-line-in-terminal-the-second-route)), or an AI assistant that follows [INSTALL_WITH_AI.md](INSTALL_WITH_AI.md). It downloads OnCue into `~/OnCue` and ends with the app `~/Applications/OnCue.app`
+- A **one-line installer** (second route) you paste in Terminal (see [INSTALL.md](../INSTALL.md#one-line-in-terminal-the-second-route)), or an AI assistant that follows [INSTALL_WITH_AI.md](INSTALL_WITH_AI.md). It downloads OnCue into `~/OnCue` and ends with the app `~/Applications/OnCue.app`
 - On the release route (when a release carries prebuilt programs): no compiler, no Homebrew, no password. A private Python 3.11 (uv) and the Python packages go inside `~/OnCue`
 - On the build route (the fallback): Apple's command line tools, Homebrew, Python 3.11 and CMake, and a local build of whisper.cpp and AudioTee
 - Automatic checks on macOS version (14.2 or newer) and Apple Silicon
-- The speech model download (`large-v3-turbo`, 1.5 GB)
+- The speech model download (`large-v3-turbo`, 1.5 GB, SHA-256 checked)
+- On the `.dmg` route: that download happens at the first start, with a progress bar
 - A status block at the end that says `OK` or `NOT OK` with the fix, for the transcriber, audio capture and the app
 - Manual BlackHole routing is not installed. It is an optional fallback you set up yourself (see [INSTALL.md](../INSTALL.md#optional-fallback-blackhole-audio-routing))
 
 ### What you don't get
 
-- No signed or notarized `.app` or `.dmg` download, and no "click-next" wizard (the app is built on your Mac by the installer)
+- On the one-line route the app is ad-hoc signed on your own Mac, not notarized. The signed and notarized app is the `.dmg`
 - No magic bypass of macOS security
 - No guarantee that corporate device policy allows everything
 
@@ -51,7 +56,7 @@ In those cases: arrange help in advance from IT or someone with macOS developer 
 Apple blocks automatic consent for sensitive permissions. macOS asks the first time you open OnCue.app. If you dismissed a prompt, set it in **System Settings > Privacy & Security**:
 
 1. **Microphone**
-- Grant permission to `OnCue` (listed as `applet`), or to Terminal when you start OnCue from there
+- Grant permission to **OnCue** (the `.dmg` app and, on the one-line install, the launcher, which may be listed as `applet`), or to Terminal when you start OnCue from there
 
 2. **Audio Recording** (macOS 14.4+), or **System Audio Recording Only** (Dutch: *Alleen systeemaudio-opname*) on newer macOS
 - Needed for the AudioTee process tap (the default audio route). Without this permission the other side of the call is silent, without an error.
@@ -91,14 +96,20 @@ The installer does not open these pages and does not set the toggles for you.
 
 ### 4. Whisper model download takes long or seems stuck
 
-- Default model: `large-v3-turbo` (~800 MB, one-time — was 3 GB with `large-v3`)
-- First warmup after download: ~5 seconds (was ~30s with `large-v3`)
-- Cause of the delay: network speed or HuggingFace throttling
-- Effect: setup does continue, but finishes later
+- Default model: `large-v3-turbo`, 1.5 GB (1,624,555,275 bytes), one-time
+- The `.dmg` app downloads it at the first start and shows the progress. A stopped download resumes from the partial `.part` file; a damaged file (SHA-256 mismatch) is removed and the page offers **Try again**. Recording stays disabled until the model is there
+- The one-line install resumes a partial download and also removes a file that fails its SHA-256 check
+- Cause of the delay: network speed or Hugging Face throttling. A full disk stops it with "Disk full"
+- Effect: the first start finishes later; nothing else is lost
 
-### 5. Start Call fails / no transcript after start
+### 5. A slow Mac
 
-- Cause: port conflict, wrong output, first-run warmup
+- After the first model download OnCue runs a speed check once (four short fixed clips). On a fast Mac nothing changes. On a slower one the installer default may be replaced by the smaller `base` model. If live transcription cannot keep up, "Live coach" opens the notetaker, which records and transcribes after the call, with a **Try live anyway** button (`ONCUE_LIVE_ANYWAY=1`). A model you chose yourself is never replaced. Details: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#problem-slow-mac-live-transcription)
+
+### 6. Start fails / no transcript after start
+
+- Cause: port 8760 taken or an older OnCue still running, wrong output, auto-stop or a tap warning, first-run warmup
+- See [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - Effect: the frontend seems silent or shows an error
 
 ## Honest comparison: "Isn't Fireflies/Gong just easier then?"
@@ -164,7 +175,7 @@ Important: "attempts" is the right word. Some macOS components deliberately can'
 ## What you have to validate manually after the installer
 
 - Does the status block say `Transcriber OK`, `Audio capture OK` and `App OK`?
-- Does OnCue.app open, and do both level meters move in a short test recording?
+- Does OnCue.app open on the library, and does a short test recording show both tracks? The first start has finished its setup and the model download
 - Does `transcript.md` appear after Stop?
 - Are you using the manual BlackHole fallback? Then check that output is set to "OnCue Output" (or your equivalent). On the default AudioTee route this doesn't apply.
 
@@ -175,7 +186,7 @@ Ask for help if one of these is true:
 - You've been stuck on the same step for >30 minutes
 - You keep getting permission errors despite the toggles
 - BlackHole doesn't appear, even after a restart
-- OnCue won't start or stops immediately (`data/logs/launcher-record.log`)
+- OnCue won't start or stops immediately (`data/logs/launcher-server.log` on the one-line install, `runtime.log` and `recorder.log` in `~/Library/Application Support/OnCue/data/logs/` on the `.dmg`)
 - Corporate policy blocks Homebrew or Apple's command line tools (only the build route needs them)
 
 ## What info to include when asking for help
@@ -185,7 +196,7 @@ Send this along right away, it saves a lot of time:
 - macOS version: `sw_vers -productVersion`
 - Device type: `uname -m`
 - The newest install log from `~/Library/Logs/OnCue/`
-- Latest runtime log lines: `tail -n 100 ~/OnCue/data/logs/copilot.log`
+- Latest log lines: `tail -n 100 ~/OnCue/data/logs/recorder.log` (`.dmg`: under `~/Library/Application Support/OnCue/data/logs/`)
 - Exactly what you've already tried
 
 ## Phone calls (iPhone relay)
@@ -194,9 +205,9 @@ The default audio route (AudioTee) taps your Mac's entire system output mix (`ta
 
 A real phone call doesn't. If you call via the iPhone relay (Continuity) or FaceTime audio, the caller audio bypasses the normal system output, going straight through macOS's telephony daemon `avconferenced`. Neither the AudioTee system tap nor BlackHole hears that prospect then. This is the well-known reason a call with a Bluetooth headset previously produced no prospect transcript.
 
-The solution is a different kind of process tap: instead of tapping the system output or an audio device, the copilot taps the audio of the `avconferenced` process itself via Core Audio process taps (macOS 14.2+, the same API as the default AudioTee route). That brings the prospect stream back without routing tricks. This is a Sales Pro feature (`FEATURE_CALLTAP`).
+The solution is a different kind of process tap: instead of tapping the system output or an audio device, the copilot taps the audio of the `avconferenced` process itself via Core Audio process taps (macOS 14.2+, the same API as the default AudioTee route). That brings the prospect stream back without routing tricks. This is a Pro feature (`audio.calltap`).
 
-**The switch:** set `PROSPECT_SOURCE=audiotee_call` in `.env`. The default stays `blackhole` — which here means "just use your normal video-call route" (the default AudioTee system tap or the manual BlackHole fallback) — so your existing Teams/Zoom setup doesn't change unless you explicitly choose this. You can also pass the choice per conversation via the `prospect_source` field in the start_call config.
+**The switch:** set `PROSPECT_SOURCE=audiotee_call` in `.env`. The default stays `blackhole` — which here means "just use your normal video-call route" (the default AudioTee system tap or the manual BlackHole fallback). With a Pro license, automatic call start on a phone or FaceTime call picks `audiotee_call` by itself. You can also pass the choice per conversation via the `prospect_source` field in the start_call config.
 
 **What you can do in this mode:**
 
@@ -205,13 +216,11 @@ The solution is a different kind of process tap: instead of tapping the system o
 
 **What you need:**
 
-- The AudioTee binary at `AUDIOTEE_BINARY_PATH` (default `./bin/audiotee`) — the same binary as the default system-tap route, part of the OSS/Free install (built by `setup.sh`/`install.sh`).
+- The AudioTee binary at `AUDIOTEE_BINARY_PATH` (default `./bin/audiotee`) — the same binary as the default system-tap route, part of the OSS/Free install (placed from the release on the release route, built by `install.sh` on the build route).
 - Microphone and system audio permissions, just like for the AudioTee/BlackHole route.
 - An active call process (`avconferenced` runs as soon as you make a call). If it isn't running, the copilot reports that via an `audio_warning` instead of crashing.
 
-**Honest caveat:** an idle `avconferenced` delivers a silent but running stream. The liveness check counts chunks, not volume, so it only triggers when no audio comes in at all (process absent or tap failed), not on silence-during-connection. So don't expect a warning if you open the tap and aren't calling yet.
-
-Background and the measurement results are in `claudedocs/2026-06-05-deepresearch-telefonie-audio-capture.md`.
+**Note:** an idle `avconferenced` delivers a silent but running stream. The check for that idle call tap counts chunks, not volume, so don't expect a warning if you open the tap and aren't calling yet. The normal system tap is different: it warns when exact zeros follow earlier signal (30 seconds) and reconnects up to 3 times.
 
 ## Summary in one sentence
 
@@ -219,10 +228,10 @@ This is a powerful local setup that requires realistic manual steps; with the in
 
 ## Recommended flow (short)
 
-1. Paste the one-line install in Terminal (see [INSTALL.md](../INSTALL.md#one-line-in-terminal-the-second-route))
-2. Open `~/Applications/OnCue.app` and choose **Record and transcribe** (**Opnemen en uitschrijven** on a Dutch install)
-3. Click Allow on the macOS permission prompts
-4. Record 30 seconds, press Stop and check that `transcript.md` appears
+1. Install the `.dmg`, or paste the one-line install in Terminal (see [INSTALL.md](../INSTALL.md))
+2. Open OnCue. It opens on the library of recordings; on the first start it walks you through a short setup and downloads the speech model
+3. Click Allow on the macOS permission prompts, then press **Record**
+4. Record 30 seconds, press Stop and check that `transcript.md` appears (`data/sessions/<time>/`)
 5. If something is broken: go to `docs/TROUBLESHOOTING.md`
 
 ## Finally: why this honesty

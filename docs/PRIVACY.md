@@ -76,6 +76,14 @@ which ships as `none`:
 4. **A public provider with your own key.** OpenRouter, which gives access to many models with one key.
    The text is processed under that provider's terms, region settings, and DPA.
 
+AI services are kept in a local register (`ai_services.json`); a recording can use its own service or none:
+
+- The privacy tier follows a service's address: only a literal loopback address is local, a DNS name is public.
+  Azure and Vertex follow `TRUST_OWN_TENANT`.
+- Redirects from a service are refused, and the error body of a service is kept out of the logs.
+- A recording's chosen service is never swapped for another one, not even when that service is removed or
+  lands above the conversation's privacy ceiling: the work is refused instead.
+
 No LLM key or model ships with OnCue. The own-tenant tier enables processing
 within your existing tenant; the configuration does not automatically make an
 organization compliant. The organization deploying OnCue remains the data
@@ -154,9 +162,12 @@ transcriber.
 
 The notetaker route (`scripts/record_server.py`) has no client choice and no ceiling
 check. It transcribes the recorded WAV files through `transcribe_session`, which calls
-`transcribe_file_segments` on the configured backend. The Groq backend does not
-implement that method, so a cloud transcription backend does not work in the
-notetaker. That is a missing feature, not a safeguard.
+`transcribe_file_segments` on the configured backend. whisper.cpp, mlx-whisper and
+Groq all implement that method, so the whisper.cpp-to-mlx fallback keeps the
+notetaker working. With `WHISPER_BACKEND=groq`, the notetaker uploads each recorded
+track for transcription to Groq, split into audio chunks when a track exceeds Groq's
+file-size limit: cloud transcription is opt-in in the notetaker exactly as it is in
+the live path.
 
 For a sensitive or regulated call keep `WHISPER_BACKEND=whisper.cpp` (or
 `mlx-whisper`) and `WHISPER_CPP_SERVER_HOST=127.0.0.1`, and set the client's
@@ -215,18 +226,29 @@ owner-only rights (0600, folder 0700) and no transcript text goes to the logs.
 
 Recordings go to `data/sessions/<id>/`, and the two routes differ:
 
-- **Live copilot** (`python -m sales_copilot`): WAV files are written only with
+- **Live copilot** (`python -m oncue`): WAV files are written only with
   `RECORD_AUDIO=true`. With `RECORD_AUDIO=false` (the default) no audio is
   saved; transcription and detection keep working on in-memory buffers.
 - **Notetaker** ("Record and transcribe" in the app, the default choice since
-  rc.6, served by `scripts/record_server.py`): always writes both WAV tracks
-  (your mic and the system audio) to `data/sessions/<time>/`. There is no
-  setting that turns this off, and the retention sweep does not remove it (see
-  below). The WAV files and `metadata.json` are owner-only (0600, session
-  folder 0700, written by `audio/recorder.py`); the `transcript.md` the
-  notetaker writes follows the process umask. To delete a notetaker recording,
-  remove its session folder by hand: `data/sessions/<time>/`, or
-  `~/Library/Application Support/SalesCopilot/data/sessions/<time>/` in the
+  rc.6, served by `scripts/record_server.py`): writes both WAV tracks (your mic
+  and the system audio) to `data/sessions/<time>/` and keeps them by default.
+  Set `NOTETAKER_KEEP_AUDIO=false` in `.env` to delete both WAVs once
+  `transcript.md` has been written successfully; a failed or still-pending
+  transcription keeps the audio, and `metadata.json` records that the audio was
+  removed and when. The library then shows "audio removed after
+  transcription". Each WAV deletion leaves one content-free `audio_removed`
+  line in the local audit ledger. The WAV files and `metadata.json` are
+  owner-only (0600, session folder 0700, written by `audio/recorder.py`); the
+  `transcript.md` the notetaker writes follows the process umask. The
+  `DATA_RETENTION_DAYS` sweep also removes whole notetaker session folders
+  older than the window, except a folder that is still recording
+  (`.recording`) or waiting for transcription (`.transcribe-pending`). Each
+  such folder removal writes one `purge` audit line (reason `retention`)
+  before the delete. The sweep compares a folder's timestamp with the UTC
+  offset valid on that folder's date, so a daylight-saving change cannot purge
+  it an hour early. To delete a recording sooner, remove its session
+  folder: `data/sessions/<time>/`, or
+  `~/Library/Application Support/OnCue/data/sessions/<time>/` in the
   packaged macOS app.
 
 Both folders sit under the same base directory, which depends on how you run OnCue:
@@ -234,10 +256,16 @@ Both folders sit under the same base directory, which depends on how you run OnC
 | How you run it | Base directory | Report | Recordings |
 |---|---|---|---|
 | Checkout of the repository (also `pip install -e .`) | The repository root | `<repo>/data/reports/` | `<repo>/data/sessions/<id>/` |
-| Packaged macOS app | `~/Library/Application Support/SalesCopilot/` | `.../data/reports/` | `.../data/sessions/<id>/` |
-| `pipx` or `pip install` (not editable), macOS | `~/Library/Application Support/SalesCopilot/` | `.../data/reports/` | `.../data/sessions/<id>/` |
-| `pipx` or `pip install` (not editable), Linux | `$XDG_DATA_HOME/SalesCopilot/`, default `~/.local/share/SalesCopilot/` | `.../data/reports/` | `.../data/sessions/<id>/` |
-| `pipx` or `pip install` (not editable), Windows | `%LOCALAPPDATA%\SalesCopilot\` | `...\data\reports\` | `...\data\sessions\<id>\` |
+| Packaged macOS app | `~/Library/Application Support/OnCue/` | `.../data/reports/` | `.../data/sessions/<id>/` |
+| `pipx` or `pip install` (not editable), macOS | `~/Library/Application Support/OnCue/` | `.../data/reports/` | `.../data/sessions/<id>/` |
+| `pipx` or `pip install` (not editable), Linux | `$XDG_DATA_HOME/OnCue/`, default `~/.local/share/OnCue/` | `.../data/reports/` | `.../data/sessions/<id>/` |
+| `pipx` or `pip install` (not editable), Windows | `%LOCALAPPDATA%\OnCue\` | `...\data\reports\` | `...\data\sessions\<id>\` |
+
+Earlier versions used a folder called `SalesCopilot` in the same places. It is
+still picked up: on macOS and Linux it is moved to `OnCue` automatically on first
+use. It keeps being used under its old name on Windows, and when the move is not
+possible (for example while another process uses it). When you delete data by
+hand, check for a `SalesCopilot` folder and for an `OnCue.unused-<time>` folder too.
 
 The base directory is resolved in `core/paths.py`. The local audit ledger
 lives under the same base in `.vnx-data/audit/`.
@@ -324,7 +352,7 @@ how well you trust the patterns.
 
 | Data type | Where processed | Retained until |
 |---|---|---|
-| Audio (mic + system) | Locally on your Mac. With `WHISPER_BACKEND=groq` or a remote `WHISPER_CPP_SERVER_HOST` (opt-in), each chunk is sent to that destination for transcription, without a PII filter | Session duration (buffer). Live copilot: WAV in `data/sessions/` only if `RECORD_AUDIO=true`. Notetaker: WAVs always, until you delete the session folder by hand |
+| Audio (mic + system) | Locally on your Mac. With `WHISPER_BACKEND=groq` or a remote `WHISPER_CPP_SERVER_HOST` (opt-in), each chunk is sent to that destination for transcription, without a PII filter | Session duration (buffer). Live copilot: WAV in `data/sessions/` only if `RECORD_AUDIO=true`. Notetaker: WAVs kept by default (with `NOTETAKER_KEEP_AUDIO=false` deleted after transcription), or removed by the `DATA_RETENTION_DAYS` sweep or by hand |
 | Transcript text (live) | Local (Whisper, unless a remote transcription route is configured). With an LLM provider configured, to that provider per task: detection window, rolling summary, live suggestions (see the per-task table above). PII policy applies | Session duration for buffers; post-call report in `data/reports/` |
 | Full transcript | Local in post-call report, and as a readable copy `<prefix>_transcript.md` next to it (same folder, owner-only 0600, same content as `full_transcript`, same `REPORT_REDACT_PII` rule). With an LLM provider configured, the whole transcript goes to the report provider for enrichment and term corrections (PII policy applies); optionally to the deep-insight lane destination (Pro, opt-in, PII-redacted); optionally to an operator-configured report-delivery directory/endpoint (opt-in, unredacted by default, see `REPORT_REDACT_PII`). The `.md` copy is never part of that delivery | Until you delete it (both files in `data/reports/`); `scripts/purge_session.py` and the `DATA_RETENTION_DAYS` sweep remove both for sessions registered in `sessions.db` |
 | Your own speech (mic) | Local. Not transcribed live by default. Transcribed after the call from `self.wav` when `RECORD_AUDIO=true`, then part of the report text | Until you delete it |
@@ -341,8 +369,10 @@ RECORD_AUDIO=false
 
 On the live copilot route, if `RECORD_AUDIO=false` is set, no WAV files are stored.
 Transcription and detection keep working unchanged via in-memory audio buffers.
-The notetaker route ignores `RECORD_AUDIO` and always records both tracks; see
-"Where the report and the recordings are stored" above.
+The notetaker route has its own setting, `NOTETAKER_KEEP_AUDIO` (default
+`true`): it records both tracks and keeps them unless you set it to `false`,
+which deletes the WAVs after a successful transcription. See "Where the report
+and the recordings are stored" above.
 
 ---
 
@@ -390,9 +420,10 @@ OnCue does not store voice profiles. Local diarization gives anonymous labels (`
 
 On the live copilot route, OnCue only records conversation audio if you set
 `RECORD_AUDIO=true`. By default recording is off (`RECORD_AUDIO=false`); you
-turn it on explicitly. The notetaker route works the other way: it records both
-WAV tracks whenever you start a recording there and ignores `RECORD_AUDIO`, so
-obtain consent before you press Record.
+turn it on explicitly. The notetaker route is independent of `RECORD_AUDIO`: it
+records both WAV tracks whenever you start a recording there and keeps them
+unless `NOTETAKER_KEEP_AUDIO=false` is set, so obtain consent before you press
+Record.
 
 ### Configurable consent tier
 
@@ -450,12 +481,12 @@ Guidelines for common scenarios:
 
 Implementation: delete files in `data/sessions/` (recordings) and `data/reports/` (reports with the transcript, `*_report.json` and `*_transcript.md`) according to your policy.
 Automated purge is available via `DATA_RETENTION_DAYS` in `.env` combined
-with `scripts/retention_purge.py` (to be scheduled via cron), and the live
-copilot runs the same sweep once at every start. By default auto-purge is off
-(`DATA_RETENTION_DAYS=0`). The sweep only removes sessions registered in
-`sessions.db` (the live copilot route). Notetaker recordings are not registered
-there, so no `DATA_RETENTION_DAYS` setting removes them; delete those folders
-by hand.
+with `scripts/retention_purge.py` (to be scheduled via cron), and OnCue runs
+the same sweep once at every start, in the background. By default auto-purge is off
+(`DATA_RETENTION_DAYS=0`). The sweep removes sessions registered in
+`sessions.db` (the live copilot route) and notetaker session folders under
+`data/sessions/<timestamp>/`; a notetaker folder that is still recording or
+waiting for transcription is never removed.
 
 ---
 
@@ -517,8 +548,10 @@ OnCue has two audit layers:
 **Local audit ledger (all tiers):** `AuditWriter` writes an append-only
 NDJSON log of every AI decision that touches personal data. This includes
 consent events, detection outcomes in recruitment mode, and other
-AI Act Annex III-relevant decisions. The log lives in `.vnx-data/audit/` and
-does not leave the machine.
+AI Act Annex III-relevant decisions. Deletions are recorded too, without
+content: `purge` for a purge or retention sweep and `audio_removed` for the
+notetaker WAVs removed after transcription. The log lives in
+`.vnx-data/audit/` and does not leave the machine.
 
 **Central audit chaining (Pro):** `TieredAuditWriter` additionally sends a
 SHA-256 hash of each record to the central endpoint. See the "Central
@@ -548,10 +581,14 @@ name, key text, audio, transcript, or other conversation data.
 
 **Endpoint and frequency:**
 
-`POST https://license.salescopilot.app/license/check` (configurable via
-`SALES_COPILOT_LICENSE_CHECK_URL`). The call happens at startup when the
+`POST https://license-worker.vincentvandeth.workers.dev/license/check` (configurable via
+`ONCUE_LICENSE_CHECK_URL` in dev builds only). The call happens at startup when the
 local cache is missing or older than 7 days. In between, the cached
-outcome from `~/.sales_copilot/revocation_cache.json` is used.
+outcome from `~/.oncue/revocation_cache.json` is used. The host is a
+Cloudflare Workers deployment; the request body carries only the random `license_id`,
+and a `license_id` that the worker does not know is treated as revoked. The request also
+carries `User-Agent: OnCue/<version>` (no cookies or other identifying headers); a 403
+from the service is a logged failed check, never a revocation.
 
 **Response:**
 
@@ -622,9 +659,10 @@ tool) owns that decision.
 
 `DATA_RETENTION_DAYS` determines how long session data is retained. `0` (default)
 disables auto-purge. The actual deletion runs via
-`scripts/retention_purge.py` (to be scheduled via cron); the live copilot also
-runs the same sweep once at every start. The sweep only touches sessions
-registered in `sessions.db`, so it does not remove notetaker recordings.
+`scripts/retention_purge.py` (to be scheduled via cron); OnCue also
+runs the same sweep once at every start. The sweep touches sessions registered
+in `sessions.db` and notetaker session folders under `data/sessions/`, skipping
+any folder that is still recording or waiting for transcription.
 
 ---
 
@@ -695,8 +733,10 @@ prospect about recording. Seek legal advice if in doubt.
 
 On the live copilot route, disable recording (`RECORD_AUDIO=false` in `.env`)
 and restart the system. Transcription and detection also work without WAV
-recording. The notetaker route has no off switch: it always writes the two WAV
-tracks, so on that route the only way to avoid a recording is not to start it.
+recording. On the notetaker route set `NOTETAKER_KEEP_AUDIO=false` in `.env`:
+both WAV tracks are then deleted as soon as the transcript is written. The
+notetaker still records during the call, so a conversation that must not be
+recorded at all should not be started there.
 
 **Does OnCue comply with the GDPR?**
 
@@ -709,10 +749,11 @@ configure and use the tool. Engage a lawyer for a formal assessment.
 By default, as long as you don't delete them. Set `DATA_RETENTION_DAYS` in `.env`
 to activate an automatic retention limit; `scripts/retention_purge.py`
 then deletes older session data, reports and their `_transcript.md` copies when run via cron,
-and the live copilot runs the same sweep at every start. Only sessions registered
-in `sessions.db` are purged; notetaker recordings are not registered, so delete
-those `data/sessions/<time>/` folders by hand. Manage
-`data/sessions/` and `data/reports/` according to your own policy.
+and OnCue runs the same sweep at every start. The sweep removes
+sessions registered in `sessions.db` and notetaker session folders under
+`data/sessions/<time>/`, except a folder that is still recording or waiting for
+transcription. Manage `data/sessions/` and `data/reports/` according to your own
+policy.
 
 ---
 

@@ -31,27 +31,27 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
 import e2e_latency_harness as harness  # noqa: E402
 
-from sales_copilot.core.config import (  # noqa: E402
+from oncue.core.config import (  # noqa: E402
     DetectorConfig,
     SlidesConfig,
     TranscriberConfig,
     WebSocketConfig,
     with_overrides,
 )
-from sales_copilot.core.preset import load_preset  # noqa: E402
-from sales_copilot.modules.copilot.injector import SlideInjector  # noqa: E402
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import PricingTable  # noqa: E402
-from sales_copilot.modules.detector.llm_confirm import LLMConfirmClient  # noqa: E402
-from sales_copilot.modules.detector.pipeline import DetectionPipeline  # noqa: E402
-from sales_copilot.modules.detector.router import PainPointRouter  # noqa: E402
-from sales_copilot.modules.detector.window_classifier import (  # noqa: E402
+from oncue.core.preset import load_preset  # noqa: E402
+from oncue.modules.copilot.injector import SlideInjector  # noqa: E402
+from oncue.modules.detector.debouncer import PainPointDebouncer  # noqa: E402
+from oncue.modules.detector.eval_shared import PricingTable  # noqa: E402
+from oncue.modules.detector.llm_confirm import LLMConfirmClient  # noqa: E402
+from oncue.modules.detector.pipeline import DetectionPipeline  # noqa: E402
+from oncue.modules.detector.router import PainPointRouter  # noqa: E402
+from oncue.modules.detector.window_classifier import (  # noqa: E402
     WindowAnalysis,
     WindowClassifier,
     WindowDetection,
 )
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB  # noqa: E402
-from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB  # noqa: E402
+from oncue.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
 from tests.conftest_replay import make_synthetic_wav  # noqa: E402
 
 _SESSIONS_DIR = Path("data/sessions")
@@ -217,12 +217,25 @@ def test_stage_stats_percentiles() -> None:
 def test_build_report_counts_over_5s_bar_and_escalation_rate() -> None:
     segments = [
         harness.SegmentResult(
-            session="s", index=0, outcome="emitted", escalated=False,
-            vad_close_ts=0.0, whisper_done_ts=0.1, router_done_ts=0.2, emit_ts=1.0,
+            session="s",
+            index=0,
+            outcome="emitted",
+            escalated=False,
+            vad_close_ts=0.0,
+            whisper_done_ts=0.1,
+            router_done_ts=0.2,
+            emit_ts=1.0,
         ),
         harness.SegmentResult(
-            session="s", index=1, outcome="emitted", escalated=True,
-            vad_close_ts=0.0, whisper_done_ts=0.1, router_done_ts=0.2, llm_end_ts=6.0, emit_ts=6.1,
+            session="s",
+            index=1,
+            outcome="emitted",
+            escalated=True,
+            vad_close_ts=0.0,
+            whisper_done_ts=0.1,
+            router_done_ts=0.2,
+            llm_end_ts=6.0,
+            emit_ts=6.1,
         ),
         harness.SegmentResult(session="s", index=2, outcome="no_match", escalated=False, vad_close_ts=0.0),
     ]
@@ -402,8 +415,12 @@ def _parse_main_args(argv: list[str]) -> argparse.Namespace:
 
 def test_render_markdown_v1_mode_shows_production_wiring_gap_limitation() -> None:
     report = harness.build_report(
-        [], mode="dry-run", candidate=harness._DEFAULT_CANDIDATE, effective_timeout_ms=7000,
-        sessions_scanned=0, dry_run_cost_preview=None,
+        [],
+        mode="dry-run",
+        candidate=harness._DEFAULT_CANDIDATE,
+        effective_timeout_ms=7000,
+        sessions_scanned=0,
+        dry_run_cost_preview=None,
     )
     md = harness.render_markdown(report)
     assert "Production-wiring gap" in md
@@ -413,8 +430,12 @@ def test_render_markdown_v1_mode_shows_production_wiring_gap_limitation() -> Non
 
 def test_render_markdown_v2_mode_shows_v2_limitations_not_wiring_gap() -> None:
     report = harness.build_report(
-        [], mode="v2-run", candidate=harness._DEFAULT_CANDIDATE, effective_timeout_ms=7000,
-        sessions_scanned=0, dry_run_cost_preview=None,
+        [],
+        mode="v2-run",
+        candidate=harness._DEFAULT_CANDIDATE,
+        effective_timeout_ms=7000,
+        sessions_scanned=0,
+        dry_run_cost_preview=None,
     )
     md = harness.render_markdown(report)
     assert "Production-wiring gap" not in md
@@ -424,10 +445,16 @@ def test_render_markdown_v2_mode_shows_v2_limitations_not_wiring_gap() -> None:
 
 def test_render_markdown_v2_dry_run_cost_preview_uses_would_classify_key() -> None:
     report = harness.build_report(
-        [], mode="v2-dry-run", candidate=harness._DEFAULT_CANDIDATE, effective_timeout_ms=7000,
+        [],
+        mode="v2-dry-run",
+        candidate=harness._DEFAULT_CANDIDATE,
+        effective_timeout_ms=7000,
         sessions_scanned=0,
         dry_run_cost_preview={
-            "would_classify_count": 3, "input_tokens": 100, "output_tokens": 50, "estimated_cost": None,
+            "would_classify_count": 3,
+            "input_tokens": 100,
+            "output_tokens": 50,
+            "estimated_cost": None,
         },
     )
     md = harness.render_markdown(report)
@@ -449,6 +476,7 @@ async def _build_fast_route_pipeline(tmp_path: Path) -> tuple[DetectionPipeline,
         debounce_seconds=0,
         only_classify_prospect=True,
         preset_name="sales",
+        call_language="nl",
     )
     router = PainPointRouter(detector_config)
     hooks = harness._SegmentHooks()
@@ -689,9 +717,7 @@ def test_run_session_v2_buffer_below_min_skips_classify(tmp_path: Path) -> None:
     """A single synthetic segment against min_chunks_to_classify=3 never reaches the
     gate -- mirrors detector/__main__.py's own min_chunks_to_classify check."""
     results, window_classifier = asyncio.run(
-        _run_synthetic_session_v2(
-            tmp_path, analysis=WindowAnalysis(detections=[]), min_chunks_to_classify=3
-        )
+        _run_synthetic_session_v2(tmp_path, analysis=WindowAnalysis(detections=[]), min_chunks_to_classify=3)
     )
 
     assert len(results) == 1
@@ -703,7 +729,7 @@ def test_run_session_v2_buffer_below_min_skips_classify(tmp_path: Path) -> None:
 
 # ---------------------------------------------------------------------------
 # Real session fixtures (skipped when data/sessions/ is absent -- always true
-# in CI and dispatch worktrees, see CLAUDE.md)
+# in CI runs and isolated worktrees)
 # ---------------------------------------------------------------------------
 
 
@@ -735,7 +761,7 @@ def test_dry_run_against_real_session_fixtures(tmp_path: Path) -> None:
 def test_v2_dry_run_against_real_session_fixtures(tmp_path: Path) -> None:
     """v2 counterpart of test_dry_run_against_real_session_fixtures: same real-fixture
     run, but through the live SlidingWindowBuffer + WindowClassifier path. Skipped when
-    data/sessions/ has no prospect.wav fixtures (always true in CI/dispatch worktrees)."""
+    data/sessions/ has no prospect.wav fixtures (always true in CI runs and isolated worktrees)."""
     if not harness.discover_sessions(_SESSIONS_DIR):
         pytest.skip(f"no session fixtures with prospect.wav under {_SESSIONS_DIR}")
 

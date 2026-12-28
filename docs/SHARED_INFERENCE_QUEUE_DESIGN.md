@@ -21,7 +21,7 @@ This matters for three reasons. First, HIGH-priority prospect chunks drain befor
 
 - Does not change the wire format of transcript events. Payloads published to `/ws/transcript` remain identical (`type`, `text`, `speaker`, `start_ms`, `end_ms`, `is_final`).
 - Does not change the public API of the transcriber module runner. CLI arguments (`--engine direct`, `--backend whisper.cpp`, etc.) stay as-is.
-- Does not change the `TranscriptionBackend` Protocol defined in `src/sales_copilot/modules/transcriber/backends/base.py`. All four methods (`start`, `warmup`, `transcribe`, `stop`) stay unchanged.
+- Does not change the `TranscriptionBackend` Protocol defined in `src/oncue/modules/transcriber/backends/base.py`. All four methods (`start`, `warmup`, `transcribe`, `stop`) stay unchanged.
 - Does not introduce model fine-tuning, accuracy improvements, or changes to the hallucination filter logic in `whisper_direct.py:240–275`.
 - Does not implement a multi-worker variant. The design is explicitly a single `InferenceWorker`. Parallelism over multiple workers is a separate future decision.
 

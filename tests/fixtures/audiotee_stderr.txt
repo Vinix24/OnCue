@@ -1,0 +1,27 @@
+{"timestamp":"2026-12-26T10:04:11.984Z","data":{"message":"Starting AudioTee..."},"message_type":"info"}
+{"timestamp":"2026-12-26T10:04:11.985Z","message_type":"debug","data":{"message":"Setting up audio tap manager"}}
+{"timestamp":"2026-12-26T10:04:11.985Z","message_type":"debug","data":{"message":"Creating tap description"}}
+{"timestamp":"2026-12-26T10:04:11.985Z","message_type":"debug","data":{"message":"Tap description configured","context":{"mono":"true","name":"audiotee-tap","mute":"CATapMuteBehavior(rawValue: 0)","processes":"[]","exclusive":"true"}}}
+{"data":{"message":"Creating tap"},"timestamp":"2026-12-26T10:04:11.985Z","message_type":"debug"}
+{"data":{"context":{"status":"0"},"message":"AudioHardwareCreateProcessTap completed"},"timestamp":"2026-12-26T10:04:12.060Z","message_type":"debug"}
+{"timestamp":"2026-12-26T10:04:12.060Z","message_type":"debug","data":{"message":"Tap format retrieved","context":{"sample_rate":"48000","channels":"1"}}}
+{"timestamp":"2026-12-26T10:04:12.065Z","message_type":"debug","data":{"message":"Audio tap manager setup complete"}}
+{"timestamp":"2026-12-26T10:04:12.065Z","message_type":"debug","data":{"message":"Waiting for audio device to become ready","context":{"device_id":"133"}}}
+{"data":{"message":"Checked device validity","context":{"device_id":"133","is_alive":"1","status":"0","valid":"true"}},"timestamp":"2026-12-26T10:04:12.065Z","message_type":"debug"}
+{"timestamp":"2026-12-26T10:04:12.065Z","message_type":"debug","data":{"context":{"device_id":"133","polls":"1"},"message":"Audio device is ready"}}
+{"timestamp":"2026-12-26T10:04:12.067Z","message_type":"debug","data":{"context":{"attempt":"1"},"message":"Successfully retrieved device format"}}
+{"timestamp":"2026-12-26T10:04:12.069Z","message_type":"debug","data":{"message":"Audio converter created","context":{"source_channels":"1","source_sample_rate":"48000.0","target_channels":"1","target_sample_rate":"16000.0"}}}
+{"data":{"message":"Audio conversion enabled","context":{"target_sample_rate":"16000.0"}},"timestamp":"2026-12-26T10:04:12.069Z","message_type":"info"}
+{"timestamp":"2026-12-26T10:04:12.069Z","message_type":"debug","data":{"message":"Starting audio recording"}}
+{"timestamp":"2026-12-26T10:04:12.069Z","message_type":"debug","data":{"context":{"sample_rate":"16000.0","format_id":"1819304813","bytes_per_frame":"2","bits_per_channel":"16","channels":"1","format_flags":"0x0000000c"},"message":"Using device's native format"}}
+{"timestamp":"2026-12-26T10:04:12.069Z","message_type":"metadata","data":{"sample_rate":16000,"encoding":"pcm_s16le","channels_per_frame":1,"bits_per_channel":16,"is_float":false,"capture_mode":"audio"}}
+{"timestamp":"2026-12-26T10:04:12.069Z","message_type":"stream_start"}
+{"data":{"message":"Creating IO proc"},"timestamp":"2026-12-26T10:04:12.069Z","message_type":"debug"}
+{"timestamp":"2026-12-26T10:04:12.087Z","message_type":"debug","data":{"message":"Starting audio device"}}
+{"timestamp":"2026-12-26T10:04:12.115Z","message_type":"info","data":{"message":"Audio device started successfully"}}
+audiotee: device_start ts=2026-12-26T10:04:12.117Z output_name="Mac mini Speakers" output_uid=BuiltInSpeakerDevice system_output_name="Mac mini Speakers" system_output_uid=BuiltInSpeakerDevice
+{"data":{"message":"Allocated converter buffers","context":{"input_frame_capacity":"4800","output_frame_capacity":"1600"}},"timestamp":"2026-12-26T10:04:12.219Z","message_type":"debug"}
+{"timestamp":"2026-12-26T10:04:12.989Z","message_type":"info","data":{"message":"Received SIGTERM, initiating graceful shutdown..."}}
+{"timestamp":"2026-12-26T10:04:12.989Z","message_type":"info","data":{"message":"Shutting down..."}}
+{"timestamp":"2026-12-26T10:04:12.989Z","message_type":"stream_stop"}
+{"timestamp":"2026-12-26T10:04:12.991Z","message_type":"debug","data":{"message":"Cleaning up audio tap manager"}}

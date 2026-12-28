@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic architecture-boundary gate for the sales-copilot repo.
+"""Deterministic architecture-boundary gate for the OnCue repo.
 
 This script encodes the hard architectural invariants from CLAUDE.md and
  docs/ARCHITECTURE_BOUNDARIES.md as an enforceable CI check. A PR that breaks
@@ -7,7 +7,7 @@ a boundary exits non-zero with a concrete file/line message.
 
 Rules:
 1. Provider-agnostic LLM: all provider SDK imports live inside
-   `src/sales_copilot/core/llm_client.py`. `import anthropic` is forbidden
+   `src/oncue/core/llm_client.py`. `import anthropic` is forbidden
    repository-wide.
 2. Local-first data plane: network-client imports in `src/` are allow-listed;
    new network-using modules must be reviewed.
@@ -28,7 +28,7 @@ exit is enforced at runtime by `core/outbound_policy.py`, not here. See
 `docs/ARCHITECTURE_BOUNDARIES.md` ("Deep-insight lane outbound class").
 
 A THIRD outbound class (added 2026-09-06): customer-configured trigger delivery
-(`src/sales_copilot/modules/reports/delivery.py`) hands the finished post-call
+(`src/oncue/modules/reports/delivery.py`) hands the finished post-call
 report to an operator-named directory or HTTP endpoint, opt-in and default off.
 Unlike the deep-insight lane it does NOT go through `core/outbound_policy.py` --
 the destination is never an LLM provider, and redaction for this payload is
@@ -99,18 +99,18 @@ _EXPECTED_CSP_CONNECT_SRC = (
 # new modules are not allowed.
 _VNX_DATA_LEGACY_FILES = frozenset(
     {
-        "src/sales_copilot/core/session_store.py",
-        "src/sales_copilot/core/audit_ledger.py",
-        "src/sales_copilot/auth/startup_check.py",
-        "src/sales_copilot/auth/email_capture.py",
-        "src/sales_copilot/websocket/hub_auth.py",
+        "src/oncue/core/session_store.py",
+        "src/oncue/core/audit_ledger.py",
+        "src/oncue/auth/startup_check.py",
+        "src/oncue/auth/email_capture.py",
+        "src/oncue/websocket/hub_auth.py",
     }
 )
 
 # Functions that legitimately create an app-support-scoped `.vnx-data/`
 # subdirectory (via resolve_app_support()), *not* the repo-root governance state.
 _VNX_DATA_APP_SUPPORT_CREATORS: dict[str, str] = {
-    "src/sales_copilot/core/paths.py": "ensure_app_support_tree",
+    "src/oncue/core/paths.py": "ensure_app_support_tree",
 }
 
 # Files allowed to import network-client libraries. The purpose is not to bless
@@ -118,42 +118,44 @@ _VNX_DATA_APP_SUPPORT_CREATORS: dict[str, str] = {
 # impossible to add without an explicit review.
 _NETWORK_ALLOWLIST: dict[str, set[str]] = {
     # httpx
-    "src/sales_copilot/core/llm_client.py": {"httpx"},
-    "src/sales_copilot/sample_aha/player.py": {"httpx", "websockets"},
-    "src/sales_copilot/modules/transcriber/backends/whisper_cpp_backend.py": {"httpx"},
-    "src/sales_copilot/modules/transcriber/backends/groq_backend.py": {"httpx"},
-    "src/sales_copilot/modules/detector/eval_shared.py": {"httpx"},
+    "src/oncue/core/llm_client.py": {"httpx"},
+    "src/oncue/sample_aha/player.py": {"httpx", "websockets"},
+    "src/oncue/modules/transcriber/backends/whisper_cpp_backend.py": {"httpx"},
+    "src/oncue/modules/transcriber/backends/groq_backend.py": {"httpx"},
+    "src/oncue/modules/detector/eval_shared.py": {"httpx"},
+    # aiohttp: the user's private ICS calendar link (a secret), https only
+    "src/oncue/core/calendar_ics_fetch.py": {"aiohttp"},
     # urllib.request
-    "src/sales_copilot/core/measurement_signals.py": {"urllib.request"},
-    "src/sales_copilot/core/compliance_audit.py": {"urllib.request"},
-    "src/sales_copilot/auth/revocation_cache.py": {"urllib.request"},
-    "src/sales_copilot/modules/reports/delivery.py": {"urllib.request"},
+    "src/oncue/core/measurement_signals.py": {"urllib.request"},
+    "src/oncue/core/compliance_audit.py": {"urllib.request"},
+    "src/oncue/auth/revocation_cache.py": {"urllib.request"},
+    "src/oncue/modules/reports/delivery.py": {"urllib.request"},
     # fixed https URLs for the sherpa-onnx model files; no recording or transcript data is sent
-    "src/sales_copilot/modules/reports/diarize_sherpa.py": {"urllib.request"},
+    "src/oncue/modules/reports/diarize_sherpa.py": {"urllib.request"},
     # first-start speech model download (ADR-006 point 6); the user sees it on the start page, nothing is sent
-    "src/sales_copilot/core/model_download.py": {"urllib.request"},
+    "src/oncue/core/model_download.py": {"urllib.request"},
     # on-demand "Check for updates" (ADR-006 point 7): one GET on a button click, fixed URL,
     # two headers, no cookies or user data; never called at import, start, on a timer or page load
-    "src/sales_copilot/core/update_check.py": {"urllib.request", "http.client"},
+    "src/oncue/core/update_check.py": {"urllib.request", "http.client"},
     # websockets: local hub only
-    "src/sales_copilot/__main__.py": {"websockets"},
-    "src/sales_copilot/modules/reports/__main__.py": {"websockets"},
-    "src/sales_copilot/modules/reports/session.py": {"websockets"},
-    "src/sales_copilot/modules/copilot/injector.py": {"websockets"},
-    "src/sales_copilot/modules/talk_time/__main__.py": {"websockets"},
-    "src/sales_copilot/modules/talk_time/publisher.py": {"websockets"},
-    "src/sales_copilot/modules/detector/__main__.py": {"websockets"},
-    "src/sales_copilot/modules/detector/suggestions.py": {"websockets"},
-    "src/sales_copilot/modules/detector/summary.py": {"websockets"},
-    "src/sales_copilot/modules/insight/engine.py": {"websockets"},
-    "src/sales_copilot/modules/detector/objection_detector.py": {"websockets"},
-    "src/sales_copilot/modules/transcriber/whisper_direct.py": {"websockets"},
-    "src/sales_copilot/modules/detector/phase_detector.py": {"websockets"},
-    "src/sales_copilot/modules/transcriber/inference_worker.py": {"websockets"},
-    "src/sales_copilot/modules/transcriber/__main__.py": {"websockets"},
-    "src/sales_copilot/modules/coaching/script_tracker.py": {"websockets"},
+    "src/oncue/__main__.py": {"websockets"},
+    "src/oncue/modules/reports/__main__.py": {"websockets"},
+    "src/oncue/modules/reports/session.py": {"websockets"},
+    "src/oncue/modules/copilot/injector.py": {"websockets"},
+    "src/oncue/modules/talk_time/__main__.py": {"websockets"},
+    "src/oncue/modules/talk_time/publisher.py": {"websockets"},
+    "src/oncue/modules/detector/__main__.py": {"websockets"},
+    "src/oncue/modules/detector/suggestions.py": {"websockets"},
+    "src/oncue/modules/detector/summary.py": {"websockets"},
+    "src/oncue/modules/insight/engine.py": {"websockets"},
+    "src/oncue/modules/detector/objection_detector.py": {"websockets"},
+    "src/oncue/modules/transcriber/whisper_direct.py": {"websockets"},
+    "src/oncue/modules/detector/phase_detector.py": {"websockets"},
+    "src/oncue/modules/transcriber/inference_worker.py": {"websockets"},
+    "src/oncue/modules/transcriber/__main__.py": {"websockets"},
+    "src/oncue/modules/coaching/script_tracker.py": {"websockets"},
     # MCP bridge (read-only, hub-client over localhost websockets)
-    "src/sales_copilot/mcp_bridge/server.py": {"websockets"},
+    "src/oncue/mcp_bridge/server.py": {"websockets"},
 }
 
 # Dashboard framework/build-tool markers.
@@ -233,7 +235,7 @@ def _matched_lines(text: str, pattern: re.Pattern[str]) -> list[tuple[int, str]]
 
 def check_provider_sdk_confinement(root: Path) -> list[str]:
     """All provider SDK imports must live in core/llm_client.py."""
-    allowed = {Path("src/sales_copilot/core/llm_client.py")}
+    allowed = {Path("src/oncue/core/llm_client.py")}
     violations: list[str] = []
     for path in _iter_python_files(root, "src", "scripts"):
         rel = path.relative_to(root)
@@ -328,7 +330,7 @@ def _is_text_file(path: Path) -> bool:
 def check_hub_localhost_only(root: Path) -> list[str]:
     """The WebSocket hub must bind/CORS to localhost only."""
     violations: list[str] = []
-    hub_dir = root / "src" / "sales_copilot" / "websocket"
+    hub_dir = root / "src" / "oncue" / "websocket"
     if not hub_dir.exists():
         return violations
     for path in hub_dir.glob("hub*.py"):
@@ -362,6 +364,101 @@ def check_hub_localhost_only(root: Path) -> list[str]:
                 f"[hub-localhost] {core.relative_to(root)}: _ALLOWED_WS_ORIGINS must contain localhost origins"
             )
 
+    return violations
+
+
+def _uvicorn_runs_bind_validated_host(source: str) -> bool:
+    """True when main.py has a uvicorn.run call and every such call passes host=args.host."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "run"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "uvicorn"
+    ]
+
+    def passes_validated_host(call: ast.Call) -> bool:
+        for kw in call.keywords:
+            if kw.arg == "host":
+                value = kw.value
+                return (
+                    isinstance(value, ast.Attribute)
+                    and value.attr == "host"
+                    and isinstance(value.value, ast.Name)
+                    and value.value.id == "args"
+                )
+        return False
+
+    return bool(calls) and all(passes_validated_host(c) for c in calls)
+
+
+def check_server_localhost_only(root: Path) -> list[str]:
+    """The one-server package keeps the hub's localhost, CSP and MCP boundaries.
+
+    The one app is built by ``hub.build_app(one_server=True)``, so the CSP header and the
+    Host guard live in hub.py; server/ must use that builder rather than carry its own copy,
+    and must keep its own bind guard.
+    """
+    violations: list[str] = []
+    server_dir = root / "src" / "oncue" / "server"
+    if not server_dir.exists():
+        return violations
+    for path in sorted(server_dir.rglob("*.py")):
+        rel = path.relative_to(root)
+        for lineno, line in enumerate(_read_text(path).splitlines(), start=1):
+            if _has_ignore_pragma(line):
+                continue
+            if "0.0.0.0" in line or '"::"' in line or "'::'" in line:
+                violations.append(f"[server-localhost] {rel}:{lineno}: non-localhost bind address: {line.strip()}")
+            if re.search(r'allow_origins\s*=\s*\[\s*"\*"', line):
+                violations.append(
+                    f"[server-localhost] {rel}:{lineno}: wildcard CORS origin not allowed: {line.strip()}"
+                )
+            if "content-security-policy" in line.lower():
+                violations.append(
+                    f"[server-localhost] {rel}:{lineno}: CSP must come from hub.build_app, not a copy: {line.strip()}"
+                )
+            if re.match(r"\s*(?:import\s+oncue\.mcp_bridge|from\s+oncue\.mcp_bridge\b)", line):
+                violations.append(f"[server-localhost] {rel}:{lineno}: server/ must not import the MCP bridge")
+
+    main_py = server_dir / "main.py"
+    if not main_py.exists():
+        violations.append(f"[server-localhost] {main_py.relative_to(root)}: missing")
+    else:
+        text = _read_text(main_py)
+        rel = main_py.relative_to(root)
+        if 'LOCAL_HOSTS = {"localhost", "127.0.0.1"}' not in text or "if args.host not in LOCAL_HOSTS:" not in text:
+            violations.append(f"[server-localhost] {rel}: serve() is missing the localhost guard")
+        if 'raise ValueError("The local server must bind to localhost")' not in text:
+            violations.append(f"[server-localhost] {rel}: serve() guard has wrong error message")
+        if not _uvicorn_runs_bind_validated_host(text):
+            violations.append(f"[server-localhost] {rel}: uvicorn.run must receive host=args.host, the validated host")
+
+    app_py = server_dir / "app.py"
+    if not app_py.exists():
+        violations.append(f"[server-localhost] {app_py.relative_to(root)}: missing")
+    else:
+        text = _read_text(app_py)
+        if "hub.build_app(" not in text or "one_server=True" not in text:
+            violations.append(
+                f"[server-localhost] {app_py.relative_to(root)}: app must be built by hub.build_app(one_server=True)"
+            )
+
+    hub = root / "src" / "oncue" / "websocket" / "hub.py"
+    if hub.exists():
+        text = _read_text(hub)
+        if 'TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"]' not in text:
+            violations.append(
+                f"[server-localhost] {hub.relative_to(root)}: one_server must keep the localhost Host guard"
+            )
+        if "Content-Security-Policy" not in text:
+            violations.append(f"[server-localhost] {hub.relative_to(root)}: build_app must set the CSP header")
     return violations
 
 
@@ -430,6 +527,7 @@ ALL_CHECKS = [
     ("Network-client allow-list", check_network_allowlist),
     ("Dashboard vanilla HTML/CSS/JS", check_dashboard_vanilla),
     ("WebSocket hub localhost-only", check_hub_localhost_only),
+    ("One-server package localhost-only", check_server_localhost_only),
     (".vnx-data isolation", check_vnx_data_isolation),
     ("CI step present", check_ci_step),
 ]

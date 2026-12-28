@@ -1,6 +1,6 @@
 import pytest
 
-from sales_copilot.modules.talk_time import __main__ as talk_time_main
+from oncue.modules.talk_time import __main__ as talk_time_main
 
 
 def test_load_audio_config_defaults(monkeypatch: pytest.MonkeyPatch) -> None:

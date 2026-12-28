@@ -2,9 +2,9 @@
 """Build script that bakes the production Ed25519 public key into the package.
 
 Usage (release build):
-    SALES_COPILOT_PROD_PUBKEY_HEX=<hex> python scripts/embed_prod_pubkey.py
+    ONCUE_PROD_PUBKEY_HEX=<hex> python scripts/embed_prod_pubkey.py
 
-This writes ``src/sales_copilot/auth/_embedded_keys.py``. Development/test key
+This writes ``src/oncue/auth/_embedded_keys.py``. Development/test key
 material lives in ``_dev_keys.py``, which is excluded from release artifacts.
 There is no runtime environment variable that can alter the trusted keys after
 the build.
@@ -36,22 +36,26 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--prod-hex",
-        default=os.environ.get("SALES_COPILOT_PROD_PUBKEY_HEX", ""),
-        help="Production Ed25519 public key as 64-char hex (default: SALES_COPILOT_PROD_PUBKEY_HEX env var)",
+        help="Production Ed25519 public key as 64-char hex (default: ONCUE_PROD_PUBKEY_HEX env var)",
     )
     parser.add_argument(
         "--out",
         type=Path,
-        default=Path("src/sales_copilot/auth/_embedded_keys.py"),
+        default=Path("src/oncue/auth/_embedded_keys.py"),
         help="Output path for the generated module",
     )
     args = parser.parse_args(argv)
 
+    if args.prod_hex is None:
+        args.prod_hex = os.environ.get("ONCUE_PROD_PUBKEY_HEX", "")
+        if not args.prod_hex and os.environ.get("SALES_COPILOT_PROD_PUBKEY_HEX"):
+            args.prod_hex = os.environ["SALES_COPILOT_PROD_PUBKEY_HEX"]
+            print("SALES_COPILOT_PROD_PUBKEY_HEX is deprecated; use ONCUE_PROD_PUBKEY_HEX", file=sys.stderr)
     prod_hex = args.prod_hex.strip() or None
     if prod_hex is None:
         print(
             "error: no production public key to embed. Provide --prod-hex or "
-            "SALES_COPILOT_PROD_PUBKEY_HEX.",
+            "ONCUE_PROD_PUBKEY_HEX.",
             file=sys.stderr,
         )
         return 1

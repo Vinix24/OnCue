@@ -11,7 +11,7 @@ import argparse
 import subprocess
 import time
 
-from sales_copilot.audio.mic_usage import (
+from oncue.audio.mic_usage import (
     MicUsageOk,
     MicUsageReadError,
     MicUsageUnavailable,

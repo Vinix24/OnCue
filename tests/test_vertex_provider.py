@@ -6,10 +6,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.llm_confirm import LLMConfirmClient
-from sales_copilot.modules.detector.suggestions import SuggestionLLMClient
-from sales_copilot.modules.detector.window_classifier import WindowClassifier
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.llm_confirm import LLMConfirmClient
+from oncue.modules.detector.suggestions import SuggestionLLMClient
+from oncue.modules.detector.window_classifier import WindowClassifier
 
 
 def _vertex_config() -> DetectorConfig:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.modules.reports.diarize_merge import (
+from oncue.modules.reports.diarize_merge import (
     DiarizationTurn,
     LabeledBlock,
     TranscriptSegment,
@@ -267,7 +267,7 @@ def test_diarize_wav_glue_runs_offline_with_mocked_pipeline(
     pytest.importorskip("pyannote.audio")
     import pyannote.audio
 
-    from sales_copilot.modules.reports.diarize_merge import DiarizationTurn, diarize_wav
+    from oncue.modules.reports.diarize_merge import DiarizationTurn, diarize_wav
 
     class _FakeTurn:
         def __init__(self, start: float, end: float) -> None:
@@ -303,7 +303,7 @@ def test_diarize_wav_glue_runs_offline_with_mocked_pipeline(
 def test_diarize_wav_returns_turns() -> None:  # pragma: no cover
     from pathlib import Path
 
-    from sales_copilot.modules.reports.diarize_merge import diarize_wav
+    from oncue.modules.reports.diarize_merge import diarize_wav
 
     turns = diarize_wav(Path("tests/fixtures/sample.wav"))
     assert len(turns) > 0
@@ -313,7 +313,7 @@ def test_diarize_wav_returns_turns() -> None:  # pragma: no cover
 def test_diarize_wav_community_model() -> None:  # pragma: no cover
     from pathlib import Path
 
-    from sales_copilot.modules.reports.diarize_merge import diarize_wav
+    from oncue.modules.reports.diarize_merge import diarize_wav
 
     turns = diarize_wav(
         Path("tests/fixtures/sample.wav"),

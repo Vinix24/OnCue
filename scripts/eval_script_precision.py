@@ -3,10 +3,9 @@
 already productionized for the ObjectionRouter.
 
 The ScriptRouter fast-track matcher
-(``src/sales_copilot/modules/coaching/script_tracker.py``) drives the
-sales-prep live tick-off (Pro feature, see
-``claudedocs/2026-07-22-salesprep-pro-design.md`` section 7 finding #5,
-section 9 Phase 0). Its keyword matcher returns confidence 0.95 on any
+(``src/oncue/modules/coaching/script_tracker.py``) drives the
+sales-prep live tick-off (a Pro feature; section 7 finding #5, section 9
+Phase 0 of the sales-prep design). Its keyword matcher returns confidence 0.95 on any
 >=2-token overlap with an example phrase and has no negative class — the same
 cheap-overlap shape whose ObjectionRouter counterpart measured precision 0.28
 (``project_objection_precision_finding.md``). This script reuses the exact
@@ -47,9 +46,9 @@ from semantic_router import Route, SemanticRouter
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.core.config import DetectorConfig, load_env, load_yaml  # noqa: E402
-from sales_copilot.modules.coaching.script_tracker import ScriptPoint, ScriptRouter  # noqa: E402
-from sales_copilot.modules.detector.eval_utils import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env, load_yaml  # noqa: E402
+from oncue.modules.coaching.script_tracker import ScriptPoint, ScriptRouter  # noqa: E402
+from oncue.modules.detector.eval_utils import (  # noqa: E402
     EvalRow,
     compute_per_route_precision,
     compute_precision,
@@ -57,7 +56,7 @@ from sales_copilot.modules.detector.eval_utils import (  # noqa: E402
     compute_threshold_sweep,
     simulate_extra_route,
 )
-from sales_copilot.modules.detector.router import build_encoder  # noqa: E402
+from oncue.modules.detector.router import build_encoder  # noqa: E402
 
 _DEFAULT_SCRIPT_CONFIG = REPO_ROOT / "config" / "scripts" / "default.yaml"
 _DEFAULT_NEGATIVES_CONFIG = REPO_ROOT / "config" / "scripts" / "negatives.yaml"

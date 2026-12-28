@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 import websockets
 
-from sales_copilot.audio.replay import ReplayAudioStream
-from sales_copilot.websocket import hub
+from oncue.audio.replay import ReplayAudioStream
+from oncue.websocket import hub
 from tests.conftest_replay import WebSocketEventCollector, make_synthetic_wav
 from tests.ws_helpers import ws_url
 
@@ -121,7 +121,7 @@ def test_replay_stream_chunk_size_respected(tmp_path: Path) -> None:
 
 
 def test_replay_stream_satisfies_audiostream_protocol(tmp_path: Path) -> None:
-    from sales_copilot.audio.capture import AudioStream
+    from oncue.audio.capture import AudioStream
 
     wav = make_synthetic_wav(tmp_path / "tone.wav", duration_s=0.5)
     stream = ReplayAudioStream(wav)

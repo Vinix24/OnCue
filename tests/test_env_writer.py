@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from dotenv import dotenv_values
 
-from sales_copilot.core.env_writer import read_env_value, set_env_var
+from oncue.core.env_writer import read_env_value, set_env_var, unset_env_vars
 
 _EXAMPLE = (
     "# OnCue config template\n"
@@ -19,8 +19,8 @@ _EXAMPLE = (
     "OPENAI_API_KEY=\n"
     "\n"
     "# --- License Gate ---\n"
-    "# SALES_COPILOT_LICENSE_CHECK_URL=https://license.example\n"
-    "SALES_COPILOT_LICENSE=\n"
+    "# ONCUE_LICENSE_CHECK_URL=https://license.example\n"
+    "ONCUE_LICENSE=\n"
 )
 
 
@@ -39,45 +39,45 @@ def test_update_existing_key_in_place(tmp_path: Path) -> None:
     assert values["LLM_PROVIDER"] == "gemini"
     assert values["LANGUAGE"] == "en"
     assert values["OPENAI_API_KEY"] == ""
-    assert values["SALES_COPILOT_LICENSE"] == ""
+    assert values["ONCUE_LICENSE"] == ""
 
 
 def test_append_new_key_when_absent(tmp_path: Path) -> None:
     env_path = _write(tmp_path / ".env", "LLM_PROVIDER=gemini\n")
-    set_env_var("SALES_COPILOT_LICENSE", "SCP-newkey-1234", env_path=env_path)
+    set_env_var("ONCUE_LICENSE", "SCP-newkey-1234", env_path=env_path)
 
     values = dotenv_values(env_path)
     assert values["LLM_PROVIDER"] == "gemini"
-    assert values["SALES_COPILOT_LICENSE"] == "SCP-newkey-1234"
+    assert values["ONCUE_LICENSE"] == "SCP-newkey-1234"
     # Appended, not inserted mid-file.
-    assert env_path.read_text(encoding="utf-8").splitlines()[-1] == "SALES_COPILOT_LICENSE=SCP-newkey-1234"
+    assert env_path.read_text(encoding="utf-8").splitlines()[-1] == "ONCUE_LICENSE=SCP-newkey-1234"
 
 
 def test_preserves_comments_blanks_and_commented_lookalike(tmp_path: Path) -> None:
     env_path = _write(tmp_path / ".env", _EXAMPLE)
-    set_env_var("SALES_COPILOT_LICENSE", "SCP-mykey-5678", env_path=env_path)
+    set_env_var("ONCUE_LICENSE", "SCP-mykey-5678", env_path=env_path)
 
     text = env_path.read_text(encoding="utf-8")
     # Comments and blank lines survive verbatim.
     assert "# OnCue config template" in text
     assert "# --- License Gate ---" in text
     # The commented CHECK_URL lookalike is NOT mistaken for the license key.
-    assert "# SALES_COPILOT_LICENSE_CHECK_URL=https://license.example" in text
-    assert "SALES_COPILOT_LICENSE_CHECK_URL" not in dotenv_values(env_path)
-    assert dotenv_values(env_path)["SALES_COPILOT_LICENSE"] == "SCP-mykey-5678"
+    assert "# ONCUE_LICENSE_CHECK_URL=https://license.example" in text
+    assert "ONCUE_LICENSE_CHECK_URL" not in dotenv_values(env_path)
+    assert dotenv_values(env_path)["ONCUE_LICENSE"] == "SCP-mykey-5678"
 
 
 def test_does_not_touch_sibling_prefix_keys(tmp_path: Path) -> None:
     env_path = _write(
         tmp_path / ".env",
-        "SALES_COPILOT_LICENSE=\nSALES_COPILOT_LICENSE_SECRET=legacy-secret\n",
+        "ONCUE_LICENSE=\nONCUE_LICENSE_SECRET=legacy-secret\n",
     )
-    set_env_var("SALES_COPILOT_LICENSE", "SCP-real-key-999", env_path=env_path)
+    set_env_var("ONCUE_LICENSE", "SCP-real-key-999", env_path=env_path)
 
     values = dotenv_values(env_path)
-    assert values["SALES_COPILOT_LICENSE"] == "SCP-real-key-999"
+    assert values["ONCUE_LICENSE"] == "SCP-real-key-999"
     # The _SECRET sibling must remain exactly as it was.
-    assert values["SALES_COPILOT_LICENSE_SECRET"] == "legacy-secret"
+    assert values["ONCUE_LICENSE_SECRET"] == "legacy-secret"
 
 
 def test_creates_env_from_example_when_absent(tmp_path: Path) -> None:
@@ -151,3 +151,70 @@ def test_read_env_value_missing_returns_none(tmp_path: Path, monkeypatch: pytest
     env_path = tmp_path / ".env"  # does not exist
     monkeypatch.delenv("NOPE_TOKEN", raising=False)
     assert read_env_value("NOPE_TOKEN", env_path=env_path) is None
+
+
+def test_concurrent_writes_all_land(tmp_path: Path) -> None:
+    import threading
+
+    env = _write(tmp_path / ".env", "# top\n")
+    threads = [
+        threading.Thread(target=set_env_var, args=(f"KEY_{i}", f"v{i}"), kwargs={"env_path": env}) for i in range(20)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    values = dotenv_values(env)
+    assert {f"KEY_{i}": f"v{i}" for i in range(20)}.items() <= values.items()
+    assert env.read_text().startswith("# top\n")
+
+
+def test_failed_replace_keeps_old_file_and_leaves_no_temp(tmp_path: Path, monkeypatch) -> None:
+    env = _write(tmp_path / ".env", "A=1\n")
+
+    def boom(*_a, **_k):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr("os.replace", boom)
+    with pytest.raises(OSError):
+        set_env_var("B", "2", env_path=env)
+    assert env.read_text() == "A=1\n"
+    assert [p.name for p in tmp_path.iterdir()] == [".env"]
+
+
+def test_planted_symlink_is_not_followed(tmp_path: Path) -> None:
+    outside = tmp_path / "outside.txt"
+    outside.write_text("untouched")
+    work = tmp_path / "work"
+    work.mkdir()
+    env = _write(work / ".env", "A=1\n")
+    for name in (".env.tmp", ".env.1.tmp", ".env.tmp.tmp"):
+        (work / name).symlink_to(outside)
+    set_env_var("B", "2", env_path=env)
+    assert outside.read_text() == "untouched"
+    assert dotenv_values(env)["B"] == "2"
+
+
+def test_mode_is_0600_new_and_existing(tmp_path: Path) -> None:
+    fresh = tmp_path / "new" / ".env"
+    set_env_var("A", "1", env_path=fresh, example_path=tmp_path / "none")
+    assert fresh.stat().st_mode & 0o777 == 0o600
+    existing = _write(tmp_path / ".env", "A=1\n")
+    existing.chmod(0o600)
+    set_env_var("A", "2", env_path=existing)
+    assert existing.stat().st_mode & 0o777 == 0o600
+
+
+def test_unset_env_vars_removes_every_assignment_and_keeps_the_rest(tmp_path: Path) -> None:
+    env_path = _write(tmp_path / ".env", _EXAMPLE + "GEMINI_API_KEY=second\n")
+    unset_env_vars(["GEMINI_API_KEY", "NOT_THERE"], env_path=env_path)
+    text = env_path.read_text(encoding="utf-8")
+    assert "GEMINI_API_KEY" not in text and "NOT_THERE" not in text
+    assert text == (_EXAMPLE.replace("GEMINI_API_KEY=\n", "")) and not list(tmp_path.glob(".env.*.tmp"))
+
+
+def test_unset_env_vars_rejects_a_malformed_name(tmp_path: Path) -> None:
+    env_path = _write(tmp_path / ".env", _EXAMPLE)
+    with pytest.raises(ValueError):
+        unset_env_vars(["BAD NAME"], env_path=env_path)
+    assert env_path.read_text(encoding="utf-8") == _EXAMPLE

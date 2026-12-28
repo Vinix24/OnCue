@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sales_copilot.core import profile_docs
-from sales_copilot.websocket import hub
+from oncue.core import profile_docs
+from oncue.websocket import hub
 
 
 @pytest.fixture()

@@ -31,7 +31,7 @@ same pattern as ``tests/latency_harness.py``).
 
 The one real modification to a production module: ``SlideInjector.
 process_transcript()`` gained an optional ``precomputed_event`` kwarg (see
-``src/sales_copilot/modules/copilot/injector.py``). Without it this harness
+``src/oncue/modules/copilot/injector.py``). Without it this harness
 would have to re-run ``DetectionPipeline.process()`` a second time just to get
 the injector to publish -- doubling every escalation-LLM call. The kwarg
 defaults to unset, so every other caller is unaffected.
@@ -141,8 +141,8 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.audio.replay import ReplayAudioStream  # noqa: E402
-from sales_copilot.core.config import (  # noqa: E402
+from oncue.audio.replay import ReplayAudioStream  # noqa: E402
+from oncue.core.config import (  # noqa: E402
     DetectorConfig,
     SlidesConfig,
     TranscriberConfig,
@@ -150,35 +150,35 @@ from sales_copilot.core.config import (  # noqa: E402
     load_env,
     with_overrides,
 )
-from sales_copilot.core.preset import load_preset  # noqa: E402
-from sales_copilot.modules.copilot.injector import SlideInjector  # noqa: E402
-from sales_copilot.modules.detector.__main__ import _dispatch_window_detection  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import (  # noqa: E402
+from oncue.core.preset import load_preset  # noqa: E402
+from oncue.modules.copilot.injector import SlideInjector  # noqa: E402
+from oncue.modules.detector.__main__ import _dispatch_window_detection  # noqa: E402
+from oncue.modules.detector.eval_shared import (  # noqa: E402
     ModelSpec,
     PricingTable,
     is_provider_available,
     parse_model_specs,
     percentile,
 )
-from sales_copilot.modules.detector.pipeline import DetectionPipeline, PainPointEvent  # noqa: E402
-from sales_copilot.modules.detector.router import RouteMatch  # noqa: E402
-from sales_copilot.modules.detector.sliding_window import SlidingWindowBuffer, TranscriptChunk  # noqa: E402
-from sales_copilot.modules.detector.window_classifier import WindowAnalysis, WindowClassifier  # noqa: E402
-from sales_copilot.modules.slides.case_db import SQLiteCaseDB  # noqa: E402
-from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
-from sales_copilot.modules.transcriber.backends import create_backend  # noqa: E402
-from sales_copilot.modules.transcriber.backends.base import TranscriptionBackend  # noqa: E402
-from sales_copilot.modules.transcriber.inference_queue import (  # noqa: E402
+from oncue.modules.detector.pipeline import DetectionPipeline, PainPointEvent  # noqa: E402
+from oncue.modules.detector.router import RouteMatch  # noqa: E402
+from oncue.modules.detector.sliding_window import SlidingWindowBuffer, TranscriptChunk  # noqa: E402
+from oncue.modules.detector.window_classifier import WindowAnalysis, WindowClassifier  # noqa: E402
+from oncue.modules.slides.case_db import SQLiteCaseDB  # noqa: E402
+from oncue.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
+from oncue.modules.transcriber.backends import create_backend  # noqa: E402
+from oncue.modules.transcriber.backends.base import TranscriptionBackend  # noqa: E402
+from oncue.modules.transcriber.inference_queue import (  # noqa: E402
     InferenceQueueItem,
     SharedInferenceQueue,
 )
-from sales_copilot.modules.transcriber.inference_worker import InferenceWorker  # noqa: E402
+from oncue.modules.transcriber.inference_worker import InferenceWorker  # noqa: E402
 
 _DEFAULT_SESSIONS_DIR = REPO_ROOT / "data" / "sessions"
-_DEFAULT_REPORT_MD = REPO_ROOT / "claudedocs" / "2026-07-18-e2e-latency-breakdown.md"
-_DEFAULT_REPORT_JSON = REPO_ROOT / "claudedocs" / "2026-07-18-e2e-latency-breakdown.json"
-_DEFAULT_REPORT_MD_V2 = REPO_ROOT / "claudedocs" / "2026-07-18-e2e-latency-breakdown-v2.md"
-_DEFAULT_REPORT_JSON_V2 = REPO_ROOT / "claudedocs" / "2026-07-18-e2e-latency-breakdown-v2.json"
+_DEFAULT_REPORT_MD = REPO_ROOT / "data" / "tmp" / "2026-07-18-e2e-latency-breakdown.md"
+_DEFAULT_REPORT_JSON = REPO_ROOT / "data" / "tmp" / "2026-07-18-e2e-latency-breakdown.json"
+_DEFAULT_REPORT_MD_V2 = REPO_ROOT / "data" / "tmp" / "2026-07-18-e2e-latency-breakdown-v2.md"
+_DEFAULT_REPORT_JSON_V2 = REPO_ROOT / "data" / "tmp" / "2026-07-18-e2e-latency-breakdown-v2.json"
 _DEFAULT_TOP_N = 30
 _DEFAULT_TIMEOUT_MS = 7000
 _MIN_TEXT_LENGTH = 2  # mirrors InferenceWorker's default min_text_length
@@ -192,9 +192,8 @@ _ESTIMATED_CONFIRM_OUTPUT_TOKENS = 150  # PainPointDetection{category,confidence
 _ESTIMATED_WINDOW_OUTPUT_TOKENS = 220  # WindowAnalysis{detections:[0-3 x WindowDetection]}
 
 # Best-effort candidate for the escalation-LLM stage: Claude Haiku 4.5 via
-# OpenRouter. NOT verified against the live OpenRouter feed -- this worker
-# profile has no WebFetch/WebSearch. Override with --candidate if this slug is
-# wrong (see Open Items in the dispatch report). Haiku 4.5 predates 4.6, so
+# OpenRouter. NOT verified against the live feed (no network here); override with
+# --candidate if wrong. Haiku 4.5 predates 4.6, so
 # thinking defaults OFF (non-reasoning), which is what we want for a
 # low-latency confirm call.
 _DEFAULT_CANDIDATE = ModelSpec(
@@ -400,7 +399,7 @@ def discover_sessions(sessions_dir: Path) -> list[Path]:
 
 
 def _build_backend_config(config: TranscriberConfig) -> dict[str, Any]:
-    """Mirror ``sales_copilot.modules.transcriber.__main__._backend_config``.
+    """Mirror ``oncue.modules.transcriber.__main__._backend_config``.
 
     Not imported directly (that module is a ``__main__`` entry point with
     signal-handler side effects on import in some environments) -- this is a
@@ -1312,7 +1311,7 @@ def main(argv: list[str] | None = None) -> int:
     if not discover_sessions(sessions_dir):
         print(
             f"No session fixtures with prospect.wav found under {sessions_dir}. "
-            "This is expected in CI/dispatch worktrees (data/sessions/ is gitignored); "
+            "This is expected in CI runs and isolated worktrees (data/sessions/ is gitignored); "
             "run this in the main checkout with real session recordings.",
             file=sys.stderr,
         )

@@ -5,15 +5,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import sales_copilot.__main__ as app_main
-from sales_copilot.__main__ import (
+import oncue.__main__ as app_main
+from oncue.__main__ import (
     _build_provider_client,
     _disabled_modules,
     _enabled_modules,
     _parse_call_config,
     _start_or_signal_recording,
 )
-from sales_copilot.core.config import build_module_configs
+from oncue.core.config import build_module_configs
 
 
 def test_parse_call_config_defaults() -> None:
@@ -39,7 +39,7 @@ def test_parse_call_config_resolves_uploaded_context_doc_ids(
     upload_root.mkdir()
     document = upload_root / "safe-id.md"
     document.write_text("safe context", encoding="utf-8")
-    monkeypatch.setattr("sales_copilot.core.context_docs.UPLOAD_ROOT", upload_root)
+    monkeypatch.setattr("oncue.core.context_docs.UPLOAD_ROOT", upload_root)
 
     config = _parse_call_config({"context_doc_ids": ["safe-id.md"]})
 
@@ -68,7 +68,7 @@ def test_enabled_modules_respects_toggles() -> None:
 def test_parse_call_config_enables_transcriber_for_detector_dependency(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.__main__"):
+    with caplog.at_level(logging.WARNING, logger="oncue.__main__"):
         config = _parse_call_config(
             {
                 "modules": {
@@ -143,7 +143,7 @@ def test_parse_call_config_warns_when_detector_disabled(
     """Reproduces the actual 2026-09-05 incident: a start_call payload with
     modules.pain_points=false must now produce a warning that names the
     detector, instead of a call running silently with detection off."""
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.__main__"):
+    with caplog.at_level(logging.WARNING, logger="oncue.__main__"):
         config = _parse_call_config({"modules": {"pain_points": False}})
 
     assert config.enable_detector is False
@@ -155,7 +155,7 @@ def test_parse_call_config_warns_when_detector_disabled(
 def test_parse_call_config_no_detector_warning_when_enabled(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.__main__"):
+    with caplog.at_level(logging.WARNING, logger="oncue.__main__"):
         config = _parse_call_config({})
 
     assert config.enable_detector is True

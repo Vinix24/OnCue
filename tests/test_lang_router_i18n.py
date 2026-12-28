@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.core import i18n, lang_router
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.suggestions import (
+from oncue.core import i18n, lang_router
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.suggestions import (
     SUGGESTIONS_EMPTY_STATE,
     SuggestionLLMClient,
 )
@@ -60,10 +60,10 @@ def test_lang_router_coaching_prompts_uses_configured_language(
 
 
 def test_lang_router_coaching_prompts_fallback_for_unknown_language() -> None:
-    # No catalog for "fr" -> every string falls back to the en default.
-    prompts = lang_router.route_coaching_prompts("fr")
+    # "xx" ships no catalog -> every string falls back to the en default.
+    prompts = lang_router.route_coaching_prompts("xx")
 
-    assert prompts.language == "fr"
+    assert prompts.language == "xx"
     assert prompts.empty_state == "Waiting for conversation context..."
     assert "sales coach" in prompts.system_prompt
 
@@ -114,13 +114,16 @@ def test_lang_router_vocabulary_config_picks_language_file_when_present(
 def test_transcriber_config_default_vocabulary_follows_language(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sales_copilot.core.config import TranscriberConfig
+    from oncue.core.config import TranscriberConfig
 
     monkeypatch.delenv("WHISPER_VOCABULARY_CONFIG", raising=False)
     monkeypatch.delenv(i18n.LANGUAGE_ENV_VAR, raising=False)
 
     config = TranscriberConfig.from_env()
+    assert config.vocabulary_config == "config/transcription_vocabulary.yaml"
 
+    monkeypatch.setenv("DEFAULT_CALL_LANGUAGE", "en")
+    config = TranscriberConfig.from_env()
     assert config.vocabulary_config == "config/transcription_vocabulary_en.yaml"
 
 

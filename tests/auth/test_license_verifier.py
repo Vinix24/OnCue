@@ -12,15 +12,15 @@ from _dev_anchor import requires_dev_anchor
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from sales_copilot.auth import _embedded_keys, license_verifier
-from sales_copilot.auth import build_pubkey as build_pubkey_module
-from sales_copilot.auth.license_format import (
+from oncue.auth import _embedded_keys, license_verifier
+from oncue.auth import build_pubkey as build_pubkey_module
+from oncue.auth.license_format import (
     LEGACY_HMAC_DEADLINE,
     SCP_PREFIX,
     SCP_SIGNATURE_OFFSET,
 )
-from sales_copilot.auth.license_key import LICENSE_SECRET_ENV, generate_key
-from sales_copilot.auth.license_verifier import decode_and_verify
+from oncue.auth.license_key import LICENSE_SECRET_ENV, generate_key
+from oncue.auth.license_verifier import decode_and_verify
 
 _VECTOR_PATH = Path(__file__).parents[1] / "fixtures" / "license_pro_test_vector.json"
 _GROUP = 4

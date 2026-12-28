@@ -9,9 +9,9 @@ import time
 
 import numpy as np
 
-from sales_copilot.audio.blackhole import BlackHoleStream
-from sales_copilot.audio.calltap import CallTapStream
-from sales_copilot.audio.capture import (
+from oncue.audio.blackhole import BlackHoleStream
+from oncue.audio.calltap import CallTapStream
+from oncue.audio.capture import (
     AudioConfig,
     DualAudioCapture,
     MicStream,
@@ -111,7 +111,7 @@ def test_factory_blocks_calltap_without_pro(tmp_path) -> None:
 
 
 def test_factory_default_blackhole_unchanged(tmp_path, monkeypatch) -> None:
-    import sales_copilot.audio.blackhole as bh
+    import oncue.audio.blackhole as bh
 
     monkeypatch.setattr(bh, "BlackHoleStream", BlackHoleStream)
     config = _config(tmp_path, prospect_source="blackhole", capture_method="blackhole")
@@ -124,7 +124,7 @@ def test_factory_default_blackhole_unchanged(tmp_path, monkeypatch) -> None:
 
 
 def test_calltap_missing_process_warns_without_crash(tmp_path, monkeypatch) -> None:
-    import sales_copilot.audio.calltap as ct
+    import oncue.audio.calltap as ct
 
     monkeypatch.setattr(ct, "_find_pid", lambda name: None)
     warnings: list[dict] = []
@@ -143,7 +143,7 @@ def test_calltap_missing_process_warns_without_crash(tmp_path, monkeypatch) -> N
 
 
 def test_calltap_missing_binary_warns_without_crash(tmp_path, monkeypatch) -> None:
-    import sales_copilot.audio.calltap as ct
+    import oncue.audio.calltap as ct
 
     monkeypatch.setattr(ct, "_find_pid", lambda name: 4242)
     warnings: list[dict] = []
@@ -164,7 +164,7 @@ def test_calltap_missing_binary_warns_without_crash(tmp_path, monkeypatch) -> No
 
 
 def test_calltap_reads_pcm_and_drops_oldest(tmp_path, monkeypatch) -> None:
-    import sales_copilot.audio.calltap as ct
+    import oncue.audio.calltap as ct
 
     monkeypatch.setattr(ct, "_find_pid", lambda name: 123)
 
@@ -197,7 +197,7 @@ def test_calltap_reads_pcm_and_drops_oldest(tmp_path, monkeypatch) -> None:
 
 
 def test_calltap_restart_once_then_warns_on_repeat_exit(tmp_path, monkeypatch) -> None:
-    import sales_copilot.audio.calltap as ct
+    import oncue.audio.calltap as ct
 
     monkeypatch.setattr(ct, "_find_pid", lambda name: 123)
 
@@ -239,7 +239,7 @@ def test_calltap_reattach_stops_and_restarts_with_a_fresh_pid(tmp_path, monkeypa
     _supervise_loop never fires. This exercises the same effect start() always
     has -- a fresh ``_find_pid`` call -- via the public reattach() surface."""
 
-    import sales_copilot.audio.calltap as ct
+    import oncue.audio.calltap as ct
 
     pids = iter([111, 222])
     monkeypatch.setattr(ct, "_find_pid", lambda name: next(pids))

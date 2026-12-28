@@ -3,9 +3,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.detector import __main__ as detector_main
-from sales_copilot.modules.detector.summary import ConversationSummary, SummaryEngine, SummaryLLMClient
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.detector import __main__ as detector_main
+from oncue.modules.detector.summary import ConversationSummary, SummaryEngine, SummaryLLMClient
 
 
 class _FakeSummaryClient:
@@ -195,7 +195,7 @@ def test_summary_llm_client_builds_vertex_client_without_error(monkeypatch: pyte
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="vertex")
         client = SummaryLLMClient(config)
@@ -233,7 +233,7 @@ async def test_summary_llm_client_vertex_call_omits_temperature(monkeypatch: pyt
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="vertex")
         llm_client = SummaryLLMClient(config)
@@ -258,7 +258,7 @@ def test_summary_llm_client_gemini_uses_from_genai_not_patch() -> None:
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
         SummaryLLMClient(config)
@@ -287,7 +287,7 @@ async def test_summary_llm_client_gemini_call_uses_messages_omits_temperature() 
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
         llm_client = SummaryLLMClient(config)
@@ -315,7 +315,7 @@ async def test_summary_llm_client_groq_call_uses_messages_with_temperature() -> 
 
     with (
         patch.dict("sys.modules", {"openai": fake_openai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="groq", llm_model="llama-3.3-70b-versatile")
         llm_client = SummaryLLMClient(config)

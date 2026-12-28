@@ -40,9 +40,9 @@ What was measured: the wall-clock time of one live-suggestion LLM call (`scripts
 What it shows:
 
 - Haiku via OpenRouter has a median about four times lower than gemini-2.5-flash via Vertex (1.6 s against 6.2 to 6.4 s). Its p95 (2.3 to 3.0 s) is below Vertex's median.
-- Streaming gives no earlier first output in this suggestion path: for both candidates the time to first partial equals the full call time (haiku 1577 ms, gemini 6394 ms at the median). The streaming path hands every partial from the `instructor` stream to `on_partial` (`src/sales_copilot/modules/detector/suggestions.py`); this measurement does not establish why the first partial only arrives with the complete answer.
+- Streaming gives no earlier first output in this suggestion path: for both candidates the time to first partial equals the full call time (haiku 1577 ms, gemini 6394 ms at the median). The streaming path hands every partial from the `instructor` stream to `on_partial` (`src/oncue/modules/detector/suggestions.py`); this measurement does not establish why the first partial only arrives with the complete answer.
 - Qwen was not measured because of upstream rate limiting, not because of a model error: OpenRouter returned HTTP 429 ("temporarily rate-limited") from the pinned upstream provider on 5 calls in a row, and the script stopped the candidate early (25 runs skipped per mode).
-- The code default is consistent with this measurement: `DetectorConfig.llm_model` in `src/sales_copilot/core/config.py` defaults to `anthropic/claude-haiku-4.5`, and `config/llm_models.yaml` lists OpenRouter as the default public tier with that model first. The provider itself defaults to `none` and is chosen in setup. No default was changed; this section only records the measurement.
+- The code default is consistent with this measurement: `DetectorConfig.llm_model` in `src/oncue/core/config.py` defaults to `anthropic/claude-haiku-4.5`, and `config/llm_models.yaml` lists OpenRouter as the default public tier with that model first. The provider itself defaults to `none` and is chosen in setup. No default was changed; this section only records the measurement.
 
 ## Live detection without a key (free tier)
 
@@ -51,8 +51,8 @@ show a live transcript, detection cards and talk-time coaching through the real 
 
 **Commit measured:** `80daf0d` (origin/main on 2026-11-20, after #370 moved `coaching.live` to the free tier).
 
-**Method.** `scripts/measure_live_detection.py` starts `python -m sales_copilot` (replay capture,
-`LLM_PROVIDER=none`, `SALES_COPILOT_DEV_TIER=free`) on scratch port 8771 with a per-run token, subscribes to
+**Method.** `scripts/measure_live_detection.py` starts `python -m oncue` (replay capture,
+`LLM_PROVIDER=none`, `ONCUE_DEV_TIER=free`) on scratch port 8771 with a per-run token, subscribes to
 every hub channel, POSTs `/api/start-call`, records 85 s, POSTs `/api/end-call` and stops only its own child.
 Audio: a ten-turn quoting dialogue rendered with macOS `say` (EN, NL), replayed at speed 1.0 through VAD and
 whisper.cpp `large-v3-turbo-q8_0`. `LANGUAGE` and `CALL_LANGUAGE` are pinned to the call language so a local
@@ -82,28 +82,28 @@ delay after the latest preceding transcript event.
 - Talk-time coaching events: **yes, now.** The previous measurement (bba55fa) showed 0 coaching events for
   free and a hub log line "Suppressing coaching broadcast". Both runs now deliver `coaching_alert` and
   `system_status`, and the hub logged no suppression. Gate: `FREE_FEATURES` contains
-  `FEATURE_LIVE_COACHING` (`src/sales_copilot/auth/license_format.py:101`), checked at
-  `src/sales_copilot/websocket/hub_core.py:110`. Script-tracking and insights stay Pro-gated.
+  `FEATURE_LIVE_COACHING` (`src/oncue/auth/license_format.py:101`), checked at
+  `src/oncue/websocket/hub_core.py:110`. Script-tracking and insights stay Pro-gated.
 - Criterion 1 holds for the local path with synthetic TTS audio. It is not proven for real call audio
   or for a configured LLM provider.
 
 **Earlier open items.**
 - Item 2, `module_failure` visible to free users: by code, yes. It is published on the coaching channel
-  (`src/sales_copilot/__main__.py:595`), which is no longer gated for free. Not exercised: no module crashed
+  (`src/oncue/__main__.py:595`), which is no longer gated for free. Not exercised: no module crashed
   in either run (the talk-time crash at end of replay did not recur).
 - Item 3, Dutch lock teaser in English calls: fixed when `LANGUAGE` matches the call. The teaser is an i18n key
-  (`config/i18n/en.yaml:27`, `nl.yaml:31`, `src/sales_copilot/auth/feature_policy.py:256`) and the EN run showed
-  English text. It follows `LANGUAGE`, not the call language (`src/sales_copilot/core/i18n.py:97`), so a Dutch UI
+  (`config/i18n/en.yaml:27`, `nl.yaml:31`, `src/oncue/auth/feature_policy.py:256`) and the EN run showed
+  English text. It follows `LANGUAGE`, not the call language (`src/oncue/core/i18n.py:97`), so a Dutch UI
   with an English call still gets Dutch. The "AI opwarmen..." status
-  (`src/sales_copilot/modules/transcriber/__main__.py:467`, `:518`) was Dutch in the EN run.
+  (`src/oncue/modules/transcriber/__main__.py:467`, `:518`) was Dutch in the EN run.
 - Item 5, first detection about 5 s late: **still open, now 7.9-8.3 s.** The embedding router is built on first
-  use (`src/sales_copilot/modules/detector/router.py:171`) and nothing builds it at startup.
+  use (`src/oncue/modules/detector/router.py:171`) and nothing builds it at startup.
 
 **Reproduce.** Build the replay folders with `scripts/build_replay_fixture.sh` into a scratch directory, then run
 `python scripts/measure_live_detection.py --fixture-dir DIR --lang en --tier free --out-dir OUT --wait 85`.
 
 **After the router warm-up (#421).** The detector module now builds the embedding router in an executor thread
-when it starts (`PainPointRouter.warm_up`, started from `src/sales_copilot/modules/detector/__main__.py`); a
+when it starts (`PainPointRouter.warm_up`, started from `src/oncue/modules/detector/__main__.py`); a
 `classify` call during the build waits for it, and a failed build falls back to build-on-first-use. Commit measured:
 `d980776`, same method as above, one run per language. The first pain point arrived 2906 ms (EN) and 2936 ms (NL)
 after the transcript event that carried its text, against 8324 ms and 7940 ms before. Later detections took
@@ -114,7 +114,7 @@ use, at the first transcript, and compete for the CPU.
 
 **After the objection router and script tracker warm-up.** The detector now also builds the objection router
 and, only when the tier computes script coverage, the script tracker model at start, in daemon threads
-(`_start_warmup` in `src/sales_copilot/modules/detector/__main__.py`). Commit measured: `75624be` plus this change,
+(`_start_warmup` in `src/oncue/modules/detector/__main__.py`). Commit measured: `75624be` plus this change,
 free tier, speed 1.0, one run per language, short synthetic dialogue. The first pain point arrived 2039 ms (EN)
 and 2064 ms (NL) after the transcript event that carried its text, against 2906 ms and 2936 ms after #421. The
 goal of under 1 s is not reached: the rest is not model loading in the detector, and was not traced further.

@@ -7,15 +7,16 @@ from unittest.mock import patch
 
 import pytest
 
-import sales_copilot.core.audit_ledger as ledger_module
-from sales_copilot.core.audit_ledger import (
+import oncue.core.audit_ledger as ledger_module
+from oncue.core.audit_ledger import (
     NDJSONAuditWriter,
     SupabaseAuditWriter,
     build_audit_record,
     get_audit_writer,
     verify_audit_ledger,
 )
-from sales_copilot.core.compliance_audit import TieredAuditWriter
+from oncue.core.compliance_audit import TieredAuditWriter
+from oncue.core.file_lock import LockHeldError, sidecar_lock
 
 
 def _sample_record(**overrides) -> dict:
@@ -78,7 +79,7 @@ def test_ndjson_rotate_at_threshold(tmp_path):
         writer.write(_sample_record())  # creates file, size > 1
         writer.write(_sample_record())  # triggers rotation before write
 
-    rotated = [f for f in tmp_path.iterdir() if f.name != "audit.ndjson"]
+    rotated = [f for f in tmp_path.glob("*.ndjson") if f.name != "audit.ndjson"]
     assert len(rotated) == 1, "Exactly one rotated file expected"
     assert path.exists(), "Fresh file must exist after rotation"
 
@@ -100,7 +101,7 @@ def test_ndjson_malformed_circular_ref_fails_closed(tmp_path, caplog):
     record: dict = {"key": "value"}
     record["circular"] = record  # json.dumps raises ValueError
 
-    with caplog.at_level(logging.ERROR, logger="sales_copilot.core.audit_ledger"):
+    with caplog.at_level(logging.ERROR, logger="oncue.core.audit_ledger"):
         with pytest.raises(ValueError):
             writer.write(record)
 
@@ -223,7 +224,7 @@ def test_supabase_writer_no_hmac_when_secret_missing(monkeypatch, caplog):
     capture: list[dict] = []
     writer = _make_supabase_writer(monkeypatch, capture)
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.core.audit_ledger"):
+    with caplog.at_level(logging.WARNING, logger="oncue.core.audit_ledger"):
         writer.write(_sample_record())
         writer.write(_sample_record())  # second write must not warn again
 
@@ -235,7 +236,7 @@ def test_supabase_writer_no_hmac_when_secret_missing(monkeypatch, caplog):
 def test_supabase_writer_signature_verifies_against_inserted_record(monkeypatch):
     import hmac as _hmac
 
-    from sales_copilot.core.audit_ledger import _sign_record
+    from oncue.core.audit_ledger import _sign_record
 
     monkeypatch.setenv("AUDIT_HMAC_SECRET", "verify-secret")
     capture: list[dict] = []
@@ -347,7 +348,7 @@ def test_ndjson_writer_no_hmac_when_secret_missing(tmp_path, monkeypatch, caplog
     path = tmp_path / "audit.ndjson"
     writer = NDJSONAuditWriter(path)
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.core.audit_ledger"):
+    with caplog.at_level(logging.WARNING, logger="oncue.core.audit_ledger"):
         writer.write(_sample_record())
 
     line = json.loads(path.read_text().strip())
@@ -416,3 +417,31 @@ def test_build_audit_record_timestamp_is_utc():
     ts = datetime.fromisoformat(record["ts"])
     assert ts.tzinfo is not None
     assert ts.utcoffset().total_seconds() == 0, "Timestamp must be UTC"
+
+
+def test_ndjson_held_lock_raises_and_writes_nothing(tmp_path, monkeypatch):
+    path = tmp_path / "audit.ndjson"
+    writer = NDJSONAuditWriter(path)
+    monkeypatch.setattr(ledger_module, "AUDIT_LOCK_WAIT_SECONDS", 0.1)
+    with sidecar_lock(path, timeout=1):
+        with pytest.raises(LockHeldError):
+            writer.write(_sample_record())
+    assert not path.exists()
+
+
+def test_ndjson_two_writers_around_rotation_lose_no_record(tmp_path, monkeypatch):
+    path = tmp_path / "audit.ndjson"
+    monkeypatch.setattr(ledger_module, "_MAX_NDJSON_SIZE", 300)
+    writers = [NDJSONAuditWriter(path), NDJSONAuditWriter(path)]
+
+    def work(n):
+        for i in range(25):
+            writers[n].write({"id": f"{n}-{i}"})
+
+    threads = [threading.Thread(target=work, args=(n,)) for n in (0, 1)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    ids = [json.loads(line)["id"] for f in tmp_path.glob("*.ndjson") for line in f.read_text().splitlines()]
+    assert sorted(ids) == sorted(f"{n}-{i}" for n in (0, 1) for i in range(25))

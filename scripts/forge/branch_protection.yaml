@@ -1,0 +1,30 @@
+# Consumer file for the VNX merge door (scripts/pr_merge.py).
+# It tells the door that this repo's CI workflow is called "CI"
+# (.github/workflows/ci.yml) instead of the fabric default "VNX CI".
+#
+# GitHub branch protection is NOT applied for this repo. `enforcement: warn`
+# only reports drift between this file and GitHub, it never blocks a merge.
+# The `export` job is not listed in the checks: it is skipped on pull requests.
+# The Windows workflows are not listed because they do not run on pull requests.
+branch: main
+required_status_checks:
+  strict: false
+  checks:
+    - {context: "test", app_id: 15368}
+pending_checks: []
+required_pull_request_reviews: null
+enforce_admins: false
+required_signatures: false
+required_linear_history: false
+allow_force_pushes: false
+allow_deletions: false
+allow_fork_syncing: false
+block_creations: false
+lock_branch: false
+required_conversation_resolution: false
+restrictions: null
+repo:
+  allow_auto_merge: false
+rulesets: []
+enforcement: warn
+ci_workflow: "CI"

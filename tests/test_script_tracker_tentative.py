@@ -24,21 +24,21 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.auth.feature_policy import (
+from oncue.auth.feature_policy import (
     FEATURE_RESPONSE_PLAYBOOK,
     RESPONSE_LOCKED_TEASER,
     FeaturePolicy,
     resolve_response_suggestion,
 )
-from sales_copilot.auth.license_format import PRO_FEATURES
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.coaching.script_tracker import (
+from oncue.auth.license_format import PRO_FEATURES
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.coaching.script_tracker import (
     ScriptPoint,
     ScriptTracker,
     ScriptTrackerEngine,
     _CoverageConfirmResponse,
 )
-from sales_copilot.modules.detector.router import RouteMatch
+from oncue.modules.detector.router import RouteMatch
 
 
 @pytest.fixture()
@@ -310,7 +310,7 @@ async def test_publish_payload_sends_tentative_state_only_when_live_entitled(
 ) -> None:
     """The Phase 1 choke point gates the live push on `.live`; what Pro sees is
     the tentative state (not a hard confirmed) from the fast track."""
-    from sales_copilot.auth.license_format import FEATURE_SCRIPT_TRACKING_LIVE
+    from oncue.auth.license_format import FEATURE_SCRIPT_TRACKING_LIVE
 
     router = _StaticRouter(
         {"we hebben een budget van tienduizend euro": RouteMatch(category="budget", confidence=0.92, tier="high")}
@@ -377,7 +377,7 @@ async def test_legacy_discussed_checkpoint_restores_as_tentative(
     detector_config: DetectorConfig,
     tmp_path: Any,
 ) -> None:
-    from sales_copilot.modules.reports.session import ScriptCoverageCheckpointStore
+    from oncue.modules.reports.session import ScriptCoverageCheckpointStore
 
     store = ScriptCoverageCheckpointStore(tmp_path / "cases.db")
     await store.save(

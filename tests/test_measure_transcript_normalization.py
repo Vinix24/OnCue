@@ -143,7 +143,7 @@ class TestHeldOutSelection:
 class TestNoopBaseline:
     """The D1 nulmeting: no-op plug-in must show zero false positives and
     zero broken 'goed' cases, on both synthetic data here and the real
-    tuning-set/held-out sources (verified separately in the dispatch report)."""
+    tuning-set/held-out sources (verified separately)."""
 
     def test_noop_normalize_yields_zero_false_positives_and_zero_broken(self, tmp_path: Path) -> None:
         tuning_path = _write_tuning_set(tmp_path)

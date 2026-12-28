@@ -2,13 +2,13 @@
 
 Status: Accepted
 
-Amended 2026-11-19: point 7 now says the per-process route is built ahead of the test round, as an opt-in fallback (operator decision).
+Amended 2026-11-19: point 7 now says the per-process route is built ahead of the test round, as an opt-in fallback (see point 7).
 
 Date: 2026-11-18
 
 ## Context
 
-Today OnCue on Windows opens a WASAPI loopback on the default render endpoint (`src/sales_copilot/audio/wasapi.py`). `AUDIO_WASAPI_ENDPOINT_NAME` overrides this with a named endpoint. While no override is matched, the stream re-attaches when the default output device changes.
+Today OnCue on Windows opens a WASAPI loopback on the default render endpoint (`src/oncue/audio/wasapi.py`). `AUDIO_WASAPI_ENDPOINT_NAME` overrides this with a named endpoint. While no override is matched, the stream re-attaches when the default output device changes.
 
 A measurement on 2026-09-06 showed the capture following the wrong device. OnCue tapped the default output (the speakers) while Teams played on a Bluetooth headset. Loopback works on every render endpoint, a Bluetooth headset included. What is needed is following the right endpoint, not tapping per process.
 
@@ -35,13 +35,13 @@ Phone Link plays the call in the normal mix on Windows (measured 2026-11-11), so
 
    The human test round (D3) measures the gap per switch. A gap longer than 3 s on an ordinary switch fails that point.
 
-4. **No new dependency.** The COM calls go through `ctypes`, like `audio/mic_usage.py` on the Mac and the COM bootstrap `audio/wasapi.py` already has. If `ctypes` turns out unworkable for session enumeration, a new dependency is an operator decision.
+4. **No new dependency.** The COM calls go through `ctypes`, like `audio/mic_usage.py` on the Mac and the COM bootstrap `audio/wasapi.py` already has. If `ctypes` turns out unworkable for session enumeration, a new dependency is a separate decision.
 
 5. **Windows 10 and 11.** Endpoint loopback and session enumeration exist on both, so this route supports both.
 
 6. **Rollout behind a switch.** The code lands behind `WINDOWS_ENDPOINT_FOLLOW`, off by default. With the switch off OnCue behaves exactly as today. Turning it on by default is its own PR, and only after a human test round in which every point passed.
 
-7. **Per-process capture is an opt-in fallback route, built ahead of the test round.** Operator decision 2026-11-19: it is built now, so a failed Phone Link test on the endpoint route can switch at once instead of waiting for a build. It is process loopback in exclude mode (everything except OnCue's own process tree) behind `WINDOWS_CAPTURE_ROUTE=process`; `endpoint` stays the default. No C++ helper: it is plain ctypes (`audio/wasapi_process.py`), so point 4 holds. It checks the app volume Windows holds for its own capture and warns below 10% or when muted. Whether it ever becomes a default is decided after the human test round.
+7. **Per-process capture is an opt-in fallback route, built ahead of the test round.** Decided 2026-11-19: it is built now, so a failed Phone Link test on the endpoint route can switch at once instead of waiting for a build. It is process loopback in exclude mode (everything except OnCue's own process tree) behind `WINDOWS_CAPTURE_ROUTE=process`; `endpoint` stays the default. No C++ helper: it is plain ctypes (`audio/wasapi_process.py`), so point 4 holds. It checks the app volume Windows holds for its own capture and warns below 10% or when muted. Whether it ever becomes a default is decided after the human test round.
 
 8. **The limit, stated in the user docs.** Loopback on an endpoint records everything that plays on that endpoint, notifications and music included. Whoever does not want that puts calls on their own headset. Echo on laptop speakers falls under the echo filter of #319.
 

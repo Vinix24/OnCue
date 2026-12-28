@@ -278,8 +278,8 @@
   };
 
   const start = async () => {
-    if (window.SalesCopilotI18n && window.SalesCopilotI18n.ready) {
-      await window.SalesCopilotI18n.ready;
+    if (window.OnCueI18n && window.OnCueI18n.ready) {
+      await window.OnCueI18n.ready;
     }
     // talk-time / coaching / phase / config only connect once app.js's
     // startCallSockets() runs — normally gated behind clicking "Start Call".

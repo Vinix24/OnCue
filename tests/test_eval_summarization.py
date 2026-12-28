@@ -5,10 +5,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.thinking_policy import ThinkingPolicy
-from sales_copilot.modules.detector.eval_shared import ModelSpec, PricingTable
-from sales_copilot.modules.detector.summarization_eval import (
+from oncue.core.config import DetectorConfig
+from oncue.core.thinking_policy import ThinkingPolicy
+from oncue.modules.detector.eval_shared import ModelSpec, PricingTable
+from oncue.modules.detector.summarization_eval import (
     OUTPUT_TOKENS_FLOOR,
     ActionItem,
     ActionItems,
@@ -147,7 +147,7 @@ def test_extract_action_items_returns_schema_compliant_result() -> None:
     config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
     spec = ModelSpec(provider="gemini", model="gemini-2.5-flash")
 
-    with patch("sales_copilot.modules.detector.summarization_eval.LLMClient") as mock_cls:
+    with patch("oncue.modules.detector.summarization_eval.LLMClient") as mock_cls:
         mock_cls.return_value = fake_client
         result, meta = extract_action_items(["Prospect: kunt u een offerte sturen?"], config, spec)
 
@@ -165,7 +165,7 @@ def test_extract_action_items_marks_failure_as_non_compliant() -> None:
     config = DetectorConfig(llm_provider="ollama", llm_model="gemma3:4b")
     spec = ModelSpec(provider="ollama", model="gemma3:4b")
 
-    with patch("sales_copilot.modules.detector.summarization_eval.LLMClient") as mock_cls:
+    with patch("oncue.modules.detector.summarization_eval.LLMClient") as mock_cls:
         mock_cls.return_value = fake_client
         result, meta = extract_action_items(["Prospect: test"], config, spec)
 
@@ -210,7 +210,7 @@ def test_extract_action_items_passes_thinking_aware_max_tokens() -> None:
     spec = ModelSpec(provider="openrouter", model="qwen/qwen3.6-35b-a3b")
     policy = ThinkingPolicy(name="think-8192", thinking_on=True, reasoning_budget=8192)
 
-    with patch("sales_copilot.modules.detector.summarization_eval.LLMClient") as mock_cls:
+    with patch("oncue.modules.detector.summarization_eval.LLMClient") as mock_cls:
         mock_cls.return_value = fake_client
         extract_action_items(["Prospect: test"], config, spec, thinking=policy, pace_ms=0)
 
@@ -242,7 +242,7 @@ def test_extract_action_items_retries_on_rate_limit_and_recovers(monkeypatch: py
     config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
     spec = ModelSpec(provider="gemini", model="gemini-2.5-flash")
 
-    with patch("sales_copilot.modules.detector.summarization_eval.LLMClient") as mock_cls:
+    with patch("oncue.modules.detector.summarization_eval.LLMClient") as mock_cls:
         mock_cls.return_value = fake_client
         result, meta = extract_action_items(
             ["Prospect: test"], config, spec, max_retries=3, base_delay_s=0.0, pace_ms=0
@@ -265,7 +265,7 @@ def test_extract_action_items_paces_before_the_call(monkeypatch: pytest.MonkeyPa
     config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
     spec = ModelSpec(provider="gemini", model="gemini-2.5-flash")
 
-    with patch("sales_copilot.modules.detector.summarization_eval.LLMClient") as mock_cls:
+    with patch("oncue.modules.detector.summarization_eval.LLMClient") as mock_cls:
         mock_cls.return_value = fake_client
         extract_action_items(["Prospect: test"], config, spec, pace_ms=250)
 
@@ -313,7 +313,7 @@ def test_matrix_aggregation_is_deterministic_with_mocked_response() -> None:
         ]
     )
 
-    with patch("sales_copilot.modules.detector.summarization_eval.LLMClient") as mock_cls:
+    with patch("oncue.modules.detector.summarization_eval.LLMClient") as mock_cls:
         mock_cls.return_value = fake_client
         out, available, reason = run_summarization_eval(records, config, ModelSpec("gemini", "gemini-2.5-flash"))
 

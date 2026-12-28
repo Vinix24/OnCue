@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
 """Measurement harness for a post-ASR transcript normalization layer.
 
-This is D1 of the transcript-normalisatie-na-asr track: the harness, built
+This is D1 of the post-ASR transcript normalization track: the harness, built
 *before* there is a normalization layer to test. D2 will plug the real
 ``normalize()`` in; D1 ships only a no-op plug-in and proves the harness
 counts correctly on synthetic data.
 
 Two independent, non-overlapping data sources feed the measurement:
 
-- **Tuning-set**: the manually reviewed markdown at
-  ``claudedocs/2026-09-25-beoordelingslijst-entiteiten.md`` (103 cases, 50
-  real entities: 17 already transcribed correctly ("goed"), 33 transcribed
-  wrong ("fout")). This file lives outside the repo tree it is read from
-  read-only, by absolute path, and is never copied into the repo.
+- **Tuning-set**: a manually reviewed markdown list (103 cases, 50 real
+  entities: 17 already transcribed correctly ("goed"), 33 transcribed wrong
+  ("fout")). This file lives outside the repo tree, is read read-only by
+  absolute path, and is never copied into the repo.
 - **Held-out corpus**: real call transcripts from the ``call_sessions``
   table in ``data/cases.db`` (column ``transcript``, JSON list of
   ``{"text": ..., "speaker": ..., ...}`` segments). These conversations are
   verified to not be among the tuning-set's source calls -- see
-  ``select_held_out_sessions`` and the dispatch report for how that was
+  ``select_held_out_sessions`` and the verification report for how that was
   checked (the table carries no ``prospect_name``, so the check is a
   content-level spot-check, not a metadata join).
 
@@ -51,7 +50,7 @@ Usage:
     # Point at a real normalize() once D2 lands:
     .venv/bin/python scripts/measure_transcript_normalization.py \\
         --tuning-set ... --held-out-db ... \\
-        --normalize-fn sales_copilot.modules.transcriber.normalize:normalize
+        --normalize-fn oncue.modules.transcriber.normalize:normalize
 """
 
 from __future__ import annotations

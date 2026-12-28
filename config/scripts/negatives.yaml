@@ -1,8 +1,7 @@
 # Near-miss / true-positive eval set for the ScriptRouter fast-track matcher.
 #
-# Purpose: measure ScriptRouter precision before live tick-off is advertised
-# (design doc claudedocs/2026-07-22-salesprep-pro-design.md, section 7 finding
-# #5, section 9 Phase 0). Mirrors the role config/negatives.yaml already plays
+# Purpose: measure ScriptRouter precision before live tick-off is advertised.
+# Mirrors the role config/negatives.yaml already plays
 # for the ObjectionRouter (scripts/eval_objection_precision.py,
 # compute_precision_with_extra_class / simulate_extra_route) but scoped to the
 # 9 script points in config/scripts/default.yaml.

@@ -1,8 +1,4 @@
-"""The OnCue.app dialog follows the install's LANGUAGE (English unless it says nl).
-
-Runs the real scripts/launcher/oncue-language.sh against a temporary install and
-checks that scripts/launcher/build_app.sh carries both label sets.
-"""
+"""The source launcher reads LANGUAGE for its remaining install and startup messages."""
 
 from __future__ import annotations
 
@@ -62,11 +58,10 @@ def test_default_repo_is_the_one_the_script_lives_in() -> None:
     assert result.stdout.strip() != ""
 
 
-def test_dialog_has_english_and_dutch_labels_and_no_hardcoded_path() -> None:
+def test_source_app_has_no_mode_dialog_or_hardcoded_path() -> None:
     source = BUILD_APP.read_text(encoding="utf-8")
 
-    for label in ("Cancel", "Live coach", "Record and transcribe", "Annuleer", "Opnemen en uitschrijven"):
-        assert f'"{label}"' in source
-    assert 'if uiLanguage is "nl" then' in source
-    assert "oncue-language.sh" in source
+    for label in ("Live coach", "Record and transcribe", "Opnemen en uitschrijven"):
+        assert label not in source
+    assert "display dialog" not in source
     assert "/Users/" not in source

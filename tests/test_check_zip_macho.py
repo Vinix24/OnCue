@@ -105,7 +105,7 @@ def test_build_dmg_runs_the_check_after_py2app_and_before_signing() -> None:
 def test_setup_app_unzips_the_packages_that_carry_binaries() -> None:
     import setup_app
 
-    assert set(setup_app.UNZIPPED_BINARY_PACKAGES) >= {"PIL", "mlx", "google", "_sounddevice_data", "llvmlite"}
+    assert set(setup_app.UNZIPPED_BINARY_PACKAGES) == {"mlx", "google", "_sounddevice_data", "llvmlite"}
     source = (ROOT / "setup_app.py").read_text(encoding="utf-8")
     assert "*UNZIPPED_BINARY_PACKAGES" in source.split('"packages": [')[1].split('"includes"')[0]
     assert 'cmdclass={"py2app": _Py2appUnzipped}' in source

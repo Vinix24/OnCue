@@ -50,10 +50,10 @@ def _is_redacted(text: str) -> bool:
 
 def _reload_policy():
     """Force module-level re-evaluation after env changes."""
-    module_name = "sales_copilot.core.outbound_policy"
+    module_name = "oncue.core.outbound_policy"
     if module_name in sys.modules:
         return importlib.reload(sys.modules[module_name])
-    import sales_copilot.core.outbound_policy as mod
+    import oncue.core.outbound_policy as mod
     return mod
 
 

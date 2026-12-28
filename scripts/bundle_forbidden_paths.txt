@@ -17,7 +17,7 @@ docs/FEEDBACK_FORM_SPEC.md
 docs/TEAM_DASHBOARD_DESIGN.md
 docs/plans
 .mcp.json
-src/sales_copilot/auth/_dev_keys.py
+src/oncue/auth/_dev_keys.py
 scripts/sign_license.py
 config/objection_responses.yaml
 config/objection_responses_de.yaml
@@ -26,9 +26,10 @@ config/opportunity_responses.yaml
 config/presets/coach.yaml
 config/presets/recruitment.yaml
 config/presets/acquisitie.yaml
-src/sales_copilot/modules/insight
-src/sales_copilot/mcp_bridge
+src/oncue/modules/insight
+src/oncue/mcp_bridge
 tests/test_mcp_bridge.py
+tests/test_mcp_bridge_recordings.py
 tests/test_insight_engine.py
 tests/test_llm_output_limits_insight.py
 tests/test_entity_trigger.py
@@ -37,3 +38,5 @@ tests/test_mcp_bridge_export_boundary.py
 tests/test_export_public_gate3_cleanup.py
 tests/test_pip_audit_ignore_parity.py
 tests/test_ttd_tap_message_schemas.py
+config/old_name_allowlist_private.yaml
+tests/test_rebrand_tool.py

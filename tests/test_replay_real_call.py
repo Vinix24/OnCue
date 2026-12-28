@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.audio.replay import ReplayAudioStream
+from oncue.audio.replay import ReplayAudioStream
 from tests.conftest_replay import run_bufferer_until_eof
 
 _SESSION_SHORT = Path("data/sessions/2026-05-03T10-29-05")

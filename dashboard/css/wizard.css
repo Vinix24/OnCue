@@ -1,12 +1,27 @@
-/* OnCue — Browser Permissions Wizard (W3)
-   Vanilla CSS extension of dashboard.css for the first-run wizard.
-   No framework, no build step.
-   ============================================================ */
+/* The checks use the same paper, panels and controls as setup. */
+.ambient-mesh { display: none; }
 
 .wizard-layout {
+  --font: var(--shell-sans);
+  --surface: var(--shell-card);
+  --bg-soft: var(--shell-soft);
+  --r: var(--shell-radius);
+  --sh-md: var(--shell-shadow);
+  font: 15px/1.5 var(--font);
+  overflow-wrap: anywhere;
+  padding: clamp(18px, 4vw, 32px) clamp(12px, 3vw, 24px) 48px;
   max-width: 720px;
   margin: 0 auto;
-  padding: 32px 24px 64px;
+}
+
+.wizard-layout * { min-width: 0; }
+.wizard-layout .brand { letter-spacing: -.05em; text-transform: none; }
+.wizard-layout .brand img { filter: none; }
+.wizard-layout ::placeholder { opacity: 1; color: var(--muted); }
+.wizard-layout :focus-visible {
+  outline: 2px solid var(--shell-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shell-focus-ring);
 }
 
 .wizard-header {
@@ -18,9 +33,10 @@
 }
 
 .wizard-header h1 {
-  margin: 0 0 6px;
-  font-size: 1.6rem;
-  font-weight: 700;
+  margin: 14px 0 6px;
+  color: var(--shell-rust);
+  font: italic 465 32px/1.15 var(--shell-display);
+  letter-spacing: -.035em;
 }
 
 .wizard-header p {
@@ -33,18 +49,18 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
+  border-radius: var(--shell-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
   font-size: 0.85rem;
   font-weight: 600;
   text-transform: capitalize;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .wizard-tier-badge.pro {
-  background: rgba(249, 115, 22, 0.12);
-  color: var(--secondary);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent-text);
 }
 
 .wizard-actions {
@@ -91,20 +107,19 @@
   min-width: 0;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
+  border: 1px solid var(--shell-control);
+  background: var(--surface);
   color: var(--text);
   font-size: 0.95rem;
   font-family: inherit;
 }
 
 .wizard-input:focus {
-  outline: none;
-  border-color: var(--secondary);
-  box-shadow: var(--glow-cyan);
+  border-color: var(--shell-focus);
 }
 
 .wizard-textarea {
+  flex: none;
   width: 100%;
   min-height: 160px;
   resize: vertical;
@@ -128,19 +143,20 @@
   flex-direction: column;
   gap: 12px;
   padding: 20px;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .wizard-step.running {
-  box-shadow: var(--glow-cyan);
+  border-inline-start: 4px solid var(--shell-rust);
 }
 
 .wizard-step.locked {
-  opacity: 0.72;
+  border-style: dashed;
+  background: var(--bg-soft);
 }
 
 .wizard-step-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
 }
@@ -151,7 +167,7 @@
   height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: var(--shell-circle);
   background: var(--bg-soft);
   border: 1px solid var(--border);
   font-weight: 700;
@@ -159,19 +175,19 @@
 }
 
 .wizard-step-number.ok {
-  background: rgba(34, 211, 238, 0.16);
-  border-color: rgba(34, 211, 238, 0.35);
-  color: var(--bar-self);
+  background: var(--shell-success-soft);
+  border-color: currentColor;
+  color: var(--shell-success);
 }
 
 .wizard-step-number.fail {
-  background: rgba(249, 115, 22, 0.12);
-  border-color: rgba(249, 115, 22, 0.35);
-  color: var(--danger);
+  background: var(--shell-danger-soft);
+  border-color: currentColor;
+  color: var(--shell-danger);
 }
 
 .wizard-step-title {
-  flex: 1 1 auto;
+  flex: 1 1 8rem;
   margin: 0;
   font-size: 1.1rem;
   font-weight: 600;
@@ -188,7 +204,7 @@
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--shell-radius-xs);
   font-size: 0.75rem;
   font-weight: 600;
   background: var(--bg-soft);
@@ -196,12 +212,12 @@
 }
 
 .wizard-badge.pro {
-  background: rgba(249, 115, 22, 0.1);
-  color: var(--secondary);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent-text);
 }
 
 .wizard-badge.locked {
-  opacity: 0.8;
+  border-color: var(--shell-control);
 }
 
 .wizard-step-body {
@@ -215,7 +231,7 @@
 }
 
 .wizard-message.ok {
-  color: var(--bar-self);
+  color: var(--shell-success);
 }
 
 .wizard-message.fail {
@@ -225,7 +241,7 @@
 .wizard-meter {
   height: 10px;
   background: var(--bg-soft);
-  border-radius: 999px;
+  border-radius: var(--shell-pill);
   overflow: hidden;
   margin-bottom: 12px;
   border: 1px solid var(--border);
@@ -234,7 +250,7 @@
 .wizard-meter-bar {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, var(--bar-self), var(--secondary));
+  background: var(--shell-rust);
   transition: width 0.08s linear;
 }
 
@@ -248,45 +264,50 @@
 
 .wizard-btn {
   appearance: none;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
+  max-width: 100%;
   padding: 10px 18px;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  font-size: 0.95rem;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  border-radius: var(--shell-pill);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 700 15px/1.4 var(--font);
 }
 
 .wizard-btn:disabled {
-  opacity: 0.5;
+  background: var(--bg-soft);
+  color: var(--muted);
+  border: 1px dashed var(--shell-control);
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .wizard-btn-primary {
-  background: var(--primary);
-  color: var(--text-bright);
+  background: var(--shell-accent);
+  color: var(--shell-on-accent);
+  box-shadow: var(--shell-button-shadow);
 }
 
 .wizard-btn-primary:hover:not(:disabled) {
-  background: var(--primary-light);
+  background: var(--shell-accent-hover);
 }
 
 .wizard-btn-secondary {
-  background: var(--glass-bg-strong);
+  background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--glass-border);
+  border-color: var(--shell-control);
 }
 
 .wizard-btn-secondary:hover:not(:disabled) {
-  background: var(--glass-bg);
+  background: var(--bg-soft);
 }
 
 .wizard-summary {
   margin-top: 28px;
   padding: 16px 20px;
   border-radius: var(--radius);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -294,11 +315,17 @@
 }
 
 .wizard-summary.ok {
-  box-shadow: var(--glow-cyan);
+  background: var(--shell-success-soft);
+  color: var(--shell-success);
+  border-inline-start: 4px solid currentColor;
+  font-weight: 700;
 }
 
 .wizard-summary.fail {
-  box-shadow: var(--glow-orange);
+  background: var(--shell-danger-soft);
+  color: var(--shell-danger);
+  border-inline-start: 4px double currentColor;
+  font-weight: 700;
 }
 
 @media (max-width: 640px) {
@@ -310,4 +337,8 @@
   .wizard-step-footer {
     padding-left: 0;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-meter-bar { transition: none; }
 }

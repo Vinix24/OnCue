@@ -57,8 +57,8 @@ prices:
     input_per_1m: 0.10
     output_per_1m: 0.30
   # Fase-B B3 (scripts/eval_suggestion.py) quality reference. Model-id and price are NOT
-  # verified against the live OpenRouter pricing feed -- the dispatch worker that added this
-  # entry (2026-07-17) has no WebFetch/WebSearch access. The price mirrors the standard
+  # verified against the live OpenRouter pricing feed -- this entry was added without
+  # network access on 2026-07-17. The price mirrors the standard
   # Sonnet-tier rate that every prior Claude Sonnet generation has shipped at on both the
   # direct Anthropic API and OpenRouter. Re-verify against https://openrouter.ai/api/v1/models
   # before relying on this for a real --run cost estimate.

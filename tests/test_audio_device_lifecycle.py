@@ -16,10 +16,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import sales_copilot.audio.blackhole as bh
-import sales_copilot.audio.capture as cap
-from sales_copilot.audio.blackhole import BlackHoleStream
-from sales_copilot.audio.capture import AudioConfig, MicStream, check_streams_liveness
+import oncue.audio.blackhole as bh
+import oncue.audio.capture as cap
+from oncue.audio.blackhole import BlackHoleStream
+from oncue.audio.capture import AudioConfig, MicStream, check_streams_liveness
 
 
 class _FakeInputStream:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.modules.transcriber.vocabulary import (
+from oncue.modules.transcriber.vocabulary import (
     PROMPT_TOKEN_BUDGET,
     check_budget,
     load_vocabulary_config,
@@ -40,7 +40,7 @@ def test_shipped_default_is_under_budget() -> None:
     report = check_budget(config)
     assert not report.over_budget
     assert report.margin >= 0
-    assert "SalesMinds" not in config.terms
+    assert "ExampleCorp" not in config.terms
     assert "OnCue" in config.terms
 
 
@@ -91,8 +91,8 @@ def test_warn_if_over_budget_silent_when_within_budget(caplog: pytest.LogCapture
 
 
 def test_backend_startup_warns_when_over_budget(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    from sales_copilot.core.config import TranscriberConfig
-    from sales_copilot.modules.transcriber.backends import _effective_initial_prompt
+    from oncue.core.config import TranscriberConfig
+    from oncue.modules.transcriber.backends import _effective_initial_prompt
 
     config = TranscriberConfig(vocabulary_config=str(_over_budget_file(tmp_path)), vocabulary_enabled=True)
     with caplog.at_level(logging.WARNING):
@@ -131,9 +131,9 @@ def test_report_names_cut_terms_and_lost_head(tmp_path: Path) -> None:
 
 
 def test_both_backend_paths_log_once(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    from sales_copilot.core.config import TranscriberConfig
-    from sales_copilot.modules.transcriber import vocabulary
-    from sales_copilot.modules.transcriber.backends import _effective_initial_prompt
+    from oncue.core.config import TranscriberConfig
+    from oncue.modules.transcriber import vocabulary
+    from oncue.modules.transcriber.backends import _effective_initial_prompt
 
     vocabulary._logged.clear()
     config = TranscriberConfig(vocabulary_config=str(_over_budget_file(tmp_path)), vocabulary_enabled=True)

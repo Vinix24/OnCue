@@ -33,11 +33,11 @@ from typing import Any
 
 import pytest
 
-from sales_copilot import __main__ as app_main
-from sales_copilot.core import context_docs, llm_routing
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core.config import CallConfig, DetectorConfig, InsightConfig, WebSocketConfig
-from sales_copilot.core.llm_routing import (
+from oncue import __main__ as app_main
+from oncue.core import context_docs, llm_routing
+from oncue.core import llm_client as llm_client_mod
+from oncue.core.config import CallConfig, DetectorConfig, InsightConfig, WebSocketConfig
+from oncue.core.llm_routing import (
     TASK_DEFAULT_MAX_OUTPUT_TOKENS,
     TASKS,
     TaskModelMissingError,
@@ -45,17 +45,17 @@ from sales_copilot.core.llm_routing import (
     resolve_llm,
     task_env_keys,
 )
-from sales_copilot.core.privacy_gate import PrivacyGateError
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports import enrichment as enrichment_mod
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.enrichment import (
+from oncue.core.privacy_gate import PrivacyGateError
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports import enrichment as enrichment_mod
+from oncue.modules.reports import generator
+from oncue.modules.reports.enrichment import (
     ReportEnrichment,
     enrich_report,
     wait_for_pending_reports,
 )
-from sales_copilot.modules.reports.session import SessionData as TrackerSessionData
-from sales_copilot.websocket import hub_core
+from oncue.modules.reports.session import SessionData as TrackerSessionData
+from oncue.websocket import hub_core
 
 _EMAIL = "jan@example.com"
 _PHONE = "06-12345678"
@@ -446,9 +446,9 @@ def test_missing_llm_stack_fails_open_and_the_reports_module_still_imports() -> 
         "import asyncio, sys\n"
         "for name in ('instructor', 'litellm', 'openai', 'google.genai'):\n"
         "    sys.modules[name] = None\n"
-        "import sales_copilot.modules.reports.__main__\n"
-        "from sales_copilot.modules.reports import generator\n"
-        "from sales_copilot.modules.reports.enrichment import ReportEnrichment, enrich_report\n"
+        "import oncue.modules.reports.__main__\n"
+        "from oncue.modules.reports import generator\n"
+        "from oncue.modules.reports.enrichment import ReportEnrichment, enrich_report\n"
         "segment = generator.TranscriptSegment('prospect', 'Hallo daar', 0, 1000)\n"
         "session = generator.SessionData('s', 0, 1000, None, None, [], [], [], [], [], [segment])\n"
         "result = asyncio.run(enrich_report(session))\n"
@@ -800,7 +800,7 @@ async def test_a_bad_output_limit_falls_back_to_the_default_with_a_warning(
 
 
 def test_a_reasoning_budget_lifts_the_output_limit_above_itself(monkeypatch: pytest.MonkeyPatch) -> None:
-    from sales_copilot.core.thinking_policy import THINKING_PROFILES
+    from oncue.core.thinking_policy import THINKING_PROFILES
 
     monkeypatch.delenv("REPORT_MAX_OUTPUT_TOKENS", raising=False)
     big = THINKING_PROFILES["think-8192"]
@@ -885,7 +885,7 @@ def test_open_questions_are_cleaned_and_old_payloads_still_load() -> None:
 
 
 def test_open_questions_are_in_the_model_schema_and_prompts() -> None:
-    from sales_copilot.modules.reports import enrichment as module
+    from oncue.modules.reports import enrichment as module
 
     assert "open_questions" in ReportEnrichment.model_json_schema()["properties"]
     assert "open_questions" in module._SYSTEM_PROMPT

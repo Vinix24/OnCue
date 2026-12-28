@@ -3,11 +3,11 @@ Module 1 ships **local talk-time coaching** (audio capture → VAD → talk-time
 
 ## Components + File Locations (must match `docs/TTD.md`)
 
-- AudioCapture — `src/sales_copilot/audio/capture.py` (implementations in `src/sales_copilot/audio/*.py`)
-- VADProcessor — `src/sales_copilot/modules/talk_time/vad.py`
-- TalkTimeTracker — `src/sales_copilot/modules/talk_time/tracker.py`
-- TalkTimePublisher — `src/sales_copilot/modules/talk_time/publisher.py`
-- WebSocketHub — `src/sales_copilot/websocket/hub.py`
+- AudioCapture — `src/oncue/audio/capture.py` (implementations in `src/oncue/audio/*.py`)
+- VADProcessor — `src/oncue/modules/talk_time/vad.py`
+- TalkTimeTracker — `src/oncue/modules/talk_time/tracker.py`
+- TalkTimePublisher — `src/oncue/modules/talk_time/publisher.py`
+- WebSocketHub — `src/oncue/websocket/hub.py`
 
 ## Protocol Interfaces + Data Models (exact fields/types)
 

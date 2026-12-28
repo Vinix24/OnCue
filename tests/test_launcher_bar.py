@@ -1,4 +1,4 @@
-"""The launcher starts the recording bar next to the notetaker server. It runs
+"""The source launcher opens the library and leaves bar supervision to the server. It runs
 for real against a temporary repo root and temporary pid files, with fake
 `open`/`osascript` on PATH and a fake server standing in for the real one."""
 
@@ -65,28 +65,33 @@ class Env:
         self.pids = root / "pids"
         self.fakebin = root / "fakebin"
         self.home = root / "home"
-        self.record_port = _free_port()
-        self.dash_port = _free_port()
+        self.port = _free_port()
         self.bar_dir = self.repo / "bin" / "OnCue Bar.app" / "Contents" / "MacOS"
         self.osascript_log = root / "osascript.log"
-        for d in (self.pids, self.fakebin, self.home, self.repo / "scripts", self.repo / "src" / "sales_copilot"):
+        self.open_log = root / "open.log"
+        self.python_log = root / "python.log"
+        for d in (self.pids, self.fakebin, self.home, self.repo / "scripts", self.repo / "src" / "oncue"):
             d.mkdir(parents=True)
-        (self.repo / "src" / "sales_copilot" / "__main__.py").write_text("")
-        (self.repo / "scripts" / "record_server.py").write_text(FAKE_SERVER)
-        (self.repo / ".env").write_text("LANGUAGE=nl\n")
+        (self.repo / "src" / "oncue" / "__main__.py").write_text("")
+        (self.repo / "fake_server.py").write_text(FAKE_SERVER)
+        (self.repo / ".env").write_text(f"LANGUAGE=nl\nWS_HUB_PORT={self.port}\n")
         venv = self.repo / ".venv" / "bin"
         venv.mkdir(parents=True)
         python = venv / "python"
         python.write_text(
             f"#!/bin/bash\n"
+            f'echo "$@" >> "{self.python_log}"\n'
             f'if [[ "$1" == "-m" ]]; then\n'
-            f'  exec "{sys.executable}" scripts/record_server.py --port {self.dash_port}\n'
+            f'  exec "{sys.executable}" fake_server.py --port {self.port}\n'
             f"fi\n"
             f'if [[ "$1" == "-c" ]]; then echo /dashboard/wizard/; exit 0; fi\n'
             f'exec "{sys.executable}" "$@"\n'
         )
         python.chmod(0o755)
-        for name, body in (("open", "exit 0"), ("osascript", f'echo "$@" >> "{self.osascript_log}"')):
+        for name, body in (
+            ("open", f'echo "$@" >> "{self.open_log}"'),
+            ("osascript", f'echo "$@" >> "{self.osascript_log}"'),
+        ):
             f = self.fakebin / name
             f.write_text(f"#!/bin/bash\n{body}\n")
             f.chmod(0o755)
@@ -107,7 +112,6 @@ class Env:
             "HOME": str(self.home),
             "ONCUE_REPO": str(self.repo),
             "ONCUE_PID_DIR": str(self.pids),
-            "ONCUE_RECORD_PORT": str(self.record_port),
             **(env_extra or {}),
         }
         return subprocess.run(
@@ -118,7 +122,7 @@ class Env:
         return int((self.pids / f"oncue-launcher-{name}.pid").read_text())
 
     def stop_server(self) -> None:
-        pid = self.pid("record")
+        pid = self.pid("server")
         os.kill(pid, signal.SIGTERM)
         assert _wait_dead(pid)
 
@@ -139,88 +143,62 @@ def env(tmp_path):
             os.kill(int(text), signal.SIGTERM)
 
 
-def test_missing_bar_does_not_stop_oncue_and_notifies_once(env):
-    first = env.run(LAUNCH, "record")
-    assert first.returncode == 0, first.stderr
-    assert "OnCue record gestart" in first.stdout
-    log = env.repo / "data" / "logs" / "launcher-bar.log"
-    marker = env.repo / "data" / ".bar-missing-notified"
-    assert marker.exists()
-    assert len(log.read_text().splitlines()) == 1
-    assert env.notifications() == 1
-    assert not (env.pids / "oncue-launcher-bar.pid").exists()
-
-    env.stop_server()
-    second = env.run(LAUNCH, "record")
-    assert second.returncode == 0, second.stderr
-    assert len(log.read_text().splitlines()) == 2
-    assert env.notifications() == 1
-
-
-def test_non_executable_bar_counts_as_missing(env):
+@pytest.mark.parametrize("starter", [LAUNCH, LAUNCH.with_name("start-oncue.command")])
+def test_source_starters_open_only_the_library_without_a_mode(env, starter):
     args = env.install_bar()
-    (env.bar_dir / "OnCueBar").chmod(0o644)
-    result = env.run(LAUNCH, "record")
+    result = env.run(starter)
     assert result.returncode == 0, result.stderr
+    assert "OnCue gestart" in result.stdout
+    assert env.python_log.read_text().splitlines() == ["-m oncue"]
+    assert env.open_log.read_text().splitlines() == [f"http://127.0.0.1:{env.port}/"]
+    assert _alive(env.pid("server"))
+    assert not env.osascript_log.exists()
+    # python -m oncue already supervises the bar, including BAR_HOTKEY.
     assert not args.exists()
-    assert (env.repo / "data" / ".bar-missing-notified").exists()
-
-
-def test_bar_started_with_port_and_hotkey_and_marker_removed(env):
-    args = env.install_bar()
-    (env.repo / "data").mkdir()
-    (env.repo / "data" / ".bar-missing-notified").write_text("")
-    (env.repo / ".env").write_text("BAR_HOTKEY=ctrl+shift+b  # my key\n")
-    result = env.run(LAUNCH, "record")
-    assert result.returncode == 0, result.stderr
-    end = time.time() + 10
-    while not args.exists() and time.time() < end:
-        time.sleep(0.1)
-    assert args.read_text().strip() == f"--port {env.record_port} --hotkey ctrl+shift+b"
-    assert _alive(env.pid("bar"))
-    assert not (env.repo / "data" / ".bar-missing-notified").exists()
-
-
-def test_empty_hotkey_means_default_and_second_start_replaces_bar(env):
-    args = env.install_bar()
-    (env.repo / ".env").write_text("BAR_HOTKEY=\n")
-    assert env.run(LAUNCH, "record").returncode == 0
-    old_bar = env.pid("bar")
-    end = time.time() + 10
-    while not args.exists() and time.time() < end:
-        time.sleep(0.1)
-    assert args.read_text().strip().endswith("--hotkey ctrl+option+r")
-
-    env.stop_server()
-    assert env.run(LAUNCH, "record").returncode == 0
-    assert _wait_dead(old_bar)
-    assert env.pid("bar") != old_bar
-    assert _alive(env.pid("bar"))
-
-
-def test_foreign_pid_in_bar_pid_file_is_ignored_and_overwritten(env):
-    env.install_bar()
-    foreign = subprocess.Popen(["sleep", "300"])
-    try:
-        (env.pids / "oncue-launcher-bar.pid").write_text(f"{foreign.pid}\n")
-        assert env.run(LAUNCH, "record").returncode == 0
-        assert foreign.poll() is None
-        assert env.pid("bar") != foreign.pid
-    finally:
-        foreign.terminate()
-        foreign.wait()
-
-
-def test_dashboard_mode_starts_no_bar(env):
-    env.install_bar()
-    (env.repo / ".env").write_text(f"WS_HUB_PORT={env.dash_port}\n")
-    result = env.run(LAUNCH, "dashboard")
-    assert result.returncode == 0, result.stderr
     assert not (env.pids / "oncue-launcher-bar.pid").exists()
-    assert not (env.bar_dir / "args.txt").exists()
 
 
-def _dry_run(env: Env, *, record_port_seam: str | None) -> dict[str, str]:
+def test_second_start_opens_the_running_library_without_restarting(env):
+    assert env.run(LAUNCH).returncode == 0
+    pid = env.pid("server")
+    result = env.run(LAUNCH)
+    assert result.returncode == 0, result.stderr
+    assert env.pid("server") == pid and _alive(pid)
+    assert env.python_log.read_text().splitlines() == ["-m oncue"]
+    assert env.open_log.read_text().splitlines() == [f"http://127.0.0.1:{env.port}/"] * 2
+    assert not env.osascript_log.exists()
+
+
+def test_other_repo_listener_is_left_running_and_blocks_start(env, tmp_path):
+    other = subprocess.Popen([sys.executable, str(env.repo / "fake_server.py"), "--port", str(env.port)], cwd=tmp_path)
+    try:
+        end = time.time() + 10
+        while time.time() < end:
+            with socket.socket() as sock:
+                if sock.connect_ex(("127.0.0.1", env.port)) == 0:
+                    break
+            time.sleep(0.1)
+        else:
+            pytest.fail("test listener did not start")
+        result = env.run(LAUNCH)
+        assert result.returncode == 1
+        assert str(env.port) in result.stderr
+        assert other.poll() is None
+        assert not env.python_log.exists() and not env.open_log.exists()
+    finally:
+        other.terminate()
+        other.wait(timeout=10)
+
+
+@pytest.mark.parametrize("argument", ["record", "dashboard", "bogus"])
+def test_removed_mode_arguments_are_rejected_without_starting(env, argument):
+    result = env.run(LAUNCH, argument)
+    assert result.returncode == 1
+    assert "Usage:" in result.stderr
+    assert not env.python_log.exists() and not env.open_log.exists()
+
+
+def _dry_run(env: Env) -> dict[str, str]:
     run_env = {
         **os.environ,
         "HOME": str(env.home),
@@ -228,22 +206,29 @@ def _dry_run(env: Env, *, record_port_seam: str | None) -> dict[str, str]:
         "ONCUE_PID_DIR": str(env.pids),
         "ONCUE_LAUNCH_DRY_RUN": "1",
     }
-    run_env.pop("ONCUE_RECORD_PORT", None)
-    if record_port_seam is not None:
-        run_env["ONCUE_RECORD_PORT"] = record_port_seam
     out = subprocess.run(
-        ["bash", str(LAUNCH), "record"], env=run_env, capture_output=True, text=True, timeout=30, check=True
+        ["bash", str(LAUNCH)], env=run_env, capture_output=True, text=True, timeout=30, check=True
     ).stdout
     return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
 
-def test_dry_run_record_port_follows_recorder_port_from_env_file(env) -> None:
-    (env.repo / ".env").write_text("RECORDER_PORT=8791  # notetaker\n")
-    assert _dry_run(env, record_port_seam=None)["PORT"] == "8791"
-    assert _dry_run(env, record_port_seam="8802")["PORT"] == "8802"
+def test_library_uses_the_one_port_from_ws_hub_port(env) -> None:
+    (env.repo / ".env").write_text("WS_HUB_PORT=8791  # the server\n")
+    assert _dry_run(env)["PORT"] == "8791"
 
 
-def test_dry_run_record_port_falls_back_to_8780(env) -> None:
-    assert _dry_run(env, record_port_seam=None)["PORT"] == "8780"
-    (env.repo / ".env").write_text("RECORDER_PORT=abc\n")
-    assert _dry_run(env, record_port_seam=None)["PORT"] == "8780"
+def test_dry_run_port_falls_back_to_8760_and_ignores_recorder_port(env) -> None:
+    (env.repo / ".env").write_text("RECORDER_PORT=8791\n")
+    assert _dry_run(env)["PORT"] == "8760"
+    (env.repo / ".env").write_text("WS_HUB_PORT=abc\n")
+    assert _dry_run(env)["PORT"] == "8760"
+
+
+def test_repo_without_record_server_script_is_a_valid_install(env) -> None:
+    assert not (env.repo / "scripts" / "record_server.py").exists()
+    assert _dry_run(env)["REPO_ROOT"]
+
+
+def test_launcher_script_names_no_second_server(env) -> None:
+    text = LAUNCH.read_text()
+    assert "record_server" not in text and "8780" not in text and "RECORD_PORT" not in text

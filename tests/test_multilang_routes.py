@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.lang_router import LangRouter, SpeakerLangProfile
-from sales_copilot.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
-from sales_copilot.modules.detector.router import PainPointRouter, _load_routes
+from oncue.core.config import DetectorConfig
+from oncue.core.lang_router import LangRouter, SpeakerLangProfile
+from oncue.modules.detector.objection_detector import ObjectionDetector, ObjectionRouter
+from oncue.modules.detector.router import PainPointRouter, _load_routes
 
 # The curated response packs are Pro content and are absent from the OSS
 # export; tests that assert on their content only run where the pack exists.

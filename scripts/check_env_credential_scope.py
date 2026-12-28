@@ -3,12 +3,10 @@
 
 Background
 ----------
-On 2026-09-05 a dispatch worker running in this repo found ``VNX_SMTP_PASS`` in its
-own process environment. No component of this project sends mail, so the worker had
-no use for it. Running ``env`` -- an ordinary debugging step -- copied the value into
-the worker's tool transcript, and those transcripts are written to disk. The variable
-reached the worker by inheritance from a long-lived parent process, not from any file
-in this repository.
+On 2026-09-05 a build process found an unrelated credential-shaped variable in
+its environment. No component of this project sends mail, so the process had no
+use for it; ``env`` copied it into a tool transcript on disk. The variable came
+from a long-lived parent process, not from any file in this repository.
 
 That incident is one instance of a general class: a credential defined once, in a
 place that populates a process environment, silently reaches every descendant process

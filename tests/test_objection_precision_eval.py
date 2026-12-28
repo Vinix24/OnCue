@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.modules.detector.eval_utils import (
+from oncue.modules.detector.eval_utils import (
     EvalRow,
     build_rows_from_records,
     compute_per_route_precision,

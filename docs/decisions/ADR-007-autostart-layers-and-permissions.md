@@ -10,7 +10,7 @@ ADR-005 makes the notetaker the base of every call and the sales assistant a lay
 
 Three things are not settled by those records:
 
-- **The license.** `RuntimeAutostartMonitor` in `src/sales_copilot/core/autostart_monitor.py` arms only when `FeaturePolicy` allows `FEATURE_AUTOSTART` (`"system.autostart"` in `src/sales_copilot/auth/license_format.py`). The whole autostart is therefore paid, including a start that only takes notes. Live coaching (`FEATURE_LIVE_COACHING`, `"coaching.live"`) has since moved to the free tier (PR #370), so a manual start with the assistant is already free. When the grace window of a license ends, `FeaturePolicy` degrades the key to free (`degraded_to_free`) and the whole autostart switches off.
+- **The license.** `RuntimeAutostartMonitor` in `src/oncue/core/autostart_monitor.py` arms only when `FeaturePolicy` allows `FEATURE_AUTOSTART` (`"system.autostart"` in `src/oncue/auth/license_format.py`). The whole autostart is therefore paid, including a start that only takes notes. Live coaching (`FEATURE_LIVE_COACHING`, `"coaching.live"`) has since moved to the free tier (PR #370), so a manual start with the assistant is already free. When the grace window of a license ends, `FeaturePolicy` degrades the key to free (`degraded_to_free`) and the whole autostart switches off.
 - **Naming browser calls.** ADR-003 detects a call by microphone use per process. For a browser the prompt can only say the browser's name. ADR-005 makes browser calls required, so a better name is wanted.
 - **Seeing the prompt.** The prompt appears in the recording bar (ADR-001) and in the dashboard. A person in another app does not see it.
 
@@ -72,3 +72,25 @@ Three things are not settled by those records:
 - A notification outside the development environment waits for the signed bundle from ADR-006.
 - No point of ADR-003, ADR-004 or ADR-005 is superseded. `offered_layers` adds a field to the ADR-004 messages and narrows the choice that ADR-005 point 2 describes, so those records stay as they are.
 - `docs/TTD.md` section 7 gains `offered_layers` and `rejected_layer` when the code lands, not with this record.
+
+## Implementation status (2026-12-08)
+
+This section records what is merged; the decision above is unchanged.
+
+**Built**
+- Points 1 to 4: the prompt and the `notes` layer are free; `offered_layers` is `["notes"]` without a licence and `["notes", "notes_plus_assist"]` with `system.autostart` (`src/oncue/server/layer_policy.py`); the start path checks the licence again; degrade-to-free drops only `notes_plus_assist`.
+- Point 5, window-title signal: `AUTOSTART_NAME_FROM_BROWSER_TITLE` (default `false`) names the prompt after a meeting service in the browser tab title. It only names; it never decides whether a prompt is asked.
+- Point 6, notification: the OnCue shell shows the prompt as an opt-in macOS notification (setting "Show the autostart question as a notification", off by default).
+
+**Deviations that were merged**
+- The notification offers only Record (notes) and No. The layer choice stays in the bar and the consent window, so the buttons are not "the offered layers plus No".
+- The server does not start the shell with `open -g`: no code in the repository does. The notification is shown by the OnCue app itself while it runs, over its WebSocket connection, so there is no notification while the app is not running.
+- Not signed or notarised; a notification outside the development environment still waits for the signed bundle from ADR-006.
+
+- Point 5, calendar signal: the Mac shell reads EventKit and posts call candidates to the server, which names a new recording after the matching item (`CALENDAR_CONTEXT_ENABLED`, default `false`). The shell asks for the Calendars permission only while that switch is on.
+
+**Deviation (decision 09-12)**
+- Phase 1 reads all calendars instead of "a chosen local calendar". The call-link filter (a link to one of the four hosts or a subdomain, start within 10 minutes before to 12 minutes after now) narrows it down. A calendar picker can follow as its own change.
+
+**Not built**
+- The Calendars permission and the permission fallbacks (point 7) as they apply to prompt naming.

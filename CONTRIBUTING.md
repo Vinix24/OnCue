@@ -64,6 +64,15 @@ the details; `python scripts/changelog_assemble.py --check` validates your fragm
 
 ## 5) Testing Expectations
 
+Full test runs are serialized across one machine with a file lock, so an already running full suite
+makes a new one wait; point `ONCUE_FULL_TEST_LOCK` at another path to use a different lock file
+(default `$HOME/.cache/oncue/full-test.lock`). Only `bash scripts/ci.sh` and the CI pytest step take
+that lock: a plain `python -m pytest tests/` runs unlocked. To run a full suite by hand under the lock, use:
+
+```bash
+python scripts/with_full_test_lock.py -- python -m pytest tests/ -q -n 2 --dist loadgroup
+```
+
 All PRs must pass:
 
 - `ruff check src/`
@@ -110,7 +119,7 @@ See `SECURITY.md` for policy details.
 
 These are real, concrete areas where a contribution moves the project forward. None of them require access to anything proprietary — all local or BYO-credential.
 
-- **Windows real-hardware validation** of the WASAPI capture path (`src/sales_copilot/audio/wasapi.py`). It's verified in a VM only so far — a report from a real Windows PC in a live call (headset/speakers, meeting app, what worked and what didn't) is the single most useful thing a Windows user can contribute. See the [Platform support section](README.md#platform-support) in the README.
+- **Windows real-hardware validation** of the WASAPI capture path (`src/oncue/audio/wasapi.py`). It's verified in a VM only so far — a report from a real Windows PC in a live call (headset/speakers, meeting app, what worked and what didn't) is the single most useful thing a Windows user can contribute. See the [Platform support section](README.md#platform-support) in the README.
 - **Local ASR hardware sweep**: run `scripts/benchmark_transcription.py` on strong local hardware (a machine with a discrete GPU, a DGX-class workstation, or a Strix Halo laptop) and open an issue with the hardware specification, the `--threads` setting you used, and the measured p50/p95 streaming latency. Transcription is the heaviest fixed cost in the pipeline and on Apple Silicon more CPU threads do not improve throughput, so the open question is whether significantly stronger hardware closes the gap to cloud ASR while keeping audio on-device. There is currently only one datapoint (a Mac) — external measurements are the most useful contribution a non-Mac user can make right now.
 - **Local LLM**: Qwen 3.6 32B-A3B, or Ollama models such as `qwen2.5:7b`, `llama3.2`, `mistral:7b` — benchmarking, prompt tuning, and provider-adapter work for any of these.
 - **BYO-tenant cloud**: Azure OpenAI and Vertex AI integrations tested against a contributor's own tenant and credentials.

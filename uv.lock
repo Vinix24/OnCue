@@ -14,7 +14,7 @@ resolution-markers = [
 ]
 
 [manifest]
-constraints = [{ name = "filelock", specifier = ">=4.2.1" }]
+constraints = [{ name = "filelock", specifier = ">=4.3.0" }]
 
 [[package]]
 name = "aiofiles"
@@ -1027,11 +1027,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.4"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d8/28/3893324bcadf8f89b1616637468d766af3f625008c0735bf704fdfa86617/filelock-4.2.4.tar.gz", hash = "sha256:c6d8663535e1650ee430507b4ffbac7b464dd64b7647ea0112a9f406499d163d", size = 652444 }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/1b/5e74289a1878e666bb4b65fe5805a04cafcac2aa5f519ef1ead67ef91c56/filelock-4.2.4-py3-none-any.whl", hash = "sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e", size = 162475 },
+    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553 },
 ]
 
 [[package]]
@@ -1579,6 +1579,20 @@ wheels = [
 ]
 
 [[package]]
+name = "icalendar"
+version = "7.3.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-dateutil" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+    { name = "tzdata" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3a/7a/470fdf5fd6e4b4aadc9e0aa9616562767855f02e454bd0d4e9b9ee2771be/icalendar-7.3.3.tar.gz", hash = "sha256:816a74360ad679c93d2c1db00a44d30cef490f4c3d8d62e4d0e40bd5d1cd5082", size = 527551 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/22/11/0a96984f795b7050a365b5999296f736226230d9633bf9bc3dc3dc500341/icalendar-7.3.3-py3-none-any.whl", hash = "sha256:8bc797aab033668a20228951b8106f01cdc5f4ceb44f48df9f3a303c5ad4a278", size = 542336 },
+]
+
+[[package]]
 name = "idna"
 version = "3.18"
 source = { registry = "https://pypi.org/simple" }
@@ -2000,195 +2014,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/3a/a6/fe12ce0ededf5f0bc9d581520a288a0725c59a1540653f4a4fe49e6375da/litellm-1.103.9-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:fea6e5e026855173aafa967791e86d1ae3b13764a41806d92235f5ae8c24fcce", size = 27463717 },
     { url = "https://files.pythonhosted.org/packages/a5/a1/5363f5947586f1f7228120a0550bc350be29b0a858595c874772bd4f986d/litellm-1.103.9-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:c81ab50d7900109e38ab8755f9e6c4ba33449ef68ef346b3be81dfac1aab90bd", size = 28047559 },
     { url = "https://files.pythonhosted.org/packages/c0/e0/0cf33dac8120c8d6171c5e600dd5a32e70e9c9f714b1be7c225549c4b36a/litellm-1.103.9-cp310-abi3-win_amd64.whl", hash = "sha256:e7b0eebe85557cb95d1b07bf3347a1b7bd638e7ce446048c2ea8dd9c001f3718", size = 27992904 },
-]
-
-[[package]]
-name = "live-sales-copilot"
-version = "1.0.0"
-source = { editable = "." }
-dependencies = [
-    { name = "aiohttp" },
-    { name = "cryptography" },
-    { name = "fastapi" },
-    { name = "mcp" },
-    { name = "numpy" },
-    { name = "opentelemetry-api" },
-    { name = "pydantic" },
-    { name = "python-dotenv" },
-    { name = "python-multipart" },
-    { name = "pyyaml" },
-    { name = "rich" },
-    { name = "silero-vad" },
-    { name = "sounddevice" },
-    { name = "starlette" },
-    { name = "uvicorn" },
-    { name = "websockets" },
-]
-
-[package.optional-dependencies]
-detector = [
-    { name = "certifi" },
-    { name = "instructor" },
-    { name = "litellm", marker = "sys_platform == 'win32'" },
-    { name = "semantic-router" },
-    { name = "sentence-transformers" },
-    { name = "tornado" },
-]
-dev = [
-    { name = "build" },
-    { name = "hatchling" },
-    { name = "httpx" },
-    { name = "pip-audit" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-xdist" },
-    { name = "ruff" },
-]
-diar-eval = [
-    { name = "psutil" },
-    { name = "pyannote-metrics" },
-    { name = "sherpa-onnx" },
-]
-diarization = [
-    { name = "lightning" },
-    { name = "pillow" },
-    { name = "pyannote-audio" },
-    { name = "pytorch-lightning" },
-    { name = "sherpa-onnx" },
-    { name = "torch" },
-    { name = "torchaudio" },
-]
-full = [
-    { name = "aiosqlite" },
-    { name = "certifi" },
-    { name = "google-genai" },
-    { name = "httpx" },
-    { name = "instructor" },
-    { name = "jsonref" },
-    { name = "litellm" },
-    { name = "mlx-whisper" },
-    { name = "pyasn1" },
-    { name = "semantic-router" },
-    { name = "sentence-transformers" },
-    { name = "tornado" },
-]
-gemini = [
-    { name = "google-genai" },
-    { name = "jsonref" },
-    { name = "pyasn1" },
-]
-groq = [
-    { name = "groq" },
-    { name = "httpx" },
-]
-live = [
-    { name = "httpx" },
-    { name = "mlx-whisper" },
-]
-llm = [
-    { name = "litellm" },
-]
-ollama = [
-    { name = "ollama" },
-]
-openai = [
-    { name = "openai" },
-]
-parakeet = [
-    { name = "parakeet-mlx" },
-]
-slides = [
-    { name = "aiosqlite" },
-]
-slides-supabase = [
-    { name = "aiosqlite" },
-    { name = "h2" },
-    { name = "supabase" },
-]
-smart = [
-    { name = "certifi" },
-    { name = "google-genai" },
-    { name = "httpx" },
-    { name = "instructor" },
-    { name = "jsonref" },
-    { name = "litellm" },
-    { name = "mlx-whisper" },
-    { name = "pyasn1" },
-    { name = "semantic-router" },
-    { name = "sentence-transformers" },
-    { name = "tornado" },
-]
-transcriber = [
-    { name = "httpx" },
-    { name = "mlx-whisper" },
-]
-windows = [
-    { name = "httpx" },
-    { name = "soundcard" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.14.4" },
-    { name = "aiosqlite", marker = "extra == 'slides'", specifier = ">=0.20" },
-    { name = "aiosqlite", marker = "extra == 'slides-supabase'", specifier = ">=0.20" },
-    { name = "build", marker = "extra == 'dev'", specifier = ">=1.0" },
-    { name = "certifi", marker = "extra == 'detector'", specifier = ">=2026.10.19" },
-    { name = "cryptography", specifier = ">=50.0.0" },
-    { name = "fastapi", specifier = ">=0.115" },
-    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1.0,<2.0" },
-    { name = "groq", marker = "extra == 'groq'", specifier = ">=0.15" },
-    { name = "h2", marker = "extra == 'slides-supabase'", specifier = ">=4.4.1" },
-    { name = "hatchling", marker = "extra == 'dev'", specifier = ">=1.27" },
-    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
-    { name = "httpx", marker = "extra == 'groq'", specifier = ">=0.27" },
-    { name = "httpx", marker = "extra == 'transcriber'", specifier = ">=0.27" },
-    { name = "httpx", marker = "extra == 'windows'", specifier = ">=0.27" },
-    { name = "instructor", marker = "extra == 'detector'", specifier = ">=1.7,<2.0" },
-    { name = "jsonref", marker = "extra == 'gemini'", specifier = ">=1.1" },
-    { name = "lightning", marker = "extra == 'diarization'", specifier = ">=2.6.6" },
-    { name = "litellm", marker = "sys_platform == 'win32' and extra == 'detector'", specifier = ">=1.83.10" },
-    { name = "litellm", marker = "extra == 'llm'", specifier = ">=1.95.0" },
-    { name = "live-sales-copilot", extras = ["transcriber"], marker = "extra == 'live'" },
-    { name = "live-sales-copilot", extras = ["transcriber", "detector", "gemini", "llm"], marker = "extra == 'smart'" },
-    { name = "live-sales-copilot", extras = ["transcriber", "detector", "slides", "gemini", "llm"], marker = "extra == 'full'" },
-    { name = "mcp", specifier = ">=2.2.0" },
-    { name = "mlx-whisper", marker = "extra == 'transcriber'", specifier = ">=0.4" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "ollama", marker = "extra == 'ollama'", specifier = ">=0.4" },
-    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.60" },
-    { name = "opentelemetry-api", specifier = ">=1.45.2" },
-    { name = "parakeet-mlx", marker = "extra == 'parakeet'", specifier = ">=0.5" },
-    { name = "pillow", marker = "extra == 'diarization'", specifier = ">=13.0.0" },
-    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.10" },
-    { name = "psutil", marker = "extra == 'diar-eval'", specifier = ">=5.9" },
-    { name = "pyannote-audio", marker = "extra == 'diarization'", specifier = ">=3.1" },
-    { name = "pyannote-metrics", marker = "extra == 'diar-eval'", specifier = ">=3.2" },
-    { name = "pyasn1", marker = "extra == 'gemini'", specifier = ">=0.6.5" },
-    { name = "pydantic", specifier = ">=2.10" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
-    { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.6" },
-    { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "python-multipart", specifier = ">=0.0.27" },
-    { name = "pytorch-lightning", marker = "extra == 'diarization'", specifier = ">=2.6.6" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "rich", specifier = ">=13.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8" },
-    { name = "semantic-router", marker = "extra == 'detector'", specifier = ">=0.1,<1.0" },
-    { name = "sentence-transformers", marker = "extra == 'detector'", specifier = ">=5.6.0" },
-    { name = "sherpa-onnx", marker = "extra == 'diar-eval'", specifier = ">=1.12" },
-    { name = "sherpa-onnx", marker = "extra == 'diarization'", specifier = ">=1.12" },
-    { name = "silero-vad", specifier = ">=5.1" },
-    { name = "soundcard", marker = "extra == 'windows'", specifier = ">=0.4.6" },
-    { name = "sounddevice", specifier = ">=0.5" },
-    { name = "starlette", specifier = ">=1.0.1" },
-    { name = "supabase", marker = "extra == 'slides-supabase'", specifier = ">=2.12" },
-    { name = "torch", marker = "extra == 'diarization'", specifier = ">=2.1" },
-    { name = "torchaudio", marker = "extra == 'diarization'", specifier = ">=2.1" },
-    { name = "tornado", marker = "extra == 'detector'", specifier = ">=6.6.1" },
-    { name = "uvicorn", specifier = ">=0.34" },
-    { name = "websockets", specifier = ">=14.0" },
 ]
 
 [[package]]
@@ -3043,6 +2868,199 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/fc/72/5f12423b6b39ca8430fbe56f77fcf4ef60f63067c7c4a2e30e200ed9ec16/ollama-0.6.2.tar.gz", hash = "sha256:936d55daa684f474364c098611c933626f8d6c7d67065c5b7ae0c477b508b07f", size = 53145 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c4/ab/d6722beeb2d10f7a3b9ff49375708904fde18f82b5609a0bc4aeb5996a4d/ollama-0.6.2-py3-none-any.whl", hash = "sha256:3ad7daab28e5a973445c36a73882a3ef698c2ebb00e21e308652741577509f7d", size = 15115 },
+]
+
+[[package]]
+name = "oncue"
+version = "1.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "cryptography" },
+    { name = "fastapi" },
+    { name = "mcp" },
+    { name = "numpy" },
+    { name = "opentelemetry-api" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "python-multipart" },
+    { name = "pyyaml" },
+    { name = "rich" },
+    { name = "silero-vad" },
+    { name = "soundcard" },
+    { name = "sounddevice" },
+    { name = "starlette" },
+    { name = "uvicorn" },
+    { name = "websockets" },
+]
+
+[package.optional-dependencies]
+detector = [
+    { name = "certifi" },
+    { name = "instructor" },
+    { name = "litellm", marker = "sys_platform == 'win32'" },
+    { name = "semantic-router" },
+    { name = "sentence-transformers" },
+    { name = "tornado" },
+]
+dev = [
+    { name = "build" },
+    { name = "hatchling" },
+    { name = "httpx" },
+    { name = "pip-audit" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+]
+diar-eval = [
+    { name = "psutil" },
+    { name = "pyannote-metrics" },
+    { name = "sherpa-onnx" },
+]
+diarization = [
+    { name = "lightning" },
+    { name = "pillow" },
+    { name = "pyannote-audio" },
+    { name = "pytorch-lightning" },
+    { name = "sherpa-onnx" },
+    { name = "torch" },
+    { name = "torchaudio" },
+]
+full = [
+    { name = "aiosqlite" },
+    { name = "certifi" },
+    { name = "google-genai" },
+    { name = "httpx" },
+    { name = "instructor" },
+    { name = "jsonref" },
+    { name = "litellm" },
+    { name = "mlx-whisper" },
+    { name = "pyasn1" },
+    { name = "semantic-router" },
+    { name = "sentence-transformers" },
+    { name = "tornado" },
+]
+gemini = [
+    { name = "google-genai" },
+    { name = "jsonref" },
+    { name = "pyasn1" },
+]
+groq = [
+    { name = "groq" },
+    { name = "httpx" },
+]
+live = [
+    { name = "httpx" },
+    { name = "mlx-whisper" },
+]
+llm = [
+    { name = "litellm" },
+]
+ollama = [
+    { name = "ollama" },
+]
+openai = [
+    { name = "openai" },
+]
+parakeet = [
+    { name = "parakeet-mlx" },
+]
+slides = [
+    { name = "aiosqlite" },
+]
+slides-supabase = [
+    { name = "aiosqlite" },
+    { name = "h2" },
+    { name = "supabase" },
+]
+smart = [
+    { name = "certifi" },
+    { name = "google-genai" },
+    { name = "httpx" },
+    { name = "instructor" },
+    { name = "jsonref" },
+    { name = "litellm" },
+    { name = "mlx-whisper" },
+    { name = "pyasn1" },
+    { name = "semantic-router" },
+    { name = "sentence-transformers" },
+    { name = "tornado" },
+]
+transcriber = [
+    { name = "httpx" },
+    { name = "mlx-whisper" },
+]
+windows = [
+    { name = "httpx" },
+    { name = "icalendar" },
+    { name = "recurring-ical-events" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.14.4" },
+    { name = "aiosqlite", marker = "extra == 'slides'", specifier = ">=0.20" },
+    { name = "aiosqlite", marker = "extra == 'slides-supabase'", specifier = ">=0.20" },
+    { name = "build", marker = "extra == 'dev'", specifier = ">=1.0" },
+    { name = "certifi", marker = "extra == 'detector'", specifier = ">=2026.10.19" },
+    { name = "cryptography", specifier = ">=50.0.0" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1.0,<2.0" },
+    { name = "groq", marker = "extra == 'groq'", specifier = ">=0.15" },
+    { name = "h2", marker = "extra == 'slides-supabase'", specifier = ">=4.4.1" },
+    { name = "hatchling", marker = "extra == 'dev'", specifier = ">=1.27" },
+    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'groq'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'transcriber'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'windows'", specifier = ">=0.27" },
+    { name = "icalendar", marker = "extra == 'windows'", specifier = ">=7.3,<8" },
+    { name = "instructor", marker = "extra == 'detector'", specifier = ">=1.7,<2.0" },
+    { name = "jsonref", marker = "extra == 'gemini'", specifier = ">=1.1" },
+    { name = "lightning", marker = "extra == 'diarization'", specifier = ">=2.6.6" },
+    { name = "litellm", marker = "sys_platform == 'win32' and extra == 'detector'", specifier = ">=1.83.10" },
+    { name = "litellm", marker = "extra == 'llm'", specifier = ">=1.95.0" },
+    { name = "mcp", specifier = ">=2.2.0" },
+    { name = "mlx-whisper", marker = "extra == 'transcriber'", specifier = ">=0.4" },
+    { name = "numpy", specifier = ">=2.0" },
+    { name = "ollama", marker = "extra == 'ollama'", specifier = ">=0.4" },
+    { name = "oncue", extras = ["transcriber"], marker = "extra == 'live'" },
+    { name = "oncue", extras = ["transcriber", "detector", "gemini", "llm"], marker = "extra == 'smart'" },
+    { name = "oncue", extras = ["transcriber", "detector", "slides", "gemini", "llm"], marker = "extra == 'full'" },
+    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.60" },
+    { name = "opentelemetry-api", specifier = ">=1.45.2" },
+    { name = "parakeet-mlx", marker = "extra == 'parakeet'", specifier = ">=0.5" },
+    { name = "pillow", marker = "extra == 'diarization'", specifier = ">=13.0.0" },
+    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.10" },
+    { name = "psutil", marker = "extra == 'diar-eval'", specifier = ">=5.9" },
+    { name = "pyannote-audio", marker = "extra == 'diarization'", specifier = ">=3.1" },
+    { name = "pyannote-metrics", marker = "extra == 'diar-eval'", specifier = ">=3.2" },
+    { name = "pyasn1", marker = "extra == 'gemini'", specifier = ">=0.6.5" },
+    { name = "pydantic", specifier = ">=2.10" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
+    { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.6" },
+    { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "python-multipart", specifier = ">=0.0.27" },
+    { name = "pytorch-lightning", marker = "extra == 'diarization'", specifier = ">=2.6.6" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "recurring-ical-events", marker = "extra == 'windows'", specifier = ">=3.10,<4" },
+    { name = "rich", specifier = ">=13.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8" },
+    { name = "semantic-router", marker = "extra == 'detector'", specifier = ">=0.1,<1.0" },
+    { name = "sentence-transformers", marker = "extra == 'detector'", specifier = ">=5.6.0" },
+    { name = "sherpa-onnx", marker = "extra == 'diar-eval'", specifier = ">=1.12" },
+    { name = "sherpa-onnx", marker = "extra == 'diarization'", specifier = ">=1.12" },
+    { name = "silero-vad", specifier = ">=6.3" },
+    { name = "soundcard", specifier = ">=0.4.6" },
+    { name = "sounddevice", specifier = ">=0.5" },
+    { name = "starlette", specifier = ">=1.0.1" },
+    { name = "supabase", marker = "extra == 'slides-supabase'", specifier = ">=2.12" },
+    { name = "torch", marker = "extra == 'diarization'", specifier = ">=2.1" },
+    { name = "torchaudio", marker = "extra == 'diarization'", specifier = ">=2.1" },
+    { name = "tornado", marker = "extra == 'detector'", specifier = ">=6.6.1" },
+    { name = "uvicorn", specifier = ">=0.34" },
+    { name = "websockets", specifier = ">=14.0" },
 ]
 
 [[package]]
@@ -4196,6 +4214,21 @@ wheels = [
 ]
 
 [[package]]
+name = "recurring-ical-events"
+version = "3.10.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "icalendar" },
+    { name = "python-dateutil" },
+    { name = "tzdata" },
+    { name = "x-wr-timezone" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8a/84/2a6f7874bce83029f8dc86d4f0e978355c056607670b42dd2268c5c0d0c9/recurring_ical_events-3.10.0.tar.gz", hash = "sha256:fa84d5d74216e7bd787352436403596f303057405e9945cf0f29f3bec3f58adf", size = 615481 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/52/1f6e8ecc3a4062dd19b3b6c27bb4e116e646c1a1e4013918a5daa39b1d5d/recurring_ical_events-3.10.0-py3-none-any.whl", hash = "sha256:29117524e521d6ab1e6ad38596758b0b14d2c0759e19fe00e2a95f09c7dcc311", size = 256537 },
+]
+
+[[package]]
 name = "referencing"
 version = "0.37.0"
 source = { registry = "https://pypi.org/simple" }
@@ -4810,16 +4843,15 @@ wheels = [
 
 [[package]]
 name = "silero-vad"
-version = "6.2.1"
+version = "6.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "torch" },
-    { name = "torchaudio" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/32/d3/e31f526482782764aa4f70e20fd4545cf2e4a81a60b6fb0f089f6d107991/silero_vad-6.2.1.tar.gz", hash = "sha256:b23062b0e39fad17b1266fc23c1e7b4290219dbe82ce08510889e32f681f4b3b", size = 28913811 }
+sdist = { url = "https://files.pythonhosted.org/packages/f0/05/a31b79c4a1e4939cb9212b59bb366b1d53715eb0f838163399db6cabc0e3/silero_vad-6.3.tar.gz", hash = "sha256:5f865b6e0dc352a2b8f49626bb5cb58c356d4d17e2dd3557c7c1b285af699a83", size = 25129741 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0b/2b/48566f29a8b53d856ceb1994f209122749b3fda0a733a07e82047257de7a/silero_vad-6.2.1-py3-none-any.whl", hash = "sha256:09de93c4d874bb19c53e62a47dd38be5f163cedad2b5599583231f2a84ef79cb", size = 9146242 },
+    { url = "https://files.pythonhosted.org/packages/45/e4/5b8e7edbd7dd64c56a5f2b6794cef3479a9cf6953cd369386a94e5a45f21/silero_vad-6.3-py3-none-any.whl", hash = "sha256:4ac390372ab796e13051684f3f61bb87e2ee49ed947626285f4d55a19e6a3b90", size = 7169709 },
 ]
 
 [[package]]
@@ -5655,6 +5687,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/86/eb/20b6cdf273913d0ad05a6a14aed4b9a85591c18a987a3d47f20fa13dcc47/websockets-15.0.1-cp313-cp313-win32.whl", hash = "sha256:ba9e56e8ceeeedb2e080147ba85ffcd5cd0711b89576b83784d8605a7df455fa", size = 176393 },
     { url = "https://files.pythonhosted.org/packages/1b/6c/c65773d6cab416a64d191d6ee8a8b1c68a09970ea6909d16965d26bfed1e/websockets-15.0.1-cp313-cp313-win_amd64.whl", hash = "sha256:e09473f095a819042ecb2ab9465aee615bd9c2028e4ef7d933600a8401c79561", size = 176837 },
     { url = "https://files.pythonhosted.org/packages/fa/a8/5b41e0da817d64113292ab1f8247140aac61cbf6cfd085d6a0fa77f4984f/websockets-15.0.1-py3-none-any.whl", hash = "sha256:f7a866fbc1e97b5c617ee4116daaa09b722101d4a3c170c787450ba409f9736f", size = 169743 },
+]
+
+[[package]]
+name = "x-wr-timezone"
+version = "2.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "icalendar" },
+    { name = "tzdata" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/2b/8ae5f59ab852c8fe32dd37c1aa058eb98aca118fec2d3af5c3cd56fffb7b/x_wr_timezone-2.0.1.tar.gz", hash = "sha256:9166c40e6ffd4c0edebabc354e1a1e2cffc1bb473f88007694793757685cc8c3", size = 18212 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0f/b7/4bac35b4079b76c07d8faddf89467e9891b1610cfe8d03b0ebb5610e4423/x_wr_timezone-2.0.1-py3-none-any.whl", hash = "sha256:e74a53b9f4f7def8138455c240e65e47c224778bce3c024fcd6da2cbe91ca038", size = 11102 },
 ]
 
 [[package]]

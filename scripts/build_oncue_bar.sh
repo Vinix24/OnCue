@@ -39,6 +39,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$version</string>
   <key>CFBundleShortVersionString</key><string>$short_version</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
+  <key>LSEnvironment</key><dict><key>ONCUE_BAR_ONLY</key><string>1</string></dict>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict>

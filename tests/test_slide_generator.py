@@ -3,16 +3,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
-from sales_copilot.core.llm_client import LLMClient
-from sales_copilot.core.llm_routing import TASK_DEFAULT_MAX_OUTPUT_TOKENS
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.copilot.slide_generator import (
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
+from oncue.core.llm_client import LLMClient
+from oncue.core.llm_routing import TASK_DEFAULT_MAX_OUTPUT_TOKENS
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.copilot.slide_generator import (
     GeneratedSlide,
     SlideGenerator,
 )
-from sales_copilot.modules.detector.pipeline import PainPointEvent
+from oncue.modules.detector.pipeline import PainPointEvent
 
 
 class _StubLLMClient:
@@ -144,7 +144,7 @@ async def test_injector_skips_generation_when_dynamic_slides_disabled(
             return pain_socket
         raise AssertionError(f"unexpected websocket connect to {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("text", "prospect", 999)
 
@@ -192,7 +192,7 @@ async def test_injector_emits_generated_slide_when_enabled(
             return slide_socket
         raise AssertionError(f"unexpected websocket connect to {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("text", "prospect", 3210)
 
@@ -236,7 +236,7 @@ async def test_injector_falls_back_when_generation_returns_none(
             return pain_socket
         raise AssertionError(f"unexpected websocket connect to {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("text", "prospect", 111)
 
@@ -307,7 +307,7 @@ async def test_slide_generator_gemini_uses_from_genai_messages_format() -> None:
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
         generator = SlideGenerator(config)
@@ -511,7 +511,7 @@ async def test_injector_publishes_partial_slide_events_before_final_injection(
             return slide_socket
         raise AssertionError(f"unexpected websocket connect to {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("text", "prospect", 3210)
 

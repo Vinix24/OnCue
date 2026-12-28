@@ -28,11 +28,11 @@ from typing import Any
 
 import pytest
 
-from sales_copilot import __main__ as app_main
-from sales_copilot.core import context_docs
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core.config import CallConfig, DetectorConfig, InsightConfig, WebSocketConfig
-from sales_copilot.core.llm_routing import (
+from oncue import __main__ as app_main
+from oncue.core import context_docs
+from oncue.core import llm_client as llm_client_mod
+from oncue.core.config import CallConfig, DetectorConfig, InsightConfig, WebSocketConfig
+from oncue.core.llm_routing import (
     TASKS,
     TaskModelMissingError,
     active_tasks,
@@ -40,12 +40,12 @@ from sales_copilot.core.llm_routing import (
     task_env_keys,
     task_max_output_tokens_key,
 )
-from sales_copilot.core.privacy_gate import PrivacyGateError
-from sales_copilot.modules.reports import enrichment as enrichment_mod
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.enrichment import ReportEnrichment, ReportTermCorrections, enrich_report
-from sales_copilot.modules.reports.term_corrections import TERM_CORRECTION_PROMPT, TermCorrection
-from sales_copilot.websocket import hub_core
+from oncue.core.privacy_gate import PrivacyGateError
+from oncue.modules.reports import enrichment as enrichment_mod
+from oncue.modules.reports import generator
+from oncue.modules.reports.enrichment import ReportEnrichment, ReportTermCorrections, enrich_report
+from oncue.modules.reports.term_corrections import TERM_CORRECTION_PROMPT, TermCorrection
+from oncue.websocket import hub_core
 
 TERMS = ("ROI", "Roy", "Teamleader", "Sentrix")
 

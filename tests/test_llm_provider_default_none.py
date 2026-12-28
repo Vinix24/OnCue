@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.llm_routing import TASKS, resolve_llm, resolve_llm_client
-from sales_copilot.core.outbound_policy import outbound_is_local, tier_of
+from oncue.core.config import DetectorConfig
+from oncue.core.llm_routing import TASKS, resolve_llm, resolve_llm_client
+from oncue.core.outbound_policy import outbound_is_local, tier_of
 
 _PROVIDER_KEYS = ("LLM_PROVIDER", "INSIGHT_PROVIDER", "REPORT_TERMS_LLM_PROVIDER") + tuple(
     f"{task.upper()}_LLM_PROVIDER" for task in TASKS

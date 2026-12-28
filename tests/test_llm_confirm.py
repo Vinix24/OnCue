@@ -3,9 +3,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sales_copilot.core.llm_client import build_client, build_create
-from sales_copilot.core.thinking_policy import ThinkingPolicy
-from sales_copilot.modules.detector.llm_confirm import LLMConfirmClient, PainPointDetection
+from oncue.core.llm_client import build_client, build_create
+from oncue.core.thinking_policy import ThinkingPolicy
+from oncue.modules.detector.llm_confirm import LLMConfirmClient, PainPointDetection
 
 
 @pytest.mark.parametrize("provider", ["gemini", "openai", "groq", "ollama", "azure"])
@@ -56,7 +56,7 @@ def test_seam_azure_routes_through_instructor_from_openai() -> None:
     fake_patched = MagicMock()
     fake_patched.chat.completions.create = MagicMock(name="create")
 
-    with patch("sales_copilot.core.llm_client.instructor") as mock_instructor:
+    with patch("oncue.core.llm_client.instructor") as mock_instructor:
         mock_instructor.from_openai.return_value = fake_patched
         mock_instructor.from_genai = MagicMock(side_effect=AssertionError("must not call from_genai for azure"))
 

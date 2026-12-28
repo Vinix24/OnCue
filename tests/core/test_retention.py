@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sales_copilot.core import retention
+from oncue.core import retention
 
 
 def test_disabled_by_default(monkeypatch) -> None:

@@ -1,11 +1,14 @@
-"""Draw the OnCue app icon (concept C: the "O with baton") and its SVG counterparts.
+"""Draw the OnCue app icon (the "O with baton", variant L) and its SVG counterparts.
 
-The geometry lives in a 64×64 viewBox and every raster coordinate is this
-constant multiplied by ``SCALE``, so the Dock icon and the in-app mark can never
-drift apart. On the macOS .icns the tile uses the system squircle radius
-(22.5% of the size) instead of the SVG's rx=14.
+The mark reads as both an O and a Q: a white ring (the O) with a conductor's
+baton that starts in the ring's centre, runs down to the right and tapers to a
+red cue dot at its tip. The geometry lives in a 64×64 viewBox and every raster
+coordinate is this constant multiplied by ``SCALE``, so the Dock icon and the
+in-app mark can never drift apart. On the macOS .icns the tile uses the system
+squircle radius (22.5% of the size) instead of the SVG's rx=14.
 """
 
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -33,8 +36,9 @@ SVG_PATHS = (
     _REPO / "presentation" / "assets" / "oncue-mark.svg",
 )
 
-# Concept C: "O with baton". A dark tile, a white ring (the O), a baton that
-# crosses it diagonally from the grip, and a red cue dot at the baton's tip.
+# The mark: a dark tile, a white ring (the O), a centred white dot that is the
+# baton's round start, and a baton that runs from the ring's centre to the lower
+# right, tapering to a red cue dot. Its silhouette is the O and the Q at once.
 TILE_COLOR = "#14171f"
 MARK_COLOR = "#f5f5f4"
 DOT_COLOR = "#ef4444"
@@ -45,20 +49,22 @@ TILE_W = 60
 TILE_H = 60
 TILE_RX = 14
 
-RING_CX = 29
-RING_CY = 36
+RING_CX = 26
+RING_CY = 26
 RING_R = 14
 RING_STROKE = 5
+CENTER_DOT_R = 2.75
 
-BATON_X1 = 24
-BATON_Y1 = 41
-BATON_X2 = 46
-BATON_Y2 = 19
-BATON_WIDTH = 3
+BATON_X1 = 26.0  # start, at the ring's centre
+BATON_Y1 = 26.0
+BATON_X2 = 48.5  # tapered tip
+BATON_Y2 = 48.5
+BATON_START_WIDTH = 5.5
+BATON_TIP_WIDTH = 1.5
 
-DOT_CX = 48
-DOT_CY = 17
-DOT_R = 4.6
+DOT_CX = 50.2
+DOT_CY = 50.2
+DOT_R = 3.9
 
 ICONSET_SIZES = (
     ("icon_16x16.png", 16),
@@ -83,17 +89,37 @@ def px(value: float, scale: float = SCALE) -> int:
     return round(value * scale)
 
 
-def baton_width_for(size: int) -> float:
-    """Thicker baton on the smallest rasters, where a 3/64 stroke fades out.
+def baton_widths_for(size: int) -> tuple[float, float]:
+    """Thicker baton on the smallest rasters, where 5.5/1.5 units fade out.
 
-    At 16 px the 3-unit baton is 0.75 px and disappears; 5 units (1.25 px) keeps
-    it visible without changing the mark's geometry at normal sizes.
+    At 16 px the 1.5-unit tip is 0.375 px and vanishes; widening both ends keeps
+    the taper readable without changing the mark's geometry at normal sizes.
     """
     if size <= 16:
-        return 5.0
+        return (7.5, 2.5)
     if size <= 32:
-        return 3.8
-    return BATON_WIDTH
+        return (6.5, 2.0)
+    return (BATON_START_WIDTH, BATON_TIP_WIDTH)
+
+
+def baton_geometry(
+    start_width: float = BATON_START_WIDTH, tip_width: float = BATON_TIP_WIDTH
+) -> tuple[tuple[float, float], ...]:
+    """The tapered baton as four polygon corners: wide at the centre, narrow at the tip."""
+    dx = BATON_X2 - BATON_X1
+    dy = BATON_Y2 - BATON_Y1
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    # Unit normal to the baton's direction.
+    nx, ny = -uy, ux
+    start_half = start_width / 2
+    tip_half = tip_width / 2
+    return (
+        (BATON_X1 + nx * start_half, BATON_Y1 + ny * start_half),
+        (BATON_X2 + nx * tip_half, BATON_Y2 + ny * tip_half),
+        (BATON_X2 - nx * tip_half, BATON_Y2 - ny * tip_half),
+        (BATON_X1 - nx * start_half, BATON_Y1 - ny * start_half),
+    )
 
 
 def _draw_tile(draw: "ImageDraw.ImageDraw", draw_size: int, scale: float) -> None:
@@ -116,23 +142,23 @@ def _draw_ring(draw: "ImageDraw.ImageDraw", scale: float) -> None:
     )
 
 
-def _draw_baton(draw: "ImageDraw.ImageDraw", scale: float, width: float) -> None:
-    stroke = px(width, scale)
-    color = (*hex_rgb(MARK_COLOR), 255)
-    draw.line(
-        [(px(BATON_X1, scale), px(BATON_Y1, scale)), (px(BATON_X2, scale), px(BATON_Y2, scale))],
-        fill=color,
-        width=stroke,
+def _draw_baton(draw: "ImageDraw.ImageDraw", scale: float, widths: tuple[float, float]) -> None:
+    points = baton_geometry(*widths)
+    draw.polygon(
+        [(px(x, scale), px(y, scale)) for x, y in points],
+        fill=(*hex_rgb(MARK_COLOR), 255),
     )
-    # Round caps: PIL has no cap style, so cover both ends with a disc.
-    for cx, cy in ((BATON_X1, BATON_Y1), (BATON_X2, BATON_Y2)):
-        draw.ellipse(
-            [
-                (px(cx, scale) - stroke // 2, px(cy, scale) - stroke // 2),
-                (px(cx, scale) + stroke // 2, px(cy, scale) + stroke // 2),
-            ],
-            fill=color,
-        )
+
+
+def _draw_center_dot(draw: "ImageDraw.ImageDraw", scale: float) -> None:
+    # The round start of the baton, sitting in the middle of the O.
+    draw.ellipse(
+        [
+            (px(RING_CX - CENTER_DOT_R, scale), px(RING_CY - CENTER_DOT_R, scale)),
+            (px(RING_CX + CENTER_DOT_R, scale), px(RING_CY + CENTER_DOT_R, scale)),
+        ],
+        fill=(*hex_rgb(MARK_COLOR), 255),
+    )
 
 
 def _draw_cue_dot(draw: "ImageDraw.ImageDraw", scale: float) -> None:
@@ -145,10 +171,11 @@ def _draw_cue_dot(draw: "ImageDraw.ImageDraw", scale: float) -> None:
     )
 
 
-def render(size: int, baton_width: float = BATON_WIDTH) -> "Image.Image":
+def render(size: int, baton_widths: tuple[float, float] | None = None) -> "Image.Image":
     """Render the mark at ``size`` px, supersampled and then downscaled for clean edges."""
     from PIL import Image, ImageDraw
 
+    widths = baton_widths or (BATON_START_WIDTH, BATON_TIP_WIDTH)
     supersample = 8 if size <= 32 else 4 if size <= 256 else 2
     draw_size = size * supersample
     scale = draw_size / VIEWBOX
@@ -156,21 +183,23 @@ def render(size: int, baton_width: float = BATON_WIDTH) -> "Image.Image":
     draw = ImageDraw.Draw(img)
     _draw_tile(draw, draw_size, scale)
     _draw_ring(draw, scale)
-    _draw_baton(draw, scale, baton_width)
+    _draw_baton(draw, scale, widths)
+    _draw_center_dot(draw, scale)
     _draw_cue_dot(draw, scale)
     return img.resize((size, size), Image.LANCZOS)
 
 
 def build_svg() -> str:
     """Return the mark as SVG for the dashboard header, favicon and presentation."""
+    points = " ".join(f"{x:.2f},{y:.2f}" for x, y in baton_geometry())
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {VIEWBOX} {VIEWBOX}" role="img" aria-label="OnCue">',
         f'  <rect x="{TILE_X}" y="{TILE_Y}" width="{TILE_W}" height="{TILE_H}" rx="{TILE_RX}" fill="{TILE_COLOR}" />',
         f'  <circle cx="{RING_CX}" cy="{RING_CY}" r="{RING_R}" fill="none" '
         f'stroke="{MARK_COLOR}" stroke-width="{RING_STROKE}" />',
-        f'  <line x1="{BATON_X1}" y1="{BATON_Y1}" x2="{BATON_X2}" y2="{BATON_Y2}" '
-        f'stroke="{MARK_COLOR}" stroke-width="{BATON_WIDTH}" stroke-linecap="round" />',
-        f'  <circle cx="{DOT_CX}" cy="{DOT_CY}" r="{DOT_R}" fill="{DOT_COLOR}" />',
+        f'  <circle cx="{RING_CX}" cy="{RING_CY}" r="{CENTER_DOT_R}" fill="{MARK_COLOR}" />',
+        f'  <polygon points="{points}" fill="{MARK_COLOR}" />',
+        f'  <circle cx="{DOT_CX:.2f}" cy="{DOT_CY:.2f}" r="{DOT_R}" fill="{DOT_COLOR}" />',
         "</svg>",
     ]
     return "\n".join(lines) + "\n"
@@ -189,7 +218,7 @@ def write_iconset() -> None:
         shutil.rmtree(ICONSET_DIR)
     ICONSET_DIR.mkdir()
     for name, size in ICONSET_SIZES:
-        render(size, baton_width_for(size)).save(ICONSET_DIR / name, "PNG")
+        render(size, baton_widths_for(size)).save(ICONSET_DIR / name, "PNG")
     print(f"Wrote iconset to {ICONSET_DIR}")
 
 

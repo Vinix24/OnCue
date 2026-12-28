@@ -1,6 +1,6 @@
 # Multi-Speaker Diarization
 
-Speaker diarization identifies who is speaking and when. The sales copilot tags
+Speaker diarization identifies who is speaking and when. The sales assistant tags
 audio with a speaker ID (`SPEAKER_00`, `SPEAKER_01`, etc.), live with
 pyannote.audio 3.1/4.x and after the call with sherpa-onnx or pyannote. It runs
 in two places:
@@ -87,7 +87,7 @@ All diarization dependencies (`sherpa-onnx`, `pyannote.audio`, `torch`, `torchau
 ship with the project. Install the optional extra if starting fresh:
 
 ```bash
-pip install "live-sales-copilot[diarization]"
+pip install "oncue[diarization]"
 ```
 
 On an existing install, pyannote.audio 4.0.4 is already present if you ran

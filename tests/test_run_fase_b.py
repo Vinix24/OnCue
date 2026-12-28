@@ -206,8 +206,8 @@ def test_dry_run_prints_cost_estimate_and_calls_no_provider(
     _write_prices_fixture(prices_path)
 
     with (
-        patch("sales_copilot.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
-        patch("sales_copilot.core.llm_client.LLMClient") as mock_llm_client,
+        patch("oncue.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
+        patch("oncue.core.llm_client.LLMClient") as mock_llm_client,
         patch("httpx.get") as mock_httpx_get,
     ):
         exit_code = run_fase_b.main(
@@ -257,8 +257,8 @@ def test_default_mode_without_flags_is_also_a_dry_run(tmp_path: Path, capsys) ->
     _write_prices_fixture(prices_path)
 
     with (
-        patch("sales_copilot.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
-        patch("sales_copilot.core.llm_client.LLMClient") as mock_llm_client,
+        patch("oncue.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
+        patch("oncue.core.llm_client.LLMClient") as mock_llm_client,
     ):
         exit_code = run_fase_b.main(
             [
@@ -365,8 +365,8 @@ def test_profile_sweep_dry_run_prints_per_model_profile_cost_and_calls_no_provid
     _write_prices_fixture_with_thinking_provider(prices_path)
 
     with (
-        patch("sales_copilot.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
-        patch("sales_copilot.core.llm_client.LLMClient") as mock_llm_client,
+        patch("oncue.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
+        patch("oncue.core.llm_client.LLMClient") as mock_llm_client,
         patch("httpx.get") as mock_httpx_get,
     ):
         exit_code = run_fase_b.main(
@@ -417,8 +417,8 @@ def test_profile_sweep_dry_run_is_default_mode_without_run_flag(tmp_path: Path, 
     _write_prices_fixture_with_thinking_provider(prices_path)
 
     with (
-        patch("sales_copilot.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
-        patch("sales_copilot.core.llm_client.LLMClient") as mock_llm_client,
+        patch("oncue.modules.detector.llm_confirm.LLMConfirmClient") as mock_confirm_client,
+        patch("oncue.core.llm_client.LLMClient") as mock_llm_client,
     ):
         exit_code = run_fase_b.main(
             [

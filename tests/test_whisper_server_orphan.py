@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.modules.transcriber import orphans
-from sales_copilot.modules.transcriber.backends import whisper_cpp_backend as wcb
-from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
-from sales_copilot.modules.transcriber.orphans import ProcInfo, find_orphans, stop_orphans
+from oncue.modules.transcriber import orphans
+from oncue.modules.transcriber.backends import whisper_cpp_backend as wcb
+from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+from oncue.modules.transcriber.orphans import ProcInfo, find_orphans, stop_orphans
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX process semantics")
 
@@ -58,7 +58,7 @@ def _guard_cmd(script: Path, port: int) -> list[str]:
     return [
         sys.executable,
         "-m",
-        "sales_copilot.modules.transcriber.server_guard",
+        "oncue.modules.transcriber.server_guard",
         "--",
         sys.executable,
         str(script),
@@ -121,7 +121,7 @@ def test_server_dies_when_parent_is_sigkilled(tmp_path: Path) -> None:
 
 
 def test_guard_without_command_fails() -> None:
-    from sales_copilot.modules.transcriber import server_guard
+    from oncue.modules.transcriber import server_guard
 
     assert server_guard.main([]) == 2
 
@@ -140,7 +140,7 @@ def test_shutdown_server_stops_guard_and_server(tmp_path: Path, monkeypatch: pyt
     cli.chmod(0o755)
     model = tmp_path / "model.bin"
     model.write_text("m", encoding="utf-8")
-    from sales_copilot.core.config import TranscriberConfig
+    from oncue.core.config import TranscriberConfig
 
     backend = WhisperCppBackend(
         TranscriberConfig(
@@ -186,7 +186,7 @@ def test_start_server_launches_through_guard(monkeypatch: pytest.MonkeyPatch, tm
 
     assert backend._ensure_server() is True  # noqa: SLF001
     cmd = captured[0]
-    assert cmd[:4] == [sys.executable, "-m", "sales_copilot.modules.transcriber.server_guard", "--"]
+    assert cmd[:4] == [sys.executable, "-m", "oncue.modules.transcriber.server_guard", "--"]
     assert cmd[4] == str(backend._server_binary)  # noqa: SLF001
 
 

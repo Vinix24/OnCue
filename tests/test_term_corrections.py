@@ -1,6 +1,6 @@
 """termenlijst-in-uitwerking D2: the production term-correction module.
 
-``sales_copilot.modules.reports.term_corrections`` holds the prefilter and the validation that
+``oncue.modules.reports.term_corrections`` holds the prefilter and the validation that
 D1 measured in ``scripts/measure_term_corrections.py``; these are the same cases the harness
 tests covered there (position anchor, list and candidate validation, source check, word loss,
 merging allowed, a PII-changed count refused, "Roy" in another segment staying put), now
@@ -17,12 +17,12 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core import context_docs
-from sales_copilot.core.klant_config import KlantConfigError, load_termenlijst
-from sales_copilot.core.outbound_policy import apply_outbound_pii
-from sales_copilot.core.pii_filter import redact_pii
-from sales_copilot.modules.reports import term_corrections as tc
-from sales_copilot.modules.transcriber.normalize import NormalizationLists
+from oncue.core import context_docs
+from oncue.core.klant_config import KlantConfigError, load_termenlijst
+from oncue.core.outbound_policy import apply_outbound_pii
+from oncue.core.pii_filter import redact_pii
+from oncue.modules.reports import term_corrections as tc
+from oncue.modules.transcriber.normalize import NormalizationLists
 
 TERMS = (
     "Teamleader",

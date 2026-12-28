@@ -9,14 +9,16 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from sales_copilot.core import context_docs, feedback_store
-from sales_copilot.core.autostart_monitor import (
+from oncue.auth import email_capture
+from oncue.core import context_docs, feedback_store
+from oncue.core.autostart_monitor import (
     AutostartMonitorConfig,
     RuntimeAutostartMonitor,
     set_active_monitor,
 )
-from sales_copilot.websocket import hub, hub_auth, hub_core, hub_upload
-from sales_copilot.websocket.hub_auth import get_hub_token
+from oncue.core.file_lock import sidecar_lock
+from oncue.websocket import hub, hub_auth, hub_core, hub_upload
+from oncue.websocket.hub_auth import get_hub_token
 
 
 def _ws_auth_headers() -> dict[str, str]:
@@ -140,7 +142,7 @@ def test_clients_endpoint_falls_back_to_slug_on_invalid_klant_yaml(tmp_path: Pat
 
 
 def test_clients_endpoint_reports_cloud_sync_warning(tmp_path: Path, monkeypatch) -> None:
-    from sales_copilot.core.cloud_sync_warning import CloudSyncKind, CloudSyncWarning
+    from oncue.core.cloud_sync_warning import CloudSyncKind, CloudSyncWarning
 
     monkeypatch.setattr(context_docs, "UPLOAD_ROOT", tmp_path)
     fake_warning = CloudSyncWarning(
@@ -447,7 +449,7 @@ def test_detection_feedback_forwards_when_opt_in_on(
     monkeypatch.setenv("MEASUREMENT_CORRECTION_ENDPOINT", "http://localhost:9999/correction")
     posted: list[dict] = []
     monkeypatch.setattr(
-        "sales_copilot.core.measurement_signals._post_json",
+        "oncue.core.measurement_signals._post_json",
         lambda url, payload: posted.append(payload) or True,
     )
     hub.reset_config_state()
@@ -860,7 +862,7 @@ def _write_report_file(directory: Path, session_id: str, body: str, stamp: str =
 def test_report_endpoint_returns_the_local_file_as_is(
     tmp_path: Path, authed_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sales_copilot.modules.reports import generator
+    from oncue.modules.reports import generator
 
     reports = tmp_path / "reports"
     monkeypatch.setattr(generator, "REPORTS_DIR", reports)
@@ -875,7 +877,7 @@ def test_report_endpoint_returns_the_local_file_as_is(
 
 
 def test_report_endpoint_requires_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from sales_copilot.modules.reports import generator
+    from oncue.modules.reports import generator
 
     reports = tmp_path / "reports"
     monkeypatch.setattr(generator, "REPORTS_DIR", reports)
@@ -890,7 +892,7 @@ def test_report_endpoint_requires_token(tmp_path: Path, monkeypatch: pytest.Monk
 def test_report_endpoint_unknown_session_is_404(
     tmp_path: Path, authed_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sales_copilot.modules.reports import generator
+    from oncue.modules.reports import generator
 
     monkeypatch.setattr(generator, "REPORTS_DIR", tmp_path / "missing")
 
@@ -901,7 +903,7 @@ def test_report_endpoint_unknown_session_is_404(
 def test_report_endpoint_rejects_unsafe_session_ids(
     tmp_path: Path, authed_client: TestClient, monkeypatch: pytest.MonkeyPatch, session_id: str
 ) -> None:
-    from sales_copilot.modules.reports import generator
+    from oncue.modules.reports import generator
 
     reports = tmp_path / "reports"
     monkeypatch.setattr(generator, "REPORTS_DIR", reports)
@@ -917,7 +919,7 @@ def test_report_endpoint_rejects_unsafe_session_ids(
 def test_report_endpoint_does_not_serve_another_sessions_suffix_match(
     tmp_path: Path, authed_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sales_copilot.modules.reports import generator
+    from oncue.modules.reports import generator
 
     reports = tmp_path / "reports"
     monkeypatch.setattr(generator, "REPORTS_DIR", reports)
@@ -930,7 +932,7 @@ def test_report_endpoint_does_not_serve_another_sessions_suffix_match(
 def test_report_endpoint_never_follows_a_symlink(
     tmp_path: Path, authed_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sales_copilot.modules.reports import generator
+    from oncue.modules.reports import generator
 
     reports = tmp_path / "reports"
     reports.mkdir()
@@ -950,3 +952,20 @@ def test_csp_has_no_cdn_origin() -> None:
     assert "jsdelivr" not in csp
     assert "script-src 'self' 'unsafe-inline';" in csp
     assert "style-src 'self' 'unsafe-inline';" in csp
+
+
+def test_lead_endpoint_held_lock_is_a_retryable_error(tmp_path: Path, monkeypatch) -> None:
+    leads = tmp_path / "leads.ndjson"
+    monkeypatch.setattr(email_capture, "LEADS_FILE", leads)
+    monkeypatch.setattr(email_capture, "LEAD_LOCK_WAIT_SECONDS", 0.1)
+    client = TestClient(hub.app, raise_server_exceptions=False)
+
+    with sidecar_lock(leads, timeout=1):
+        response = client.post("/api/v1/license/request", json={"email": "lead@example.com"})
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Lead not stored, try again"}
+    assert not leads.exists()
+    retry = client.post("/api/v1/license/request", json={"email": "lead@example.com"})
+    assert retry.json()["status"] == "ok"
+    assert "lead@example.com" in leads.read_text()

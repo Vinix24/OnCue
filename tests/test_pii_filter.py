@@ -1,9 +1,9 @@
-"""Tests for the PII redaction filter (sales_copilot.core.pii_filter)."""
+"""Tests for the PII redaction filter (oncue.core.pii_filter)."""
 
 from __future__ import annotations
 
-from sales_copilot.core.pii_filter import redact_pii
-from sales_copilot.core.pii_patterns import NL_VOORNAMEN
+from oncue.core.pii_filter import redact_pii
+from oncue.core.pii_patterns import NL_VOORNAMEN
 
 # ---------------------------------------------------------------------------
 # Bestaande patronen (backward compat — H-1a)

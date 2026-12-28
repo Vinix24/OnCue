@@ -10,14 +10,14 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import PainPointRouter
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB
-from sales_copilot.websocket import hub
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import PainPointRouter
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB
+from oncue.websocket import hub
 from tests.ws_helpers import ws_url
 
 
@@ -110,6 +110,7 @@ async def test_module3_e2e_pipeline(running_hub: int, tmp_path: Path, pro_featur
         confidence_threshold_low=0.0,
         debounce_seconds=45,
         only_classify_prospect=True,
+        call_language="nl",
     )
     router = PainPointRouter(detector_config)
     router.classify("warmup")

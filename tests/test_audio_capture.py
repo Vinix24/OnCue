@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from sales_copilot.audio.blackhole import BlackHoleStream
-from sales_copilot.audio.capture import (
+from oncue.audio.blackhole import BlackHoleStream
+from oncue.audio.capture import (
     MEETING_APP_CANDIDATES,
     AudioConfig,
     AudioTeeStream,
@@ -41,7 +41,7 @@ class _FakeInputStream:
 
 
 def test_micstream_drops_oldest_on_overflow(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(InputStream=_FakeInputStream)
     monkeypatch.setattr(cap, "_import_sounddevice", lambda: fake_sd)
@@ -70,7 +70,7 @@ def test_micstream_drops_oldest_on_overflow(monkeypatch) -> None:
 
 
 def test_audioteestream_reads_pcm_and_drops_oldest(monkeypatch, tmp_path) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     audiotee_path = tmp_path / "audiotee"
     audiotee_path.write_text("fake")
@@ -134,7 +134,7 @@ def test_audioteestream_reads_pcm_and_drops_oldest(monkeypatch, tmp_path) -> Non
 
 
 def test_dual_audio_capture_factory(monkeypatch, tmp_path) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(InputStream=_FakeInputStream)
     monkeypatch.setattr(cap, "_import_sounddevice", lambda: fake_sd)
@@ -157,7 +157,7 @@ def test_dual_audio_capture_factory(monkeypatch, tmp_path) -> None:
 
 
 def test_blackhole_stream_drops_oldest_on_overflow(monkeypatch) -> None:
-    import sales_copilot.audio.blackhole as bh
+    import oncue.audio.blackhole as bh
 
     fake_sd = SimpleNamespace(InputStream=_FakeInputStream)
     monkeypatch.setattr(bh, "_import_sounddevice", lambda: fake_sd)
@@ -185,7 +185,7 @@ def test_blackhole_stream_drops_oldest_on_overflow(monkeypatch) -> None:
 
 
 def test_dual_audio_capture_blackhole_factory(monkeypatch) -> None:
-    import sales_copilot.audio.blackhole as bh
+    import oncue.audio.blackhole as bh
 
     fake_sd = SimpleNamespace(InputStream=_FakeInputStream)
     monkeypatch.setattr(bh, "_import_sounddevice", lambda: fake_sd)
@@ -199,7 +199,7 @@ def test_dual_audio_capture_blackhole_factory(monkeypatch) -> None:
 
 
 def test_find_input_device_matches_name(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(
         query_devices=lambda: [
@@ -217,7 +217,7 @@ def test_find_input_device_matches_name(monkeypatch) -> None:
 
 
 def test_default_devices_use_sounddevice_indices(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(
         query_devices=lambda: [
@@ -233,7 +233,7 @@ def test_default_devices_use_sounddevice_indices(monkeypatch) -> None:
 
 
 def test_check_device_health_detects_signal(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(
         query_devices=lambda: [
@@ -252,7 +252,7 @@ def test_check_device_health_detects_signal(monkeypatch) -> None:
 
 
 def test_check_device_health_returns_false_for_missing_device(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(query_devices=lambda: [], default=SimpleNamespace(device=(-1, -1)))
     monkeypatch.setattr(cap, "_import_sounddevice", lambda: fake_sd)
@@ -265,20 +265,20 @@ def test_check_device_health_returns_false_for_missing_device(monkeypatch) -> No
 
 @pytest.mark.parametrize("raw", ["", "   "])
 def test_resolve_mic_device_normalizes_blank_to_none(raw: str) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     assert cap.resolve_mic_device(raw) is None
 
 
 @pytest.mark.parametrize("raw", [0, 3, "BlackHole", "ULT WEAR"])
 def test_resolve_mic_device_passes_through_explicit_values(raw) -> None:  # noqa: ANN001
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     assert cap.resolve_mic_device(raw) == raw
 
 
 def test_resolve_mic_device_passes_through_none() -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     assert cap.resolve_mic_device(None) is None
 
@@ -291,7 +291,7 @@ def test_micstream_blank_device_string_does_not_reach_portaudio(monkeypatch) -> 
     every fresh install actually carries; the fake InputStream below records
     whatever device value it was actually given.
     """
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     seen: dict[str, object] = {}
 
@@ -318,7 +318,7 @@ def test_micstream_open_failure_with_default_device_lists_candidates(monkeypatch
     """When even the resolved default device fails to open, the error must be
     actionable: list the available input devices and name the setting to fix.
     """
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     class _FailingInputStream:
         def __init__(self, *, callback, **kwargs):  # noqa: ANN001
@@ -350,7 +350,7 @@ def test_micstream_open_failure_with_explicit_device_is_not_enriched(monkeypatch
     no device listing grafted onto an error the operator already knows how to
     interpret (they chose that device on purpose).
     """
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     class _FailingInputStream:
         def __init__(self, *, callback, **kwargs):  # noqa: ANN001
@@ -367,7 +367,7 @@ def test_micstream_open_failure_with_explicit_device_is_not_enriched(monkeypatch
 
 
 def test_describe_available_input_devices_lists_only_input_capable(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     fake_sd = SimpleNamespace(
         query_devices=lambda: [
@@ -384,7 +384,7 @@ def test_describe_available_input_devices_lists_only_input_capable(monkeypatch) 
 
 
 def test_describe_available_input_devices_degrades_on_enumeration_failure(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     def _boom():
         raise OSError("PortAudio not initialized")
@@ -424,7 +424,7 @@ def test_managed_audio_stream_context_starts_and_stops() -> None:
 
 
 def test_resolve_meeting_app_target_single_match(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: 555 if name == "Microsoft Teams" else None)
 
@@ -436,7 +436,7 @@ def test_resolve_meeting_app_target_single_match(monkeypatch) -> None:
 
 
 def test_resolve_meeting_app_target_none_running(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: None)
 
@@ -448,7 +448,7 @@ def test_resolve_meeting_app_target_none_running(monkeypatch) -> None:
 
 
 def test_resolve_meeting_app_target_ambiguous(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     monkeypatch.setattr(
         cap,
@@ -471,7 +471,7 @@ def test_meeting_app_candidates_priority_order() -> None:
 
 
 def test_default_meeting_app_candidates_macos() -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     assert cap._default_meeting_app_candidates(platform="darwin") == (
         "Google Chrome",
@@ -481,7 +481,7 @@ def test_default_meeting_app_candidates_macos() -> None:
 
 
 def test_default_meeting_app_candidates_win32() -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     assert cap._default_meeting_app_candidates(platform="win32") == (
         "chrome.exe",
@@ -492,7 +492,7 @@ def test_default_meeting_app_candidates_win32() -> None:
 
 
 def test_resolve_meeting_app_target_windows_candidates_match_windows_running_list(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     running = {"chrome.exe": 4242}
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: running.get(name))
@@ -510,7 +510,7 @@ def test_resolve_meeting_app_target_windows_running_list_does_not_match_macos_br
     distinct, non-overlapping candidate lists, so auto-detection never
     silently "works" with the wrong platform's names."""
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     running = {"chrome.exe": 4242}
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: running.get(name))
@@ -527,7 +527,7 @@ def test_resolve_meeting_app_target_windows_matches_either_teams_variant(monkeyp
     """Both the classic and the newer Teams client generation are checked as
     separate candidates on Windows."""
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: 111 if name == teams_process else None)
 
@@ -543,7 +543,7 @@ def test_resolve_meeting_app_target_explicit_candidates_win_over_platform_defaul
     default -- it is never merged with or silently replaced by it, mirroring
     how an explicitly set TARGET_PROCESS_NAME wins over auto-detection."""
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: 999 if name == "CustomApp.exe" else None)
 
@@ -570,8 +570,8 @@ def test_find_pid_win32_exact_is_case_insensitive(monkeypatch) -> None:
             return b'"MS-Teams.EXE","2468","Console","1","45,678 K"\r\n'
         return b""
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_exact("ms-teams.exe") == 2468
 
 
@@ -587,7 +587,7 @@ def test_find_pid_win32_exact_is_case_insensitive(monkeypatch) -> None:
 
 
 def test_factory_audiotee_always_taps_whole_system(monkeypatch) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     # _find_pid_exact must have no bearing on the audiotee path any more.
     monkeypatch.setattr(cap, "_find_pid_exact", lambda name: 777 if name == "zoom.us" else None)
@@ -608,7 +608,7 @@ def test_factory_audiotee_ignores_target_process_and_detection_ambiguity(monkeyp
     factory always taps the whole system -- it never falls back to BlackHole
     or resolves a single process for the audiotee path any more."""
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     monkeypatch.setattr(
         cap,
@@ -628,7 +628,7 @@ def test_factory_audiotee_ignores_target_process_and_detection_ambiguity(monkeyp
 
 
 def test_factory_audiotee_excludes_telephony_in_free_tier(monkeypatch) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     class _FreePolicy:
         def allows(self, _feature_id: str) -> bool:
@@ -645,7 +645,7 @@ def test_factory_audiotee_excludes_telephony_in_free_tier(monkeypatch) -> None:
 
 
 def test_factory_audiotee_does_not_exclude_telephony_on_pro_tier(monkeypatch) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     class _ProPolicy:
         def allows(self, _feature_id: str) -> bool:
@@ -684,7 +684,7 @@ def test_audiotee_missing_binary_warns_without_crash(tmp_path) -> None:
 
 
 def test_audiotee_missing_process_warns_without_crash(monkeypatch, tmp_path) -> None:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     audiotee_path = tmp_path / "audiotee"
     audiotee_path.write_text("fake")
@@ -713,7 +713,7 @@ def test_audiotee_setup_failure_emits_actionable_permission_warning(monkeypatch,
     must not raise and must surface one clear, actionable warning instead of
     failing silently."""
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     audiotee_path = tmp_path / "audiotee"
     audiotee_path.write_text("fake")
@@ -774,7 +774,7 @@ def test_audiotee_healthy_tap_never_emits_setup_failure_warning(monkeypatch, tmp
     "the tap never opened" and "the tap stopped mid-call" need different fixes.
     """
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     audiotee_path = tmp_path / "audiotee"
     audiotee_path.write_text("fake")
@@ -827,7 +827,7 @@ def test_audiotee_healthy_tap_never_emits_setup_failure_warning(monkeypatch, tmp
 def test_audiotee_tap_all_excludes_processes(monkeypatch, tmp_path) -> None:
     """tap_all with exclude_processes must pass --exclude-processes to AudioTee."""
 
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     audiotee_path = tmp_path / "audiotee"
     audiotee_path.write_text("fake")
@@ -897,8 +897,8 @@ def test_find_pid_exact_pgrep_success(monkeypatch) -> None:
         assert args[:2] == ["pgrep", "-x"]
         return b"4242\n"
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="darwin"))
     assert _find_pid_exact("zoom.us") == 4242
 
 
@@ -908,8 +908,8 @@ def test_find_pid_exact_pgrep_not_found(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         raise subprocess.CalledProcessError(1, args)
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="darwin"))
     assert _find_pid_exact("nonexistent") is None
 
 
@@ -919,8 +919,8 @@ def test_find_pid_exact_pgrep_not_found_via_filenotfound(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         raise FileNotFoundError("pgrep")
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="darwin"))
     assert _find_pid_exact("anything") is None
 
 
@@ -931,8 +931,8 @@ def test_find_pid_fuzzy_pgrep_success(monkeypatch) -> None:
         assert args[:2] == ["pgrep", "-f"]
         return b"7777\n1234\n"
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="darwin"))
     assert _find_pid_fuzzy("chrome") == 7777
 
 
@@ -948,8 +948,8 @@ def test_find_pid_win32_exact_without_exe(monkeypatch) -> None:
             return b'"zoom.us.exe","5555","Console","1","12,345 K"\r\n'
         return b""
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_exact("zoom.us") == 5555
     assert len(calls) >= 2  # tried without .exe (empty), then with .exe
 
@@ -963,8 +963,8 @@ def test_find_pid_win32_exact_with_exe(monkeypatch) -> None:
         calls.append(list(args))
         return b'"chrome.exe","1234","Console","1","12,345 K"\r\n'
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_exact("chrome.exe") == 1234
     assert len(calls) == 1
 
@@ -975,8 +975,8 @@ def test_find_pid_win32_exact_not_found(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         return b"INFO: No tasks are running which match the specified criteria.\r\n"
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_exact("nonexistent") is None
 
 
@@ -992,8 +992,8 @@ def test_find_pid_win32_fuzzy(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         return tasklist_output
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_fuzzy("chrome") == 1234
 
 
@@ -1003,8 +1003,8 @@ def test_find_pid_win32_fuzzy_not_found(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         return b'"notepad.exe","5678","Console","1","12,345 K"\r\n'
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_fuzzy("chrome") is None
 
 
@@ -1014,8 +1014,8 @@ def test_find_pid_win32_tasklist_not_found(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         raise FileNotFoundError("tasklist")
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="win32"))
     assert _find_pid_exact("anything") is None
     assert _find_pid_fuzzy("anything") is None
 
@@ -1026,7 +1026,7 @@ def test_find_pid_posix_file_not_found_is_caught(monkeypatch) -> None:
     def _fake_check_output(args, **kwargs) -> bytes:  # noqa: ANN003
         raise FileNotFoundError("pgrep")
 
-    monkeypatch.setattr("sales_copilot.audio.capture.subprocess.check_output", _fake_check_output)
-    monkeypatch.setattr("sales_copilot.audio.capture.sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr("oncue.audio.capture.subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("oncue.audio.capture.sys", SimpleNamespace(platform="darwin"))
     assert _find_pid_exact("anything") is None
     assert _find_pid_fuzzy("anything") is None

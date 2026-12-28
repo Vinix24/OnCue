@@ -1,7 +1,7 @@
 import pytest
 
-from sales_copilot.core.config import TalkTimeConfig
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
+from oncue.core.config import TalkTimeConfig
+from oncue.modules.talk_time.tracker import TalkTimeTracker
 
 
 def test_rolling_window_percentages() -> None:

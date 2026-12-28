@@ -9,11 +9,9 @@ Default is dry-run. Pass --confirm to actually delete.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import logging
 import os
-import re
 import shutil
 import sqlite3
 import sys
@@ -22,10 +20,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from sales_copilot.core import context_docs
-from sales_copilot.core.audit_ledger import get_audit_writer
-from sales_copilot.core.paths import resolve_app_path
-from sales_copilot.core.session_store import SessionStore
+from oncue.core import context_docs
+from oncue.core.audit_ledger import get_audit_writer
+from oncue.core.file_lock import sidecar_lock
+from oncue.core.paths import resolve_app_path
+from oncue.core.recording_library import SESSION_ID_RE, parse_session_name
+from oncue.core.recording_trash import purge_expired_trash, trashed_ids, unfinished_ids
+from oncue.core.session_store import SessionStore
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -42,7 +43,84 @@ _DEFAULT_REPORTS_DIR = resolve_app_path("data/reports")
 # and dossier saves entirely) on an install with KLANTEN_ROOT set.
 _DEFAULT_UPLOADS_DIR = context_docs.UPLOAD_ROOT
 _DEFAULT_LEADS_FILE = resolve_app_path(".vnx-data/leads.ndjson")
-_SAFE_SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_SAFE_SESSION_ID = SESSION_ID_RE
+# Notetaker sessions are folders named by their local start time (the one server);
+# they never get a row in sessions.db, so the DB-driven purge cannot see them.
+_RECORDING_MARKER = ".recording"
+_PENDING_MARKER = ".transcribe-pending"
+
+
+LOCK_WAIT_SECONDS = 10.0  # bounded wait for a data file another process holds
+
+
+def _record_notetaker_purge(session_name: str, cutoff: datetime) -> None:
+    """One audit line for a removed notetaker folder (no content, non-blocking).
+
+    Written BEFORE the folder is deleted, mirroring the registered-session purge
+    above: the audit trail must name the deletion even if the delete itself then
+    fails. A failing write is logged and never blocks the removal.
+    """
+    try:
+        get_audit_writer().write(
+            {
+                "ts": datetime.now(UTC).isoformat(),
+                "session_id": session_name,
+                "event_type": "purge",
+                "reason": "retention",
+                "cutoff": cutoff.date().isoformat(),
+            }
+        )
+    except Exception as exc:
+        logger.error("notetaker purge audit write failed (non-blocking): %s", exc)
+
+
+def _purge_notetaker_sessions(data_dir: Path, cutoff: datetime, *, dry_run: bool, skip=frozenset()) -> int:
+    """Remove notetaker session folders started before ``cutoff``.
+
+    A folder is a notetaker session only when its name is exactly
+    ``YYYYmmdd-HHMMSS`` (local time, the format the one server uses). A
+    folder that is still recording (``.recording``) or waiting for transcription
+    (``.transcribe-pending``) is left alone: it may still be written to. Each
+    removal is written to the audit trail once (before the delete) and logged
+    once. Returns the number of folders removed (or that would be removed in a
+    dry run).
+    """
+    if not data_dir.is_dir():
+        return 0
+    removed = 0
+    parents = [data_dir]  # trash has its own sweep; ``skip`` holds trashed ids and this run's failures
+    for parent in parents:
+        removed += _purge_notetaker_dir(parent, cutoff, dry_run=dry_run, skip=skip)
+    return removed
+
+
+def _purge_notetaker_dir(data_dir: Path, cutoff: datetime, *, dry_run: bool, skip) -> int:
+    root = data_dir.resolve()
+    removed = 0
+    for entry in sorted(data_dir.iterdir()):
+        if not entry.is_dir() or entry.is_symlink() or entry.name in skip:
+            continue
+        candidate = entry.resolve()
+        if candidate.parent != root:
+            continue
+        # The id's time is naive local; astimezone() attaches the UTC offset that was valid
+        # ON THAT DATE. Using today's offset would move a folder across a DST change by an
+        # hour and could purge it early. Both the old and the suffixed id parse here.
+        parsed = parse_session_name(entry.name)
+        if parsed is None:
+            continue
+        started = parsed.astimezone()
+        if started >= cutoff:
+            continue
+        if (entry / _RECORDING_MARKER).exists() or (entry / _PENDING_MARKER).exists():
+            logger.info("Retention: keeping notetaker session %s (still recording or pending)", entry.name)
+            continue
+        if not dry_run:
+            _record_notetaker_purge(entry.name, cutoff)
+            shutil.rmtree(entry)
+        logger.info("Retention: %s notetaker session %s", "would remove" if dry_run else "removed", entry.name)
+        removed += 1
+    return removed
 
 
 def _validate_session_id(session_id: str) -> str:
@@ -82,8 +160,10 @@ def _sessions_table_has_client_slug(conn: sqlite3.Connection) -> bool:
     """
     try:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        if not columns:
+            raise sqlite3.OperationalError("sessions table missing")
     except sqlite3.OperationalError:
-        return False
+        raise
     return "client_slug" in columns
 
 
@@ -101,11 +181,11 @@ def _get_session_client_slug(db_path: Path, session_id: str) -> str | None:
             ).fetchone()
             return row[0] if row and row[0] else None
         except sqlite3.OperationalError:
-            return None
+            raise
         finally:
             conn.close()
     except sqlite3.Error:
-        return None
+        raise
 
 
 def _resolve_klant_dir_under_root(uploads_dir: Path, client_slug: str) -> Path | None:
@@ -116,6 +196,8 @@ def _resolve_klant_dir_under_root(uploads_dir: Path, client_slug: str) -> Path |
     hand-edited or legacy database row is not re-validated on the way in, so this
     purge-side path is checked again before ever building a glob or a delete off it.
     """
+    if context_docs.slugify_client_name(client_slug) != client_slug or (uploads_dir / client_slug).is_symlink():
+        raise OSError("invalid or symlinked client directory")
     root = uploads_dir.resolve()
     candidate = (root / client_slug).resolve()
     try:
@@ -190,9 +272,10 @@ def _purge_ndjson(path: Path, session_id: str, *, dry_run: bool) -> int:
     removed = 0
     kept_lines: list[str] = []
 
-    with path.open("r+b") as lock_f:
-        fcntl.flock(lock_f, fcntl.LOCK_EX)
-        content = lock_f.read().decode("utf-8")
+    with sidecar_lock(path, timeout=LOCK_WAIT_SECONDS):
+        if not path.exists():
+            return 0
+        content = path.read_bytes().decode("utf-8")
 
         for line in content.splitlines(keepends=True):
             stripped = line.strip()
@@ -230,9 +313,10 @@ def purge_lead(email: str, *, dry_run: bool = True, leads_file: Path = _DEFAULT_
 
     removed = 0
     kept_lines: list[str] = []
-    with leads_file.open("r+b") as lock_f:
-        fcntl.flock(lock_f, fcntl.LOCK_EX)
-        content = lock_f.read().decode("utf-8")
+    with sidecar_lock(leads_file, timeout=LOCK_WAIT_SECONDS):
+        if not leads_file.exists():
+            return 0
+        content = leads_file.read_bytes().decode("utf-8")
         for line in content.splitlines(keepends=True):
             try:
                 record = json.loads(line)
@@ -269,12 +353,16 @@ def _purge_transcript_files(
             if not dry_run:
                 path.unlink()
             removed += 1
-    session_dir = data_dir / session_id
-    if session_dir.is_dir():
-        session_files = sum(1 for path in session_dir.rglob("*") if path.is_file())
-        if not dry_run:
-            shutil.rmtree(session_dir)
-        removed += session_files
+    trash = data_dir / ".trash"
+    folders = [data_dir / session_id]
+    if trash.is_dir() and not trash.is_symlink() and not (trash / session_id).is_symlink():
+        folders.append(trash / session_id)  # a recording in the notetaker trash
+    for session_dir in folders:
+        if session_dir.is_dir():
+            session_files = sum(1 for path in session_dir.rglob("*") if path.is_file())
+            if not dry_run:
+                shutil.rmtree(session_dir)
+            removed += session_files
     return removed
 
 
@@ -290,16 +378,20 @@ def _purge_case_session(case_db_path: Path, session_id: str, *, dry_run: bool) -
                 conn.execute("DELETE FROM call_sessions WHERE id = ?", (session_id,))
             return int(count)
     except sqlite3.Error:
-        return 0
+        raise
 
 
 def _purge_reports(reports_dir: Path, session_id: str, *, dry_run: bool) -> int:
     removed = 0
     if not reports_dir.exists():
         return removed
+    if reports_dir.is_symlink():
+        raise OSError("refusing symlinked reports directory")
     # The report and the readable transcript the reports module writes next to it.
     for pattern in (f"*_{session_id}_report.json", f"*_{session_id}_transcript.md"):
         for path in reports_dir.glob(pattern):
+            if path.name.split("_", 1)[-1] != pattern[2:]:
+                continue
             if not dry_run:
                 path.unlink()
             removed += 1
@@ -324,13 +416,18 @@ def _purge_context_uploads(
     *,
     dry_run: bool,
 ) -> int:
-    manifest = data_dir / session_id / "context_docs.json"
+    session_dir = data_dir / session_id
+    if not session_dir.exists():
+        session_dir = data_dir / ".trash" / session_id
+    manifest = session_dir / "context_docs.json"
     if not manifest.exists():
         return 0
     try:
-        raw_paths = json.loads(manifest.read_text(encoding="utf-8")).get("paths", [])
+        raw_paths = json.loads(manifest.read_text(encoding="utf-8"))["paths"]
+        if not isinstance(raw_paths, list) or not all(isinstance(p, str) for p in raw_paths):
+            raise ValueError("invalid context paths")
     except (OSError, json.JSONDecodeError, AttributeError):
-        return 0
+        raise
     root = uploads_dir.resolve()
     removed = 0
     for raw_path in raw_paths:
@@ -369,6 +466,8 @@ def purge_session(
     Returns counts per resource type. In dry_run mode nothing is deleted.
     """
     session_id = _validate_session_id(session_id)
+    if os.path.lexists(data_dir / session_id) and os.path.lexists(data_dir / ".trash" / session_id):
+        raise OSError("session exists both inside and outside trash")
     counts: dict[str, int] = {
         "sessions": 0,
         "detections": 0,
@@ -385,17 +484,6 @@ def purge_session(
     # gone, there is no other record of which klantmap this session belonged to.
     client_slug = _get_session_client_slug(db_path, session_id)
 
-    # SQLite
-    if dry_run:
-        sqlite_counts = _count_sqlite_resources(db_path, session_id)
-        counts["sessions"] = sqlite_counts["sessions"]
-        counts["detections"] = sqlite_counts["detections"]
-    elif db_path.exists():
-        store = SessionStore(db_path)
-        result = store.delete_session(session_id)
-        counts["sessions"] = result["sessions"]
-        counts["detections"] = result["detections"]
-
     counts["call_sessions"] = _purge_case_session(
         case_db_path, session_id, dry_run=dry_run
     )
@@ -410,11 +498,6 @@ def purge_session(
         uploads_dir, client_slug, session_id, dry_run=dry_run
     )
 
-    # Transcript, audio, metadata, and context manifest files
-    counts["transcript_files"] = _purge_transcript_files(
-        data_dir, session_id, dry_run=dry_run
-    )
-
     # NDJSON audit files
     if audit_dir.exists():
         for ndjson_path in sorted(audit_dir.glob("*.ndjson")):
@@ -426,7 +509,9 @@ def purge_session(
     supabase_url = os.environ.get("SUPABASE_URL")
     supabase_key = os.environ.get("SUPABASE_KEY")
     audit_backend = os.environ.get("AUDIT_BACKEND", "ndjson").lower()
-    if audit_backend == "supabase" and supabase_url and supabase_key and not dry_run:
+    if audit_backend == "supabase" and not dry_run:
+        if not supabase_url or not supabase_key:
+            raise OSError("Supabase purge requires configured credentials")
         try:
             from supabase import create_client
 
@@ -439,7 +524,24 @@ def purge_session(
             )
             counts["supabase_rows"] = len(result.data) if result.data else 0
         except Exception as exc:
-            logger.error("Supabase purge failed: %s", exc)
+            raise OSError("Supabase purge failed") from exc
+
+    # Keep the client link and folder/manifest until every linked store has succeeded.
+    # SQLite
+    if dry_run:
+        sqlite_counts = _count_sqlite_resources(db_path, session_id)
+        counts["sessions"] = sqlite_counts["sessions"]
+        counts["detections"] = sqlite_counts["detections"]
+    elif db_path.exists():
+        store = SessionStore(db_path)
+        result = store.delete_session(session_id)
+        counts["sessions"] = result["sessions"]
+        counts["detections"] = result["detections"]
+
+    # Transcript, audio, metadata, and context manifest files
+    counts["transcript_files"] = _purge_transcript_files(
+        data_dir, session_id, dry_run=dry_run
+    )
 
     # Audit trail: record the purge action itself (not the deleted content).
     if not dry_run:
@@ -496,6 +598,30 @@ def _get_sessions_before(
     return [row[0] for row in rows if not (row[1] and row[1] in excluded)]
 
 
+def purge_trash(
+    now: datetime,
+    *,
+    dry_run: bool = True,
+    db_path: Path = _DEFAULT_DB,
+    audit_dir: Path = _DEFAULT_AUDIT_DIR,
+    data_dir: Path = _DEFAULT_DATA_DIR,
+    case_db_path: Path = _DEFAULT_CASE_DB,
+    reports_dir: Path = _DEFAULT_REPORTS_DIR,
+    uploads_dir: Path = _DEFAULT_UPLOADS_DIR,
+) -> dict[str, int]:
+    """Expire the trash on its own. A symlinked trash raises OSError (nothing is deleted); an entry that
+    fails to erase stays in the trash, is logged by id and counted in ``failed_sessions``."""
+    trashed_ids(data_dir)  # fail closed on a symlinked or unreadable trash before anything is deleted
+    failed: list[str] = []
+    removed = purge_expired_trash(
+        data_dir, now=now, dry_run=dry_run, db_path=db_path, klanten_root=uploads_dir,
+        audit_dir=audit_dir, case_db_path=case_db_path, reports_dir=reports_dir, failed=failed,
+    )
+    for sid in failed:
+        logger.error("Trash erasure failed for session=%s; kept in the trash for the next run", sid)
+    return {"trash_sessions": removed, "failed_sessions": len(failed)}
+
+
 def purge_before_date(
     cutoff: datetime,
     *,
@@ -507,10 +633,15 @@ def purge_before_date(
     reports_dir: Path = _DEFAULT_REPORTS_DIR,
     uploads_dir: Path = _DEFAULT_UPLOADS_DIR,
     exclude_client_slugs: set[str] | None = None,
+    trash_now: datetime | None = None,
+    exclude_session_ids: set[str] | None = None,
 ) -> dict[str, int]:
     """Purge all sessions with start_ts before cutoff datetime.
 
     ``exclude_client_slugs``: see ``_get_sessions_before``.
+    CLI callers supply ``trash_now`` to sweep trash first; the app already
+    sweeps it before its per-client pass. Session failures are logged and
+    counted in ``failed_sessions`` without stopping subsequent sessions.
     """
     totals: dict[str, int] = {
         "sessions": 0,
@@ -523,23 +654,42 @@ def purge_before_date(
         "supabase_rows": 0,
         "klant_archief": 0,
         "klant_dossier_auto_save": 0,
+        "notetaker_sessions": 0,
+        "failed_sessions": 0,
     }
+    if trash_now is not None:
+        trash_totals = purge_trash(
+            trash_now, dry_run=dry_run, db_path=db_path, audit_dir=audit_dir, data_dir=data_dir,
+            case_db_path=case_db_path, reports_dir=reports_dir, uploads_dir=uploads_dir,
+        )
+        totals["trash_sessions"] = trash_totals["trash_sessions"]
+        totals["failed_sessions"] += trash_totals["failed_sessions"]
+    skip = trashed_ids(data_dir) | unfinished_ids(data_dir) | (exclude_session_ids or set())
     session_ids = _get_sessions_before(
         db_path, cutoff.timestamp(), exclude_client_slugs=exclude_client_slugs
     )
     for sid in session_ids:
-        counts = purge_session(
-            sid,
-            dry_run=dry_run,
-            db_path=db_path,
-            audit_dir=audit_dir,
-            data_dir=data_dir,
-            case_db_path=case_db_path,
-            reports_dir=reports_dir,
-            uploads_dir=uploads_dir,
-        )
+        if sid in skip:
+            continue
+        try:
+            counts = purge_session(
+                sid,
+                dry_run=dry_run,
+                db_path=db_path,
+                audit_dir=audit_dir,
+                data_dir=data_dir,
+                case_db_path=case_db_path,
+                reports_dir=reports_dir,
+                uploads_dir=uploads_dir,
+            )
+        except Exception:
+            logger.exception("Retention purge failed for session=%s", sid)
+            totals["failed_sessions"] += 1
+            skip.add(sid)
+            continue
         for key in totals:
             totals[key] += counts.get(key, 0)
+    totals["notetaker_sessions"] = _purge_notetaker_sessions(data_dir, cutoff, dry_run=dry_run, skip=skip)
     return totals
 
 
@@ -600,6 +750,9 @@ def main() -> int:
         except ValueError as exc:
             print(f"[!] {exc}", file=sys.stderr)
             return 2
+        except OSError as exc:
+            print(f"[!] Lead purge failed: {exc}", file=sys.stderr)
+            return 1
         mode = "[DRY-RUN]" if dry_run else "[CONFIRMED]"
         print(f"\n{mode} Lead purge for {args.email}: {removed} record(s)")
         if dry_run:
@@ -619,6 +772,9 @@ def main() -> int:
         except ValueError as exc:
             print(f"[!] {exc}", file=sys.stderr)
             return 2
+        except OSError as exc:
+            print(f"[!] Session purge failed: {exc}", file=sys.stderr)
+            return 1
         _print_counts(counts, dry_run, args.session_id)
         if not dry_run and counts["sessions"] == 0:
             print(
@@ -637,22 +793,28 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-        totals = purge_before_date(
-            cutoff,
-            dry_run=dry_run,
-            db_path=args.db_path,
-            audit_dir=args.audit_dir,
-            data_dir=args.data_dir,
-            case_db_path=args.case_db_path,
-            reports_dir=args.reports_dir,
-            uploads_dir=args.uploads_dir,
-        )
+        try:
+            totals = purge_before_date(
+                cutoff,
+                trash_now=datetime.now(UTC),
+                dry_run=dry_run,
+                db_path=args.db_path,
+                audit_dir=args.audit_dir,
+                data_dir=args.data_dir,
+                case_db_path=args.case_db_path,
+                reports_dir=args.reports_dir,
+                uploads_dir=args.uploads_dir,
+            )
+        except OSError as exc:
+            print(f"[!] Bulk purge failed: {exc}", file=sys.stderr)
+            return 1
         mode = "[DRY-RUN]" if dry_run else "[CONFIRMED]"
         print(f"\n{mode} Bulk purge before {args.before_date}:")
         for key, val in totals.items():
             print(f"  {key}: {val}")
         if dry_run:
             print("\n  Nothing was changed. Pass --confirm to apply.")
+        return int(totals["failed_sessions"] > 0)
 
     return 0
 

@@ -442,6 +442,9 @@ _green "data/ directories ready"
 _step "$STEP_APP" "OnCue app (about 10 seconds)"
 APPS_DIR="${ONCUE_APPS_DIR:-$HOME/Applications}"
 CONFIG_DIR="${ONCUE_CONFIG_DIR:-$HOME/.oncue}"
+# shellcheck source=scripts/retire_old_install.sh
+source "$ROOT_DIR/scripts/retire_old_install.sh"
+retire_old_install "$APPS_DIR"
 APP_SRC="$ROOT_DIR/scripts/launcher/Start OnCue.app"
 APP_DEST="$APPS_DIR/OnCue.app"
 if _run_logged bash "$ROOT_DIR/scripts/launcher/build_app.sh" && [[ -d "$APP_SRC" ]]; then

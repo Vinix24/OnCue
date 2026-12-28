@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core import feedback_store
-from sales_copilot.core.feedback_store import (
+from oncue.core import feedback_store
+from oncue.core.feedback_store import (
     HintFeedbackRecord,
     append_hint_feedback,
     load_hint_feedback,

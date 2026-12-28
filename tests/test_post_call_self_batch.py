@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sales_copilot.modules.reports.session import SessionData
+from oncue.modules.reports.session import SessionData
 
 
 def _make_session(transcript: list[dict] | None = None) -> SessionData:
@@ -40,7 +40,7 @@ async def test_post_call_batch_runs_when_no_self_transcripts(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sales_copilot.modules.reports import __main__ as rm
+    from oncue.modules.reports import __main__ as rm
 
     self_wav = tmp_path / "self.wav"
     _write_wav(self_wav, duration_seconds=2.0)
@@ -75,7 +75,7 @@ async def test_post_call_batch_skipped_when_self_already_in_transcript(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sales_copilot.modules.reports import __main__ as rm
+    from oncue.modules.reports import __main__ as rm
 
     self_wav = tmp_path / "self.wav"
     _write_wav(self_wav, duration_seconds=2.0)
@@ -108,7 +108,7 @@ async def test_post_call_batch_skipped_when_no_wav_file(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sales_copilot.modules.reports import __main__ as rm
+    from oncue.modules.reports import __main__ as rm
 
     # No self.wav created in tmp_path
     assert not (tmp_path / "self.wav").exists()

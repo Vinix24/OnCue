@@ -12,10 +12,10 @@ import threading
 
 import numpy as np
 
-from sales_copilot.audio import wasapi
-from sales_copilot.audio.tap_health import TapSignalState
-from sales_copilot.audio.wasapi import WasapiLoopbackStream
-from sales_copilot.audio.wasapi_endpoint import EndpointSnapshot
+from oncue.audio import wasapi
+from oncue.audio.tap_health import TapSignalState
+from oncue.audio.wasapi import WasapiLoopbackStream
+from oncue.audio.wasapi_endpoint import EndpointSnapshot
 from tests.test_wasapi_loopback import (
     _RECOVERY_CHUNK,
     _config,
@@ -396,8 +396,8 @@ def test_many_short_switches_keep_the_emitted_frames_on_elapsed_time(monkeypatch
 
 
 def test_call_app_list_resolves_in_the_installed_layout(tmp_path, monkeypatch) -> None:
-    from sales_copilot.audio.wasapi_endpoint import load_call_apps
-    from sales_copilot.core import paths
+    from oncue.audio.wasapi_endpoint import load_call_apps
+    from oncue.core import paths
 
     resources = tmp_path / "_resources"
     (resources / "config").mkdir(parents=True)
@@ -411,7 +411,7 @@ def test_call_app_list_resolves_in_the_installed_layout(tmp_path, monkeypatch) -
 
 
 def test_missing_call_app_file_logs_one_warning_naming_the_path(tmp_path, monkeypatch, caplog) -> None:
-    from sales_copilot.core import paths
+    from oncue.core import paths
 
     resources = tmp_path / "_resources"
     resources.mkdir()
@@ -488,7 +488,7 @@ def test_failed_call_app_list_sets_the_precise_select_reason_on_every_poll(monke
 
 
 def test_primary_recorder_failure_is_not_masked_by_a_later_loopback_failure(monkeypatch) -> None:
-    from sales_copilot.core.i18n import t
+    from oncue.core.i18n import t
 
     rig = _Rig(monkeypatch, chosen="bt")
 

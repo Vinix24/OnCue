@@ -14,9 +14,9 @@ import json
 
 import websockets
 
-from sales_copilot import __main__ as main_mod
-from sales_copilot.auth.startup_check import LicenseStatus
-from sales_copilot.core.config import WebSocketConfig
+from oncue import __main__ as main_mod
+from oncue.auth.startup_check import LicenseStatus
+from oncue.core.config import WebSocketConfig
 from tests.ws_helpers import ws_url
 
 # URL-safe (no chars that get percent-encoded in WS Basic-auth userinfo).
@@ -24,7 +24,7 @@ _TEST_TOKEN = "test-shutdown-token-32-chars-safe"
 
 
 async def test_broadcast_emits_grace_event(monkeypatch) -> None:
-    """A GRACE status emits a license_grace event with parsed days_remaining."""
+    """A GRACE status emits a license_grace event with days_remaining from the marker age."""
     monkeypatch.setattr(
         main_mod,
         "check_license_at_startup",
@@ -33,6 +33,7 @@ async def test_broadcast_emits_grace_event(monkeypatch) -> None:
             "No license key found. Running in grace period: 9 day(s) remaining.",
         ),
     )
+    monkeypatch.setattr(main_mod, "get_grace_marker_age_days", lambda: 5)
     captured: list[dict] = []
     audit_records: list[dict] = []
 
@@ -102,7 +103,7 @@ async def test_broadcast_reaches_system_subscriber(running_hub, monkeypatch) -> 
     moving the check onto the running loop makes the broadcast fire.
     """
     monkeypatch.setenv("SHUTDOWN_TOKEN", _TEST_TOKEN)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "not-a-real-license-key")  # -> MISSING
+    monkeypatch.setenv("ONCUE_LICENSE", "not-a-real-license-key")  # -> MISSING
     port = running_hub
     ws_config = WebSocketConfig(host="127.0.0.1", port=port)
 

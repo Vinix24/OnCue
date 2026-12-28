@@ -57,17 +57,17 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from sales_copilot.core.config import (
+from oncue.core.config import (
     DetectorConfig,
     SlidesConfig,
     WebSocketConfig,
     load_env,
 )
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.pipeline import DetectionPipeline, PainPointEvent
-from sales_copilot.modules.detector.router import RouteMatch
-from sales_copilot.modules.slides.case_db import SQLiteCaseDB
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.pipeline import DetectionPipeline, PainPointEvent
+from oncue.modules.detector.router import RouteMatch
+from oncue.modules.slides.case_db import SQLiteCaseDB
 
 
 @dataclass(frozen=True)

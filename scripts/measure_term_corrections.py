@@ -8,7 +8,7 @@ al goed stond stuk te maken.
 
 De keten per segment is dezelfde die D2 in ``enrich_report`` kreeg. De voorfilter, de
 validatie en de woordverlies-wacht (stap 1, 3 en 4) staan sinds D2 in productie, in
-``sales_copilot.modules.reports.term_corrections``; dit harnas importeert ze daaruit. Het
+``oncue.modules.reports.term_corrections``; dit harnas importeert ze daaruit. Het
 harnas stuurt per aanroep een segment met zijn kandidaten; productie stuurt het hele gesprek
 in een aanroep: samen met de rapportvelden, of apart wanneer ``report_terms`` een ander model
 heeft dan ``report``.
@@ -52,15 +52,15 @@ en de resolver-taak ``report_terms`` opnieuw opgelost. Die taak erft wat hij zel
 ``report`` (``REPORT_LLM_*``) en dan van het gesprek, net als in productie. Per aanroep telt
 ``LLMClient.last_usage`` de tokens; met ``--price`` volgt de prijs per gesprek van 60 minuten.
 
-    # Alleen voorfilter en schaal, geen model, geen netwerk
+    # Prefilter and scale only, no model, no network
     python -m scripts.measure_term_corrections --cases cases.json --good-cases lijst.md \\
         --terms termen.yaml --prefilter-only --scale 50,200,1000 --scale-transcript gesprek.txt
 
-    # De meting: 5 runs via het geconfigureerde model (sleutels via de omgeving, nooit geprint)
+    # The measurement: 5 runs via the configured model (keys via the environment, never printed)
     python -m scripts.measure_term_corrections --cases cases.json --good-cases lijst.md \\
         --terms termen.yaml --runs 5 --scale 50,200,1000 --scale-transcript gesprek.txt --out result.json
 
-    # Twee modellen, beide armen, met kosten per gesprek
+    # Two models, both arms, with cost per conversation
     python -m scripts.measure_term_corrections --cases cases.json --good-cases lijst.md \\
         --terms termen.yaml --free-cases vrij.json --mode term,free --models model-a,model-b \\
         --price model-a=1,5 --price model-b=3,15 --eur-per-usd 0.9 --runs 5 --out result.json
@@ -106,12 +106,12 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
-from sales_copilot.core.config import DetectorConfig, load_env
-from sales_copilot.core.llm_routing import ResolvedLLM, build_llm_client, resolve_llm, task_env_keys
-from sales_copilot.core.outbound_policy import apply_outbound_pii, resolve_pii_mode
-from sales_copilot.core.pii_patterns import NL_VOORNAMEN
-from sales_copilot.core.privacy_gate import PrivacyGateError
-from sales_copilot.modules.reports.term_corrections import (
+from oncue.core.config import DetectorConfig, load_env
+from oncue.core.llm_routing import ResolvedLLM, build_llm_client, resolve_llm, task_env_keys
+from oncue.core.outbound_policy import apply_outbound_pii, resolve_pii_mode
+from oncue.core.pii_patterns import NL_VOORNAMEN
+from oncue.core.privacy_gate import PrivacyGateError
+from oncue.modules.reports.term_corrections import (
     CANDIDATE_SEPARATOR,
     AppliedCorrection,
     TermCorrection,
@@ -124,7 +124,7 @@ from sales_copilot.modules.reports.term_corrections import (
     validate_corrections,
     word_tokens,
 )
-from sales_copilot.modules.transcriber.normalize import (
+from oncue.modules.transcriber.normalize import (
     NormalizationLists,
     _bounded_edit_distance,
     _fuzzy_threshold_for_term,
@@ -315,7 +315,7 @@ class Price:
 # ---------------------------------------------------------------------------
 #
 # The prefilter, the position anchor and the term arm's validation live in production
-# (``sales_copilot.modules.reports.term_corrections``); the free arm is measured here only.
+# (``oncue.modules.reports.term_corrections``); the free arm is measured here only.
 
 
 def validate_free_corrections(

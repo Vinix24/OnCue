@@ -5,9 +5,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.core.llm_routing import TASK_DEFAULT_MAX_OUTPUT_TOKENS
-from sales_copilot.modules.detector.suggestions import (
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.core.llm_routing import TASK_DEFAULT_MAX_OUTPUT_TOKENS
+from oncue.modules.detector.suggestions import (
     ObjectionResponsePicker,
     SuggestionEngine,
     SuggestionLLMClient,
@@ -360,7 +360,7 @@ async def test_publish_payload_reuses_open_connection_across_multiple_calls(
         connect_calls.append(url)
         return socket
 
-    monkeypatch.setattr("sales_copilot.modules.detector.suggestions.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.detector.suggestions.websockets.connect", fake_connect)
 
     await engine._publish_payload({"type": "suggestion_partial", "questions": ["Wat"]})
     await engine._publish_payload({"type": "suggestion_partial", "questions": ["Wat is de blokkade?"]})
@@ -388,7 +388,7 @@ async def test_publish_payload_reconnects_after_connection_closes(
         connect_calls.append(url)
         return sockets[len(connect_calls) - 1]
 
-    monkeypatch.setattr("sales_copilot.modules.detector.suggestions.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.detector.suggestions.websockets.connect", fake_connect)
 
     await engine._publish_payload({"type": "suggestion", "questions": ["Eerste"]})
     assert len(connect_calls) == 1
@@ -417,7 +417,7 @@ async def test_publish_payload_closes_and_reraises_on_send_failure(
     async def fake_connect(url: str) -> _FailingWebSocket:
         return failing_socket
 
-    monkeypatch.setattr("sales_copilot.modules.detector.suggestions.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.detector.suggestions.websockets.connect", fake_connect)
 
     with pytest.raises(ConnectionError):
         await engine._publish_payload({"type": "suggestion", "questions": ["Eerste"]})
@@ -435,7 +435,7 @@ async def test_suggestion_engine_close_closes_held_connection(monkeypatch: pytes
     async def fake_connect(url: str) -> _FakeWebSocket:
         return socket
 
-    monkeypatch.setattr("sales_copilot.modules.detector.suggestions.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.detector.suggestions.websockets.connect", fake_connect)
 
     await engine._publish_payload({"type": "suggestion", "questions": ["Eerste"]})
     assert socket.closed is False
@@ -470,7 +470,7 @@ async def test_streaming_off_publish_path_still_reuses_single_connection(
         connect_calls.append(url)
         return socket
 
-    monkeypatch.setattr("sales_copilot.modules.detector.suggestions.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.detector.suggestions.websockets.connect", fake_connect)
 
     stop_event = asyncio.Event()
     task = asyncio.create_task(engine.run(stop_event))
@@ -605,7 +605,7 @@ def test_suggestion_llm_client_gemini_uses_from_genai_not_patch() -> None:
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
         SuggestionLLMClient(config)
@@ -635,7 +635,7 @@ async def test_suggestion_llm_client_gemini_call_uses_messages_omits_temperature
 
     with (
         patch.dict("sys.modules", {"google": MagicMock(genai=fake_genai_module), "google.genai": fake_genai_module}),
-        patch("sales_copilot.core.llm_client.instructor", fake_instructor),
+        patch("oncue.core.llm_client.instructor", fake_instructor),
     ):
         config = DetectorConfig(llm_provider="gemini", llm_model="gemini-2.5-flash")
         client = SuggestionLLMClient(config)

@@ -3,6 +3,9 @@
 OnCue uses the following third-party open-source components.
 Each retains its original license.
 
+The copy of this list in the source repository is not updated with every release. From 1.1.0 on, the
+complete list is in the Mac app: `OnCue.app/Contents/Resources/THIRD_PARTY_LICENSES.md`.
+
 ## Vendored components (in `vendor/`)
 
 ### whisper.cpp
@@ -96,6 +99,114 @@ Generated with:
 
 <!-- GENERATED:PYTHON_DEPENDENCY_INVENTORY -->
 
+## Libraries inside other packages
+
+These libraries come into the Mac app inside a Python package or a program, which does not carry their text.
+
+### PortAudio
+- **Upstream:** https://github.com/PortAudio/portaudio
+- **License:** MIT
+- **Part of:** sounddevice (`libportaudio.dylib`)
+
+```text
+/*
+ * PortAudio Portable Real-Time Audio Library
+ * PortAudio API Header File
+ * Latest version available at: http://www.portaudio.com
+ *
+ * Copyright (c) 1999-2006 Ross Bencina and Phil Burk
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files
+ * (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+ * ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+ * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+/*
+ * The text above constitutes the entire PortAudio license; however, 
+ * the PortAudio community also makes the following non-binding requests:
+ *
+ * Any person wishing to distribute modifications to the Software is
+ * requested to send the modifications to the original developer so that
+ * they can be incorporated into the canonical version. It is also 
+ * requested that these non-binding requests be included along with the 
+ * license above.
+ */
+```
+
+### JSON for Modern C++
+- **Upstream:** https://github.com/nlohmann/json
+- **License:** MIT
+- **Part of:** whisper.cpp (`whisper-server`) and mlx (`libmlx.dylib`)
+
+```text
+MIT License 
+
+Copyright (c) 2013-2022 Niels Lohmann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### gguflib
+- **Upstream:** https://github.com/antirez/gguf-tools (`8fa6eb65236618e28fd7710a0fba565f7faa1848`)
+- **License:** MIT
+- **Copyright of `gguflib.h`:** 2024 Salvatore Sanfilippo
+- **Part of:** mlx (`libmlx.dylib`)
+
+```text
+MIT License
+
+Copyright (c) 2022 Georgi Gerganov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## JavaScript dependencies
 
 ### Reveal.js
@@ -137,6 +248,18 @@ THE SOFTWARE.
 - **Location:** `presentation/vendor/inter/` (license text in `OFL.txt`)
 - **License:** SIL Open Font License 1.1
 - **Copyright:** 2016 The Inter Project Authors
+
+### Hanken Grotesk (latin subset, variable weight)
+- **Upstream:** https://github.com/marcologous/hanken-grotesk
+- **Location:** `dashboard/assets/fonts/` and embedded in `dashboard/css/shell-tokens.css` (license text in `Hanken-Grotesk-OFL.txt`)
+- **License:** SIL Open Font License 1.1
+- **Copyright:** 2021 The Hanken Grotesk Project Authors
+
+### Newsreader Italic (latin subset, reduced to weight 465 and optical size 26 to 32)
+- **Upstream:** https://github.com/productiontype/Newsreader
+- **Location:** `dashboard/assets/fonts/` and embedded in `dashboard/css/shell-tokens.css` (license text in `Newsreader-OFL.txt`)
+- **License:** SIL Open Font License 1.1
+- **Copyright:** 2020 The Newsreader Project Authors
 
 ## Models downloaded at runtime
 

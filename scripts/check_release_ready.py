@@ -3,7 +3,7 @@
 
 An operator runs this immediately before packaging a release artifact, after
 ``scripts/embed_prod_pubkey.py`` has baked the production Ed25519 public key
-into ``src/sales_copilot/auth/_embedded_keys.py``.
+into ``src/oncue/auth/_embedded_keys.py``.
 
 This gate is deliberately NOT part of ``scripts/ci.sh``. A development checkout
 legitimately ships with ``_PROD_PUBKEY_HEX = None`` -- the production key is
@@ -29,11 +29,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 
-# Ensure this script can import sales_copilot from the current checkout.
+# Ensure this script can import oncue from the current checkout.
 sys.path.insert(0, str(SRC))
 
-from sales_copilot.auth import _embedded_keys, build_pubkey  # noqa: E402
-from sales_copilot.auth.audit import pubkey_fingerprint  # noqa: E402
+from oncue.auth import _embedded_keys, build_pubkey  # noqa: E402
+from oncue.auth.audit import pubkey_fingerprint  # noqa: E402
 
 _ED25519_PUBKEY_BYTES = 32
 
@@ -59,10 +59,10 @@ def _check_production_pubkey_embedded() -> tuple[bool, str]:
     return (
         False,
         "no production public key embedded in "
-        "sales_copilot.auth._embedded_keys._PROD_PUBKEY_HEX. In a packaged "
+        "oncue.auth._embedded_keys._PROD_PUBKEY_HEX. In a packaged "
         "build (_dev_keys absent) trusted_pubkeys() would be empty, so every "
         "real license is rejected and all paying users silently drop to free. "
-        "Run scripts/embed_prod_pubkey.py with SALES_COPILOT_PROD_PUBKEY_HEX "
+        "Run scripts/embed_prod_pubkey.py with ONCUE_PROD_PUBKEY_HEX "
         "set before packaging.",
     )
 
@@ -86,7 +86,7 @@ def _check_production_key_is_not_dev_key() -> tuple[bool, str]:
             "embedded production public key equals the development/test key. "
             "A release must trust the server-signed production key, not the "
             "dev key. Re-run scripts/embed_prod_pubkey.py with the real "
-            "production SALES_COPILOT_PROD_PUBKEY_HEX.",
+            "production ONCUE_PROD_PUBKEY_HEX.",
         )
     return True, "embedded production key differs from the development key"
 
@@ -110,8 +110,7 @@ def run_checks() -> int:
 
     if failures:
         print(
-            f"\nRelease NOT ready: {failures} of {len(_CHECKS)} invariant(s) failed. "
-            "Do not package this build.",
+            f"\nRelease NOT ready: {failures} of {len(_CHECKS)} invariant(s) failed. Do not package this build.",
             file=sys.stderr,
         )
         return 1

@@ -48,19 +48,7 @@ const clearEmptyState = () => {
 // heartbeat) so the widget can tell when the live tick-off has gone stale --
 // a failed WS publish or a failed confirmation cycle on the backend -- and
 // say so, rather than silently keep showing the last-known state as current.
-// No build step: plain DOM + inline style, matching this widget's existing
-// vanilla approach. Passive, render-in-place, no popup/sound/modal -- the
-// same breathing-bar principle the nudge banner already follows.
 const HEALTH_PAUSED_CLASS = "script-tracking-paused";
-const HEALTH_BANNER_STYLE = [
-  "background: var(--border)",
-  "color: var(--faint)",
-  "border-radius: var(--r-sm, 8px)",
-  "padding: 6px 10px",
-  "font-size: 11px",
-  "font-weight: 600",
-  "margin-bottom: 8px",
-].join("; ");
 
 const setDegraded = (degraded) => {
   if (!panel) {
@@ -73,7 +61,6 @@ const setDegraded = (degraded) => {
       banner.className = "script-tracking-health";
       banner.setAttribute("role", "status");
       banner.setAttribute("aria-live", "polite");
-      banner.style.cssText = HEALTH_BANNER_STYLE;
       banner.textContent = window.t("scripttracking.health_paused");
       panel.prepend(banner);
     }

@@ -6,7 +6,7 @@ import os
 import time
 from pathlib import Path
 
-from sales_copilot.core import context_docs
+from oncue.core import context_docs
 
 # --- slugify_client_name -----------------------------------------------------
 

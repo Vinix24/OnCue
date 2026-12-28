@@ -12,14 +12,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sales_copilot.core import context_docs
-from sales_copilot.core.outbound_policy import is_loopback_host, transcription_tier_of
-from sales_copilot.core.privacy_gate import (
+from oncue.core import context_docs
+from oncue.core.outbound_policy import is_loopback_host, transcription_tier_of
+from oncue.core.privacy_gate import (
     PrivacyGateError,
     enforce_transcription_privacy,
 )
-from sales_copilot.modules.transcriber.backends import create_backend
-from sales_copilot.websocket import hub_core
+from oncue.modules.transcriber.backends import create_backend
+from oncue.websocket import hub_core
 
 _LOCAL_LLM = {"provider": "ollama", "model": "llama3"}
 

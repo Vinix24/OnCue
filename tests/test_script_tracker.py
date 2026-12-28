@@ -7,14 +7,14 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.coaching.script_tracker import (
+from oncue.core.config import DetectorConfig
+from oncue.modules.coaching.script_tracker import (
     ScriptCoverageLLMClient,
     ScriptPoint,
     ScriptRouter,
     ScriptTracker,
 )
-from sales_copilot.modules.detector.router import RouteMatch
+from oncue.modules.detector.router import RouteMatch
 
 
 @pytest.fixture()
@@ -128,7 +128,7 @@ async def test_confirm_coverage_does_not_block_live_path(
             tentative: list[ScriptPoint] | None = None,
         ) -> Any:
             await asyncio.sleep(0)  # yield to prove it is async-friendly
-            from sales_copilot.modules.coaching.script_tracker import _CoverageConfirmResponse
+            from oncue.modules.coaching.script_tracker import _CoverageConfirmResponse
 
             return _CoverageConfirmResponse(
                 covered_point_ids=["tijdlijn"],

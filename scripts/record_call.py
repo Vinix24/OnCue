@@ -12,7 +12,7 @@ afterwards.
 
 Both are written as 16 kHz mono WAV to data/sessions/<timestamp>/ (prospect.wav,
 self.wav). Ctrl-C stops and finalizes the files. For a browser UI with a REC
-button, use scripts/record_server.py instead — both share the same engine.
+button, use the one OnCue server (python -m oncue) instead — both share the same engine.
 
 Usage:
     .venv/bin/python scripts/record_call.py --list-devices
@@ -30,14 +30,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.audio.capture import (  # noqa: E402
+from oncue.audio.capture import (  # noqa: E402
     find_input_device,
     get_default_input_device,
     list_audio_devices,
 )
-from sales_copilot.audio.levels import render_meter_bar  # noqa: E402
-from sales_copilot.audio.recorder_engine import EngineSnapshot, RecorderEngine  # noqa: E402
-from sales_copilot.core.config import AutoStopConfig, load_env  # noqa: E402
+from oncue.audio.levels import render_meter_bar  # noqa: E402
+from oncue.audio.recorder_engine import EngineSnapshot, RecorderEngine  # noqa: E402
+from oncue.core.config import AutoStopConfig, load_env  # noqa: E402
+from oncue.core.recording_library import RECORDING_MARKER  # noqa: E402
 
 AUDIOTEE_PATH = str(REPO_ROOT / "bin" / "audiotee")
 RESET = "\033[0m"
@@ -67,9 +68,7 @@ def _resolve_mic(spec: str | None) -> tuple[int | str | None, str]:
         return index, str(index)
     found = find_input_device(spec)
     if found is None:
-        raise SystemExit(
-            f"Geen input-device gevonden dat matcht op '{spec}'. Draai --list-devices voor de namen."
-        )
+        raise SystemExit(f"Geen input-device gevonden dat matcht op '{spec}'. Draai --list-devices voor de namen.")
     return int(found["index"]), str(found.get("name", spec))
 
 
@@ -88,8 +87,7 @@ def main() -> int:
     parser.add_argument("--mic", help="Mic device name (substring) or index. Default: system default input.")
     parser.add_argument(
         "--prospect-process",
-        help="Tap only this process for the far-side audio. "
-        "Default: capture all system audio.",
+        help="Tap only this process for the far-side audio. Default: capture all system audio.",
     )
     parser.add_argument("--out-dir", default="data/sessions")
     parser.add_argument("--sample-rate", type=int, default=16000)
@@ -126,7 +124,7 @@ def main() -> int:
     snap = engine.snapshot()
     if not any(s.started for s in snap.streams):
         print(_color("[X] Geen enkele audio-stream gestart. Niets om op te nemen.", RED, enabled=color))
-        engine.stop()
+        _stop(engine)
         return 1
     for s in snap.streams:
         flag = "" if s.started else _color(" [niet gestart]", YELLOW, enabled=color)
@@ -152,9 +150,17 @@ def main() -> int:
             time.sleep(0.1)
     finally:
         sys.stdout.write("\n")
-        path = engine.stop()
+        path = _stop(engine)
         _print_summary(path, engine.snapshot(), color)
     return 0
+
+
+def _stop(engine: RecorderEngine) -> Path | None:
+    """Stop and drop the owner marker: a CLI recording is finished, nothing queues it."""
+    path = engine.stop()
+    if path is not None:
+        (Path(path) / RECORDING_MARKER).unlink(missing_ok=True)
+    return path
 
 
 def _draw(snap: EngineSnapshot, color: bool) -> None:
@@ -179,11 +185,15 @@ def _maybe_warn_silence(snap: EngineSnapshot, warned: set[str], color: bool) -> 
             continue
         warned.add(s.label)
         if s.label == "prospect":
-            msg = ("\n[!] Geen system-audio. Geef de terminal audio-opname-permissie "
-                   "(Systeeminstellingen → Privacy & beveiliging) en zorg dat het gesprek geluid speelt.\n")
+            msg = (
+                "\n[!] Geen system-audio. Geef de terminal audio-opname-permissie "
+                "(Systeeminstellingen → Privacy & beveiliging) en zorg dat het gesprek geluid speelt.\n"
+            )
         else:
-            msg = ("\n[!] Geen mic-audio. Check of de juiste mic gekozen is (--mic / --list-devices) "
-                   "en niet via Bluetooth-HFP loopt.\n")
+            msg = (
+                "\n[!] Geen mic-audio. Check of de juiste mic gekozen is (--mic / --list-devices) "
+                "en niet via Bluetooth-HFP loopt.\n"
+            )
         sys.stdout.write(_color(msg, YELLOW, enabled=color))
         sys.stdout.flush()
 

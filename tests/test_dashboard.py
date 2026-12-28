@@ -53,9 +53,7 @@ def test_banner_visible_after_grace_event() -> None:
     assert "license-banner" in parser.elements, "license-banner element missing from dashboard HTML"
     banner = parser.elements["license-banner"]
     classes = banner.get("class", "") or ""
-    assert "hidden" in classes, (
-        f"license-banner must have 'hidden' class by default; got: {classes!r}"
-    )
+    assert "hidden" in classes, f"license-banner must have 'hidden' class by default; got: {classes!r}"
 
     assert "open-license-modal" in parser.elements, (
         "open-license-modal button missing — license.js cannot bind click handler"
@@ -64,18 +62,14 @@ def test_banner_visible_after_grace_event() -> None:
     assert "license-modal" in parser.elements, "license-modal element missing from dashboard HTML"
     modal = parser.elements["license-modal"]
     modal_classes = modal.get("class", "") or ""
-    assert "hidden" in modal_classes, (
-        f"license-modal must be hidden by default; got: {modal_classes!r}"
-    )
+    assert "hidden" in modal_classes, f"license-modal must be hidden by default; got: {modal_classes!r}"
 
     assert "license-form" in parser.elements, "license-form missing — modal has no submit form"
 
 
 def test_script_tracking_panel_exists() -> None:
     parser = _parse_dashboard()
-    assert "script-tracking-section" in parser.elements, (
-        "script-tracking-section card missing from dashboard HTML"
-    )
+    assert "script-tracking-section" in parser.elements, "script-tracking-section card missing from dashboard HTML"
     assert "script-tracking-panel" in parser.elements, (
         "script-tracking-panel missing — script-tracking.js cannot render checklist"
     )
@@ -95,10 +89,10 @@ _TEST_LICENSE_SECRET = "secret-32-chars-min-for-testing!"
 @pytest.fixture()
 def _tmp_leads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     leads = tmp_path / ".vnx-data" / "leads.ndjson"
-    import sales_copilot.auth.email_capture as ec_module
+    import oncue.auth.email_capture as ec_module
 
     monkeypatch.setattr(ec_module, "LEADS_FILE", leads)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE_SECRET", _TEST_LICENSE_SECRET)
+    monkeypatch.setenv("ONCUE_LICENSE_SECRET", _TEST_LICENSE_SECRET)
     return leads
 
 
@@ -114,26 +108,16 @@ def test_audio_warning_elements_present() -> None:
         "audio-warnings-container missing — audio warning JS cannot find its mount point"
     )
 
-    assert "audio-warning-self" in parser.elements, (
-        "audio-warning-self element missing from dashboard HTML"
-    )
+    assert "audio-warning-self" in parser.elements, "audio-warning-self element missing from dashboard HTML"
     self_el = parser.elements["audio-warning-self"]
     self_classes = self_el.get("class", "") or ""
-    assert "hidden" in self_classes, (
-        f"audio-warning-self must be hidden by default; got: {self_classes!r}"
-    )
-    assert self_el.get("role") == "alert", (
-        "audio-warning-self must have role=alert for accessibility"
-    )
+    assert "hidden" in self_classes, f"audio-warning-self must be hidden by default; got: {self_classes!r}"
+    assert self_el.get("role") == "alert", "audio-warning-self must have role=alert for accessibility"
 
-    assert "audio-warning-prospect" in parser.elements, (
-        "audio-warning-prospect element missing from dashboard HTML"
-    )
+    assert "audio-warning-prospect" in parser.elements, "audio-warning-prospect element missing from dashboard HTML"
     prospect_el = parser.elements["audio-warning-prospect"]
     prospect_classes = prospect_el.get("class", "") or ""
-    assert "hidden" in prospect_classes, (
-        f"audio-warning-prospect must be hidden by default; got: {prospect_classes!r}"
-    )
+    assert "hidden" in prospect_classes, f"audio-warning-prospect must be hidden by default; got: {prospect_classes!r}"
 
 
 def test_start_call_button_present() -> None:
@@ -174,9 +158,9 @@ def test_consent_indicator_elements_present() -> None:
 def test_modal_submit_hits_endpoint(_tmp_leads: Path) -> None:
     """
     POST /api/v1/license/request with the same body that license.js sends
-    returns 200 with status=ok and a SC- license_key.
+    returns 200 with status=ok and no license key.
     """
-    from sales_copilot.websocket import hub
+    from oncue.websocket import hub
 
     client = TestClient(hub.app)
 
@@ -187,8 +171,7 @@ def test_modal_submit_hits_endpoint(_tmp_leads: Path) -> None:
     assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
     data = response.json()
     assert data.get("status") == "ok", f"Expected status=ok, got: {data}"
-    assert "license_key" in data, f"Response missing license_key: {data}"
-    assert data["license_key"].startswith("SC-"), f"license_key format wrong: {data['license_key']!r}"
+    assert "license_key" not in data, f"endpoint must not return a key: {data}"
 
     # Lead was written to the NDJSON file
     assert _tmp_leads.exists(), "leads.ndjson was not created"
@@ -238,15 +221,13 @@ def test_objection_also_routes_to_hero_spotlight() -> None:
     )
     # The guard is on heroHeadline, not response_suggestion: the hero now
     # spotlights even when curation is empty (shows category + trigger_phrase).
-    assert "!heroHeadline" in body, (
-        "hero routing must be gated on the hero headline element being present"
-    )
+    assert "!heroHeadline" in body, "hero routing must be gated on the hero headline element being present"
 
 
 def test_hero_spotlight_honors_pro_lock_teaser() -> None:
     """The locked teaser is shown verbatim in the hero — never a fabricated answer."""
     src = _OBJECTIONS_JS.read_text(encoding="utf-8")
-    assert "RESPONSE_LOCKED_TEASER" in src, "Pro-lock teaser constant missing from objections.js"
+    assert "payload.response_locked" in src, "objections.js must lock on the server's response_locked flag"
     hero_fn = re.search(r"const showObjectionInHero = \(payload\) => \{(.*?)\n\};", src, re.DOTALL)
     assert hero_fn, "showObjectionInHero routing function missing from objections.js"
     body = hero_fn.group(1)
@@ -259,6 +240,18 @@ def test_hero_spotlight_honors_pro_lock_teaser() -> None:
     assert "payload.response_suggestion" in body, (
         "hero spotlight must render the payload response_suggestion verbatim (via ternary)"
     )
+
+
+def test_detection_panels_use_the_server_locked_flag_not_teaser_text() -> None:
+    """The Pro-lock styling follows ``response_locked``; the teaser text lives only
+    in the server i18n catalogue, so changing a translation cannot break the lock."""
+    js_root = Path(__file__).parent.parent / "dashboard" / "js"
+    for name in ("objections.js", "opportunities.js", "pain-points.js"):
+        src = (js_root / name).read_text(encoding="utf-8")
+        assert "RESPONSE_LOCKED_TEASERS" not in src, f"{name} still matches the teaser by text"
+        assert "Pro: see the best counter-response" not in src, f"{name} hardcodes the English teaser"
+        assert "Pro: bekijk de beste tegenreactie" not in src, f"{name} hardcodes the Dutch teaser"
+        assert "payload.response_locked" in src, f"{name} must style the lock from response_locked"
 
 
 @_requires_demo_assets
@@ -337,17 +330,11 @@ def test_autostart_consent_prompt_present() -> None:
     """The autostart consent prompt container and its controls exist in the dashboard HTML."""
     parser = _parse_dashboard()
 
-    assert "autostart-consent-prompt" in parser.elements, (
-        "autostart-consent-prompt missing from dashboard HTML"
-    )
+    assert "autostart-consent-prompt" in parser.elements, "autostart-consent-prompt missing from dashboard HTML"
     prompt = parser.elements["autostart-consent-prompt"]
     prompt_classes = prompt.get("class", "") or ""
-    assert "hidden" in prompt_classes, (
-        f"autostart-consent-prompt must be hidden by default; got: {prompt_classes!r}"
-    )
-    assert prompt.get("role") == "dialog", (
-        "autostart-consent-prompt must have role=dialog for accessibility"
-    )
+    assert "hidden" in prompt_classes, f"autostart-consent-prompt must be hidden by default; got: {prompt_classes!r}"
+    assert prompt.get("role") == "dialog", "autostart-consent-prompt must have role=dialog for accessibility"
 
     assert "autostart-process-name" in parser.elements, (
         "autostart-process-name missing — JS cannot render the detected process name"
@@ -363,19 +350,13 @@ def test_autostart_consent_prompt_present() -> None:
     )
     assert parser.elements["autostart-decline-btn"].get("tag") == "button"
 
-    assert "autostart-outcome" in parser.elements, (
-        "autostart-outcome missing — cannot show confirmation/decline result"
-    )
+    assert "autostart-outcome" in parser.elements, "autostart-outcome missing — cannot show confirmation/decline result"
     outcome = parser.elements["autostart-outcome"]
     outcome_classes = outcome.get("class", "") or ""
-    assert "hidden" in outcome_classes, (
-        f"autostart-outcome must be hidden by default; got: {outcome_classes!r}"
-    )
+    assert "hidden" in outcome_classes, f"autostart-outcome must be hidden by default; got: {outcome_classes!r}"
 
     html_text = _DASHBOARD_HTML.read_text(encoding="utf-8")
-    assert "autostart-consent.js" in html_text, (
-        "autostart-consent.js script tag missing from dashboard HTML"
-    )
+    assert "autostart-consent.js" in html_text, "autostart-consent.js script tag missing from dashboard HTML"
 
 
 def test_autostart_consent_i18n_keys_exist() -> None:
@@ -415,13 +396,9 @@ _STOP_CONTROL_JS = Path(__file__).parent.parent / "dashboard" / "js" / "stop-con
 def test_both_stop_actions_present() -> None:
     """Both the call-stop and the server-stop buttons exist in the dashboard."""
     parser = _parse_dashboard()
-    assert "end-call" in parser.elements, (
-        "end-call (Stop & rapport) button missing — daily call-stop action gone"
-    )
+    assert "end-call" in parser.elements, "end-call (Stop & rapport) button missing — daily call-stop action gone"
     assert parser.elements["end-call"].get("tag") == "button"
-    assert "stop-server-btn" in parser.elements, (
-        "stop-server-btn missing — server-stop action unreachable"
-    )
+    assert "stop-server-btn" in parser.elements, "stop-server-btn missing — server-stop action unreachable"
     assert parser.elements["stop-server-btn"].get("tag") == "button"
 
 
@@ -478,8 +455,7 @@ def test_stop_control_does_not_surgery_body_innerhtml() -> None:
     """
     src = _STOP_CONTROL_JS.read_text(encoding="utf-8")
     assert "document.body.innerHTML" not in src, (
-        "stop-control.js overwrites document.body.innerHTML — use the #stop-server-screen "
-        "DOM element instead"
+        "stop-control.js overwrites document.body.innerHTML — use the #stop-server-screen DOM element instead"
     )
 
 
@@ -492,9 +468,7 @@ def test_stop_server_confirm_modal_present() -> None:
     )
     modal = parser.elements["stop-server-confirm-modal"]
     modal_classes = modal.get("class", "") or ""
-    assert "hidden" in modal_classes, (
-        f"stop-server-confirm-modal must be hidden by default; got: {modal_classes!r}"
-    )
+    assert "hidden" in modal_classes, f"stop-server-confirm-modal must be hidden by default; got: {modal_classes!r}"
     assert modal.get("role") == "dialog", "confirm modal must have role=dialog"
     assert modal.get("aria-modal") == "true", "confirm modal must be aria-modal=true"
 
@@ -517,9 +491,7 @@ def test_stop_server_shutdown_screen_present() -> None:
     )
     screen = parser.elements["stop-server-screen"]
     screen_classes = screen.get("class", "") or ""
-    assert "hidden" in screen_classes, (
-        f"stop-server-screen must be hidden by default; got: {screen_classes!r}"
-    )
+    assert "hidden" in screen_classes, f"stop-server-screen must be hidden by default; got: {screen_classes!r}"
     # Restart steps are i18n-bound list items inside the screen.
     html_text = _DASHBOARD_HTML.read_text(encoding="utf-8")
     assert "stop_server_done_restart_step1" in html_text, (
@@ -574,6 +546,4 @@ def test_end_call_tooltip_distinguishes_from_server_stop() -> None:
 
     nl_path = _DASHBOARD_HTML.parent / "i18n" / "nl.json"
     catalog = json.loads(nl_path.read_text(encoding="utf-8"))
-    assert "end_call_title" in catalog.get("setup", {}), (
-        "setup.end_call_title missing from nl.json i18n catalog"
-    )
+    assert "end_call_title" in catalog.get("setup", {}), "setup.end_call_title missing from nl.json i18n catalog"

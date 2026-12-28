@@ -50,8 +50,9 @@ def test_build_env_is_scratch_and_keyless(tmp_path: Path) -> None:
     assert env["LLM_PROVIDER"] == "none"
     assert env["WS_HUB_PORT"] == "8799"
     assert env["SHUTDOWN_TOKEN"] == "tok"
-    assert env["SALES_COPILOT_DEV_TIER"] == "pro"
+    assert env["ONCUE_DEV_TIER"] == "pro"
     assert env["LANGUAGE"] == "en" and env["CALL_LANGUAGE"] == "en"
+    assert env["CALL_LANGUAGE_SOURCE"] == "user"
 
 
 def test_summarize_counts_and_delays() -> None:

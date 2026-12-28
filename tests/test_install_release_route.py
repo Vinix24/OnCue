@@ -51,6 +51,8 @@ def _bar_bundle(parent: Path, version: str) -> Path:
         "</dict></plist>\n"
     )
     return app
+
+
 BUILD_APP = SCRIPTS / "launcher" / "build_app.sh"
 
 # Commands that are shims on a Mac without Apple's command line tools: calling one
@@ -200,9 +202,9 @@ class Release:
 
 
 def _make_source_repo_tree(repo: Path, env: dict[str, str]) -> None:
-    (repo / "src" / "sales_copilot").mkdir(parents=True)
+    (repo / "src" / "oncue").mkdir(parents=True)
     (repo / "scripts").mkdir()
-    (repo / "src" / "sales_copilot" / "__main__.py").write_text("print('oncue')\n")
+    (repo / "src" / "oncue" / "__main__.py").write_text("print('oncue')\n")
     (repo / "scripts" / "install.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
     (repo / "constraints.txt").write_text("# pinned\n")
     (repo / "pyproject.toml").write_text("[project]\nname = 'fixture'\n")
@@ -532,6 +534,49 @@ def test_update_keeps_env_data_and_tools_and_keeps_the_old_version(release: Rele
 
 
 @darwin_only
+def test_release_install_from_before_the_rename_is_updated(release: Release, tmp_path: Path) -> None:
+    install = tmp_path / "oncue"
+    assert _bootstrap(_release_env(release, tmp_path)).returncode == 0
+    (install / "src" / "oncue").rename(install / "src" / "sales_copilot")
+    (install / ".env").write_text("SECRET=mine\n")
+    release.publish("v9.0.1", latest=False)
+
+    result = _bootstrap(_release_env(release, tmp_path, ONCUE_RELEASE="v9.0.1"))
+
+    assert result.returncode == 0, _out(result)
+    assert _marker(install) == "v9.0.1"
+    assert (install / "src" / "oncue" / "__main__.py").is_file()
+    assert (install / ".env").read_text() == "SECRET=mine\n"
+    assert (tmp_path / "oncue.previous" / "src" / "sales_copilot" / "__main__.py").is_file()
+
+
+@darwin_only
+@pytest.mark.parametrize("package", ["oncue", "sales_copilot"])
+def test_a_release_of_either_layout_installs_and_runs_its_own_speed_check(
+    release: Release, tmp_path: Path, package: str
+) -> None:
+    calls = tmp_path / "python-calls.log"
+    if package != "oncue":
+        (release.repo / "src" / "oncue").rename(release.repo / "src" / package)
+    # The stand-in install.sh leaves a venv python that records how it is called.
+    (release.repo / "scripts" / "install.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        'py="$(dirname "$0")/../.venv/bin/python"\n'
+        f"""printf '#!/bin/sh\\necho "$*" >> "{calls}"\\n' > "$py"\n"""
+        'chmod +x "$py"\n'
+    )
+    release.publish("v9.3.0")
+    env = _release_env(release, tmp_path)
+    env.pop("ONCUE_SKIP_INSTALL")
+
+    result = _bootstrap(env)
+
+    assert result.returncode == 0, _out(result)
+    assert (tmp_path / "oncue" / "src" / package / "__main__.py").is_file()
+    assert calls.read_text().splitlines() == [f"-m {package}.core.setup_speed"]
+
+
+@darwin_only
 def test_same_tag_skips_the_download(release: Release, tmp_path: Path) -> None:
     env = _release_env(release, tmp_path)
     install = tmp_path / "oncue"
@@ -833,9 +878,7 @@ def test_prebuilt_install_verifies_the_bar_and_runs_no_build(tmp_path: Path) -> 
 
 @darwin_only
 @pytest.mark.parametrize("state", ["missing", "old_version", "not_executable"])
-def test_prebuilt_install_without_a_current_bar_says_so_once_and_still_succeeds(
-    state: str, tmp_path: Path
-) -> None:
+def test_prebuilt_install_without_a_current_bar_says_so_once_and_still_succeeds(state: str, tmp_path: Path) -> None:
     tree = _prebuilt_tree(tmp_path, with_bar=state == "not_executable" or state == "old_version")
     if state == "old_version":
         (tree / "bin" / BAR / "Contents" / "Info.plist").write_text(
@@ -1028,3 +1071,30 @@ def test_shell_syntax_of_the_touched_scripts() -> None:
     for script in (BOOTSTRAP, INSTALL):
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True, check=False)
         assert result.returncode == 0, result.stderr
+
+
+@darwin_only
+def test_prebuilt_install_carries_an_old_login_item_over_with_the_stub_launchctl(tmp_path: Path) -> None:
+    tree = _prebuilt_tree(tmp_path)
+    env = _prebuilt_env(tmp_path, None)
+    agents = tmp_path / "home" / "Library" / "LaunchAgents"
+    agents.mkdir(parents=True)
+    (agents / "nl.vnx.sales-copilot.plist").write_text("<plist/>")
+
+    result = _run(["bash", str(tree / "scripts" / "install.sh"), "--auto-yes", "--prebuilt"], env, timeout=180)
+
+    assert result.returncode == 0, _out(result)
+    assert sorted(p.name for p in agents.iterdir()) == ["nl.vincentvandeth.oncue.plist"]
+    calls = (tmp_path / "launchctl.log").read_text()
+    assert "bootstrap gui/" in calls and "bootout gui/" in calls
+
+
+@darwin_only
+def test_prebuilt_install_without_an_old_login_item_writes_none(tmp_path: Path) -> None:
+    tree = _prebuilt_tree(tmp_path)
+    env = _prebuilt_env(tmp_path, None)
+
+    result = _run(["bash", str(tree / "scripts" / "install.sh"), "--auto-yes", "--prebuilt"], env, timeout=180)
+
+    assert result.returncode == 0, _out(result)
+    assert not (tmp_path / "home" / "Library" / "LaunchAgents").exists()

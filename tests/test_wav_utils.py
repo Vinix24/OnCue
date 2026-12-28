@@ -2,7 +2,7 @@ import wave
 
 import numpy as np
 
-from sales_copilot.modules.transcriber.wav_utils import write_wav
+from oncue.modules.transcriber.wav_utils import write_wav
 
 
 def test_write_wav_writes_mono_16khz_pcm(tmp_path) -> None:

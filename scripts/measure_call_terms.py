@@ -73,8 +73,8 @@ from typing import Any
 
 import yaml
 
-from sales_copilot.core.klant_config import KlantConfig
-from sales_copilot.modules.transcriber.normalize import (
+from oncue.core.klant_config import KlantConfig
+from oncue.modules.transcriber.normalize import (
     NormalizationLists,
     load_normalization_lists,
     normalize,

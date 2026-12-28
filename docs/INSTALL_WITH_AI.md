@@ -4,6 +4,8 @@ This file is written for an AI coding assistant (Claude Code, Codex, Cursor) tha
 
 OnCue is a notetaker for conversations. It records both sides of a call on the person's own Mac, writes the conversation out as text there, and sends nothing to a cloud service in the default setup.
 
+This guide covers the one-line route. A person who prefers a normal app install can instead download the `.dmg` from the release page and follow [INSTALL.md](../INSTALL.md#download-the-app-dmg-for-everyone); the model then downloads at the first start, with progress and a **Try again** button.
+
 ## Goal state
 
 The task is done when all of this is true:
@@ -134,12 +136,12 @@ and the line `OnCue is installed.` Any `NOT OK` line names the reason and a fix.
 ls -l ~/OnCue/vendor/whisper.cpp/build/bin/whisper-cli ~/OnCue/vendor/whisper.cpp/build/bin/whisper-server
 ls -l ~/OnCue/bin/audiotee
 ls -lh ~/OnCue/vendor/whisper.cpp/models/ggml-large-v3-turbo.bin
-ls -d ~/Applications/OnCue.app
+ls -d ~/Applications/OnCue.app "$HOME/OnCue/bin/OnCue Bar.app"
 cat ~/.oncue/repo-path
 test -x ~/OnCue/.venv/bin/python && echo venv-ok
 ```
 
-All of these must exist. The model is about 1.5 GB. `~/.oncue/repo-path` must contain `/Users/<name>/OnCue`.
+All of these must exist. The model is about 1.5 GB. `~/.oncue/repo-path` must contain `/Users/<name>/OnCue`. The recording bar `OnCue Bar.app` should exist too; a missing bar is a warning, not a failure.
 
 The install log is `~/Library/Logs/OnCue/install-<timestamp>.log`. Take the newest one:
 
@@ -152,8 +154,9 @@ ls -t ~/Library/Logs/OnCue/ | head -1
 The person does this part, you guide it.
 
 1. Open `~/Applications/OnCue.app` (Launchpad, or `open ~/Applications/OnCue.app`). No Gatekeeper step is needed: nothing was downloaded through a browser.
-2. A dialog asks what they want to do. They choose **Record and transcribe**. That is the default button. On a Dutch install (`LANGUAGE=nl` in `.env`) the dialog is Dutch and the button reads **Opnemen en uitschrijven**. **Live coach** is the full dashboard and is not needed here.
-3. A page opens in the browser at `http://127.0.0.1:8780` with the library of recordings; Record opens `/record` with two level meters and a timer.
+2. No question is asked. OnCue starts its one server on port 8760 (`WS_HUB_PORT`) and opens the library of recordings in the browser at `http://127.0.0.1:8760/`. If an OnCue already runs, it opens that one instead of starting a second. **Live coach** is the full dashboard and is not needed here.
+3. The library has a **Record** button; the hotkey `ctrl+option+r` works from anywhere, and a small bar appears while recording. On the very first start OnCue walks the person through a short setup (privacy statement, voice test, optional AI service). The AI service can stay on "None": nothing leaves the Mac and no key is needed.
+4. While recording, two level meters and a timer show.
 
 ### Permissions macOS asks for
 
@@ -162,15 +165,15 @@ macOS asks the first time. The person clicks Allow. If a prompt was dismissed, t
 | Permission | Where | Notes |
 |---|---|---|
 | Microphone | Privacy & Security > Microphone (Dutch: Privacy en beveiliging > Microfoon) | Needed for the person's own voice. |
-| System audio recording | Privacy & Security > Audio Recording (macOS 14.4 and newer), or "System Audio Recording Only" (Dutch: "Alleen systeemaudio-opname") | Needed for the other side of the call. The launcher is listed there as `applet`. Without it OnCue records silence for the other side and shows no error. |
+| System audio recording | Privacy & Security > Audio Recording (macOS 14.4 and newer), or "System Audio Recording Only" (Dutch: "Alleen systeemaudio-opname") | Needed for the other side of the call. On this route the launcher may be listed there as `applet`. Without it OnCue records silence for the other side and shows no error. |
 
 The names differ a little between macOS versions. Look for the entry that mentions system audio. Do not turn on anything else, and never change settings for the person yourself.
 
 ### The 30-second test recording
 
 1. Ask the person to tell anyone who can be heard that this is a test recording. No one else may be recorded without their consent, also not in a test. If they are alone, they speak and play a short video with sound so the other side is not silent.
-2. Press **REC**. Both meters must move: the meter `Jij (mic)` for their own voice, the meter `Prospect (system-audio)` for the video or the other person.
-3. After about 30 seconds press **Stop**.
+2. Press **Record**. Both meters must move: the meter `You (mic)` for their own voice, the meter `Prospect (system audio)` for the video or the other person (a Dutch install, `LANGUAGE=nl`, shows Dutch labels).
+3. After about 30 seconds press **Stop**. A recording also stops by itself after 120 seconds of silence on both tracks, but only once the first sound has been heard: a recording that is silent from the start never stops by itself, so stop a silent test with **Stop**. If it stops by itself after sound, tell the person this is normal.
 4. OnCue writes the conversation out in the background. When it is ready the page shows **Open transcript** and **Show in Finder**.
 
 Check that the file exists:
@@ -180,13 +183,13 @@ ls -t ~/OnCue/data/sessions/ | head -1
 ls -l ~/OnCue/data/sessions/"$(ls -t ~/OnCue/data/sessions/ | head -1)"/transcript.md
 ```
 
-The file has a header with date, start time and duration, then one line per segment: `[mm:ss] Ik: ...` for the person themself and `[mm:ss] Gesprekspartner: ...` for the other side. Ask the person to open it with **Open transcript** and confirm the text is readable. Do not read the transcript content out into logs or send it anywhere.
+The file has a header with date, start time and duration, then one line per segment: `[mm:ss] Me: ...` for the person themself and `[mm:ss] Other: ...` for the other side (`Ik` and `Gesprekspartner` on a Dutch install). Ask the person to open it with **Open transcript** and confirm the text is readable. Do not read the transcript content out into logs or send it anywhere.
 
 When this works, the goal state is reached. Tell the person where to find OnCue next time: Launchpad, or `~/Applications/OnCue.app`.
 
 ## Troubleshooting
 
-Run the one-line command again before anything drastic. It is idempotent: it keeps `.env`, `data/` and finished downloads, and resumes a half-finished model download.
+Run the one-line command again before anything drastic. It is idempotent: it keeps `.env`, `data/` and finished downloads, and resumes a half-finished model download. A model file that fails its SHA-256 check is removed; the status block then says so and the next run fetches it again.
 
 | What the person or the log shows | Cause | Fix |
 |---|---|---|
@@ -205,10 +208,12 @@ Run the one-line command again before anything drastic. It is idempotent: it kee
 | `App NOT OK` | The app could not be built or copied | Run the line again. Open `~/OnCue/scripts/launcher/Start OnCue.app` meanwhile. |
 | The install stops with `The install did not finish. Log: ...` | Any failure | Read the end of that log yourself to find the cause. Show the relevant lines to the person. Do not upload it. |
 | No output for minutes | A long download | Normal. A line `... still working` appears every 30 seconds. Wait. |
-| The dialog does not appear, or `OnCue ... server is direct gestopt` | The server did not start | Read the last 30 lines of `~/OnCue/data/logs/launcher-record.log`. Run the one-line install again if files are missing. |
-| Both meters stay flat, or only the microphone moves | Missing permission | See "Permissions macOS asks for". For the system meter: system audio recording, entry `applet`. After the switch is on, press Stop and REC again. |
-| The page says "Microfoon niet gestart" or "Systeemgeluid niet gestart" | A stream did not open. OnCue retries in the background | Check the permission for that stream (see above). For the microphone also check the input device in System Settings > Sound > Input. If it stays red, press Stop and REC again. |
+| The library does not open, or `OnCue ... server stopped right away. Log: ...` | The server did not start | Read the last 30 lines of `~/OnCue/data/logs/launcher-server.log`. Run the one-line install again if files are missing. |
+| Both meters stay flat, or only the microphone moves | Missing permission | See "Permissions macOS asks for". For the system meter: system audio recording, entry `applet`. After the switch is on, press Stop and Record again. |
+| The page says "Microphone did not start" or "System audio did not start" (Dutch: "Microfoon niet gestart", "Systeemgeluid niet gestart") | A stream did not open. OnCue retries in the background | Check the permission for that stream (see above). For the microphone also check the input device in System Settings > Sound > Input. If it stays red, press Stop and Record again. |
 | After Stop no transcript appears and the page shows a reason | The writing-out failed | The reason is on the page. The details are in `~/OnCue/data/logs/recorder.log`. Read it yourself, do not upload it. |
+| `Port ... is in use by a process outside this folder`, or `An older OnCue is still running` | Another program holds port 8760, or an old OnCue (port 8780) is running | Do not kill anything. Tell the person; an old OnCue is stopped with its own Quit, another program needs a different `WS_HUB_PORT` in `.env`. |
+| `The recording bar is missing. OnCue continues without it.` | `~/OnCue/bin/OnCue Bar.app` is missing | A notification only. Run the one-line command again to restore it. |
 | Permissions stopped working after the app was rebuilt | A rebuild re-signs the app, so macOS forgets the permission | Grant the permissions again in Privacy & Security. |
 
 ## Update and remove

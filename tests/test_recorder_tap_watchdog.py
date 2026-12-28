@@ -8,8 +8,8 @@ import logging
 import numpy as np
 import pytest
 
-from sales_copilot.audio.recorder_engine import RecorderEngine
-from sales_copilot.audio.tap_health import (
+from oncue.audio.recorder_engine import RecorderEngine
+from oncue.audio.tap_health import (
     DEFAULT_REATTACH_MAX_ATTEMPTS,
     ReattachAction,
     TapAttachState,
@@ -115,12 +115,12 @@ def test_reattach_is_bounded_then_the_engine_gives_up(tmp_path, monkeypatch, cap
     engine = _engine(tmp_path, prospect, mic)
     engine.start(run_loop=False)
     t0 = engine._start_monotonic
-    with caplog.at_level(logging.INFO, logger="sales_copilot.audio.recorder_engine"):
+    with caplog.at_level(logging.INFO, logger="oncue.audio.recorder_engine"):
         _run(engine, prospect, mic, t0, 400, ZEROS)
     assert prospect.reattaches == DEFAULT_REATTACH_MAX_ATTEMPTS
     snap = engine.snapshot(t0 + 400)
     assert (snap.tap_state, snap.tap_attempts) == ("gave_up", DEFAULT_REATTACH_MAX_ATTEMPTS)
-    monkeypatch.setattr("sales_copilot.audio.recorder_engine.time.monotonic", lambda: t0 + 400)
+    monkeypatch.setattr("oncue.audio.recorder_engine.time.monotonic", lambda: t0 + 400)
     directory = engine.stop()
     events = json.loads((directory / "metadata.json").read_text())["tap_events"]
     assert [e["event"] for e in events] == [
@@ -148,7 +148,7 @@ def test_a_reattach_that_works_is_recorded_and_shown_briefly(tmp_path, monkeypat
     engine.pump(t0 + 42)
     assert engine.snapshot(t0 + 43).tap_state == "recovered"
     assert engine.snapshot(t0 + 60).tap_state == "ok"
-    monkeypatch.setattr("sales_copilot.audio.recorder_engine.time.monotonic", lambda: t0 + 60)
+    monkeypatch.setattr("oncue.audio.recorder_engine.time.monotonic", lambda: t0 + 60)
     events = json.loads((engine.stop() / "metadata.json").read_text())["tap_events"]
     assert [e["event"] for e in events] == ["lost", "reattach_attempt_1", "reattached"]
 
@@ -224,7 +224,7 @@ def test_a_second_independent_dropout_gets_its_own_reattach_attempts(tmp_path, m
     _hold(engine, prospect, mic, t0, 101, 140, ZEROS)
     assert prospect.reattaches == 2
     _hold(engine, prospect, mic, t0, 141, 145, LOUD)
-    monkeypatch.setattr("sales_copilot.audio.recorder_engine.time.monotonic", lambda: t0 + 146)
+    monkeypatch.setattr("oncue.audio.recorder_engine.time.monotonic", lambda: t0 + 146)
     events = json.loads((engine.stop() / "metadata.json").read_text())["tap_events"]
     names = [e["event"] for e in events]
     assert names == ["lost", "reattach_attempt_1", "reattached", "lost", "reattach_attempt_1", "reattached"]
@@ -254,7 +254,7 @@ def test_no_system_audio_is_raised_at_the_threshold_with_mic_signal(tmp_path, ca
     engine.start(run_loop=False)
     t0 = engine._start_monotonic
     # Mic carries signal from the first pump; the system track is exact zero from the start.
-    with caplog.at_level(logging.INFO, logger="sales_copilot.audio.recorder_engine"):
+    with caplog.at_level(logging.INFO, logger="oncue.audio.recorder_engine"):
         _hold(engine, prospect, mic, t0, 1, 100, ZEROS)
         assert engine.snapshot(t0 + 100).tap_state == "ok"
         _hold(engine, prospect, mic, t0, 101, 130, ZEROS)
@@ -284,7 +284,7 @@ def test_no_system_audio_is_cleared_by_the_first_real_system_signal(tmp_path, mo
     _hold(engine, prospect, mic, t0, 131, 131, LOUD)
     assert engine.snapshot(t0 + 131).tap_state == "ok"
     assert prospect.reattaches == 0
-    monkeypatch.setattr("sales_copilot.audio.recorder_engine.time.monotonic", lambda: t0 + 132)
+    monkeypatch.setattr("oncue.audio.recorder_engine.time.monotonic", lambda: t0 + 132)
     events = json.loads((engine.stop() / "metadata.json").read_text())["tap_events"]
     assert [e["event"] for e in events] == ["no_system_audio", "system_audio_present"]
 
@@ -310,14 +310,14 @@ def test_no_system_audio_threshold_comes_from_the_env_setting(tmp_path, monkeypa
 
 @pytest.mark.parametrize("raw", ["0", "-5"])
 def test_a_non_positive_no_system_audio_setting_falls_back_to_the_default(monkeypatch, raw) -> None:
-    from sales_copilot.audio.tap_health import DEFAULT_NO_SYSTEM_AUDIO_WARN_SECONDS, resolve_no_system_audio_seconds
+    from oncue.audio.tap_health import DEFAULT_NO_SYSTEM_AUDIO_WARN_SECONDS, resolve_no_system_audio_seconds
 
     monkeypatch.setenv("AUDIO_TAP_NO_SYSTEM_AUDIO_WARN_SECONDS", raw)
     assert resolve_no_system_audio_seconds() == DEFAULT_NO_SYSTEM_AUDIO_WARN_SECONDS
 
 
 def test_a_non_numeric_no_system_audio_setting_fails_loudly_like_its_siblings(monkeypatch) -> None:
-    from sales_copilot.audio.tap_health import resolve_no_system_audio_seconds
+    from oncue.audio.tap_health import resolve_no_system_audio_seconds
 
     monkeypatch.setenv("AUDIO_TAP_NO_SYSTEM_AUDIO_WARN_SECONDS", "abc")
     with pytest.raises(ValueError, match="AUDIO_TAP_NO_SYSTEM_AUDIO_WARN_SECONDS"):

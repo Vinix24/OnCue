@@ -3,9 +3,14 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$PROJECT_ROOT"
 
 # Same defaults as oncue-launch.sh; the environment overrides are test seams.
-RECORD_PORT="${ONCUE_RECORD_PORT:-8780}"
+SERVER_PORT="${ONCUE_SERVER_PORT:-}"
+if [[ -z "$SERVER_PORT" && -f .env ]]; then
+    SERVER_PORT="$(sed -n 's/^WS_HUB_PORT=\([0-9]*\).*/\1/p' .env | tail -n1)"
+fi
+SERVER_PORT="${SERVER_PORT:-8760}"
 PID_DIR="${ONCUE_PID_DIR:-/tmp}"
-RECORD_PID_FILE="$PID_DIR/oncue-launcher-record.pid"
+SERVER_PID_FILE="$PID_DIR/oncue-launcher-server.pid"
+SERVER_MARKER="-m oncue"
 BAR_PID_FILE="$PID_DIR/oncue-launcher-bar.pid"
 
 _ask() {
@@ -29,8 +34,8 @@ _pidfile_value() {
     [[ -f "$1" ]] && tr -d '[:space:]' < "$1"
 }
 
-# The notetaker route: ask before anything is signalled.
-STATUS_JSON="$(curl -s --max-time 2 "http://127.0.0.1:${RECORD_PORT}/status" 2>/dev/null || true)"
+# The one server: ask before anything is signalled.
+STATUS_JSON="$(curl -s --max-time 2 "http://127.0.0.1:${SERVER_PORT}/status" 2>/dev/null || true)"
 PHASE=""
 STATUS_PID=""
 ELAPSED=""
@@ -62,20 +67,17 @@ case "$PHASE" in
         ;;
     idle|ready|failed) ;;
     *)
-        # Only a live record server makes an unknown status worth a question.
-        SERVER_PID="$(_pidfile_value "$RECORD_PID_FILE" || true)"
-        if ! _pid_matches "$SERVER_PID" "scripts/record_server.py" && [[ -n "$STATUS_PID" ]]; then
+        # Only a live server makes an unknown status worth a question.
+        SERVER_PID="$(_pidfile_value "$SERVER_PID_FILE" || true)"
+        if ! _pid_matches "$SERVER_PID" "$SERVER_MARKER" && [[ -n "$STATUS_PID" ]]; then
             SERVER_PID="$STATUS_PID"
         fi
-        if _pid_matches "$SERVER_PID" "scripts/record_server.py"; then
+        if _pid_matches "$SERVER_PID" "$SERVER_MARKER"; then
             echo "De status van de opname is onbekend."
             _ask "Toch stoppen? [j/N]" || { echo "Niets gestopt."; exit 0; }
         fi
         ;;
 esac
-
-# Kill server processen
-pkill -f "python -m sales_copilot" 2>/dev/null && echo "Server gestopt" || echo "Geen server actief"
 
 # Kill afplay als die nog draait (van mp3-tests)
 pkill -f "afplay" 2>/dev/null && echo "afplay gestopt" || true
@@ -83,12 +85,12 @@ pkill -f "afplay" 2>/dev/null && echo "afplay gestopt" || true
 # Cleanup pid file
 rm -f /tmp/sales-copilot-server.pid
 
-# Notetaker server: SIGTERM only, then wait for it to finish the recording.
-SERVER_PID="$(_pidfile_value "$RECORD_PID_FILE" || true)"
-if ! _pid_matches "$SERVER_PID" "scripts/record_server.py" && [[ -n "$STATUS_PID" ]]; then
+# The server: SIGTERM only, then wait for it to finish the recording.
+SERVER_PID="$(_pidfile_value "$SERVER_PID_FILE" || true)"
+if ! _pid_matches "$SERVER_PID" "$SERVER_MARKER" && [[ -n "$STATUS_PID" ]]; then
     SERVER_PID="$STATUS_PID"
 fi
-if _pid_matches "$SERVER_PID" "scripts/record_server.py"; then
+if _pid_matches "$SERVER_PID" "$SERVER_MARKER"; then
     kill -TERM "$SERVER_PID" 2>/dev/null || true
     echo "De opname wordt afgerond (maximaal 60 seconden)..."
     for _ in $(seq 1 60); do
@@ -98,12 +100,12 @@ if _pid_matches "$SERVER_PID" "scripts/record_server.py"; then
     if kill -0 "$SERVER_PID" 2>/dev/null; then
         echo "De server draait na 60 seconden nog. Ik laat hem staan."
     else
-        echo "Opname-server gestopt"
-        rm -f "$RECORD_PID_FILE"
+        echo "Server gestopt"
+        rm -f "$SERVER_PID_FILE"
     fi
 else
-    kill -0 "$SERVER_PID" 2>/dev/null || rm -f "$RECORD_PID_FILE"
-    echo "Geen opname-server actief"
+    kill -0 "$SERVER_PID" 2>/dev/null || rm -f "$SERVER_PID_FILE"
+    echo "Geen server actief"
 fi
 
 # Recording bar

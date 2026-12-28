@@ -1,6 +1,6 @@
 """Phase 3 -- Free post-call scorecard + Q3 conversion counter.
 
-Design doc claudedocs/2026-07-22-salesprep-pro-design.md: section 9 Phase 3
+Design: section 9 Phase 3
 (scorecard = the count and the gap, read from the PERSISTED checkpoint
 snapshot), section 3 (Free/Pro seam: deterministic, local, no LLM), open
 question 5 (Q3 conversion instrumentation: local-only counts, no nag).
@@ -15,23 +15,23 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.conversion import (
+from oncue.core.config import DetectorConfig
+from oncue.core.conversion import (
     METRIC_GAP_SHOWN,
     METRIC_TIER_OBSERVED,
     METRIC_UPGRADE,
     ConversionCounterStore,
 )
-from sales_copilot.modules.coaching.script_tracker import (
+from oncue.modules.coaching.script_tracker import (
     ScriptPoint,
     ScriptTracker,
     build_coverage_summary,
     load_script_points,
 )
-from sales_copilot.modules.detector.router import RouteMatch
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.__main__ import _build_scorecard, _report_payload
-from sales_copilot.modules.reports.session import (
+from oncue.modules.detector.router import RouteMatch
+from oncue.modules.reports import generator
+from oncue.modules.reports.__main__ import _build_scorecard, _report_payload
+from oncue.modules.reports.session import (
     ScriptCoverageCheckpointStore,
     SessionData,
     SessionTracker,

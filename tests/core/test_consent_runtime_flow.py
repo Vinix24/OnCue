@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot import __main__ as main_mod
-from sales_copilot.core import consent
+from oncue import __main__ as main_mod
+from oncue.core import consent
 
 # The recruitment preset is Pro content and is absent from the OSS export. The
 # strict-tier enforcement below is compliance logic and must stay fully tested

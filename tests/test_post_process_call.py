@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.modules.reports import diarize_merge
-from sales_copilot.modules.reports.diarize_merge import DiarizationTurn
-from sales_copilot.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
+from oncue.modules.reports import diarize_merge
+from oncue.modules.reports.diarize_merge import DiarizationTurn
+from oncue.modules.transcriber.backends.whisper_cpp_backend import WhisperCppBackend
 from scripts import post_process_call as ppc
 
 WHISPER_OUTPUT = (
@@ -112,7 +112,7 @@ def test_backend_without_segment_support_fails_with_a_clear_error(
         async def transcribe(self, audio) -> str:
             return "alles in een tekst"
 
-    import sales_copilot.modules.transcriber.backends as backends
+    import oncue.modules.transcriber.backends as backends
 
     monkeypatch.setattr(backends, "create_backend", lambda _cfg: TextOnlyBackend())
     called: list[bool] = []

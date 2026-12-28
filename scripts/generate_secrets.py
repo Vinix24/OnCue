@@ -21,9 +21,9 @@ def main() -> None:
     print("# ── OnCue secrets ──────────────────────────────────")
     print("# Add these to your .env file (never commit .env to git).")
     print()
-    # SALES_COPILOT_LICENSE is no longer self-minted: Pro keys are Ed25519-signed
+    # ONCUE_LICENSE is no longer self-minted: Pro keys are Ed25519-signed
     # and issued by the license server. Legacy SC- HMAC keys (which used
-    # SALES_COPILOT_LICENSE_SECRET) are accepted only until the migration deadline
+    # ONCUE_LICENSE_SECRET) are accepted only until the migration deadline
     # and are intentionally NOT generated here — that path enabled self-minting.
     _gen("AUDIT_HMAC_SECRET", "HMAC-SHA256 secret for signing audit-ledger records")
     _gen("SHUTDOWN_TOKEN", "Token required by dashboard for mutating API calls")

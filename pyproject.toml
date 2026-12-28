@@ -1,7 +1,7 @@
 [project]
-name = "live-sales-copilot"
-version = "1.0.0"
-description = "OnCue — open source real-time sales copilot: talk-time tracker, live transcriber, pain point detector, presentation automation"
+name = "oncue"
+version = "1.1.0"
+description = "OnCue — open source real-time sales assistant: talk-time tracker, live transcriber, pain point detector, presentation automation"
 readme = "README.md"
 license = { text = "AGPL-3.0-only" }
 requires-python = ">=3.11"
@@ -24,10 +24,13 @@ classifiers = [
 dependencies = [
     # Audio capture
     "sounddevice>=0.5",
+    # Live OS default-input detection on macOS and Windows; also WASAPI loopback.
+    "soundcard>=0.4.6",
     "numpy>=2.0",
 
     # VAD (talk-time tracking)
-    "silero-vad>=5.1",
+    # 6.3 no longer imports torchaudio, whose library does not load inside the Mac app.
+    "silero-vad>=6.3",
 
     # WebSocket hub (shared by all modules)
     "fastapi>=0.115",
@@ -37,7 +40,7 @@ dependencies = [
     "starlette>=1.0.1",
     "aiohttp>=3.14.4",
 
-    # License verification (Ed25519 signature checks in sales_copilot.auth)
+    # License verification (Ed25519 signature checks in oncue.auth)
     "cryptography>=50.0.0",
 
     # Configuration
@@ -189,11 +192,8 @@ openai = ["openai>=1.60"]
 ollama = ["ollama>=0.4"]
 
 # === Windows-only WASAPI loopback capture backend ===
-# cffi bindings over native WASAPI, lazily imported inside
-# WasapiLoopbackStream.start() behind sys.platform == "win32". The >=0.4.6
-# floor avoids the numpy>=2.3 fromstring breakage.
+# The native endpoint bindings are a core dependency for default-input following.
 windows = [
-    "soundcard>=0.4.6",
     # whisper.cpp is the default WHISPER_BACKEND on Windows too, and
     # modules/transcriber/backends/whisper_cpp_backend.py imports httpx
     # unconditionally at module scope. Without it the module fails to import,
@@ -204,6 +204,10 @@ windows = [
     # work; this dependency closes the gap that made it fire in the first
     # place on a plain `pip install ".[windows]"`.
     "httpx>=0.27",
+    # Private calendar link (ICS) parser. recurring-ical-events is LGPL-3.0-or-later: it stays
+    # an unmodified, separately installed package, and the Windows installer ships its licence text.
+    "icalendar>=7.3,<8",
+    "recurring-ical-events>=3.10,<4",
 ]
 
 # === Bundles ===
@@ -211,17 +215,17 @@ windows = [
 
 # Module 1+2 (talk-time + transcription)
 live = [
-    "live-sales-copilot[transcriber]",
+    "oncue[transcriber]",
 ]
 
 # Module 1+2+3 (+ pain point detection)
 smart = [
-    "live-sales-copilot[transcriber,detector,gemini,llm]",
+    "oncue[transcriber,detector,gemini,llm]",
 ]
 
 # Full copilot (all modules)
 full = [
-    "live-sales-copilot[transcriber,detector,slides,gemini,llm]",
+    "oncue[transcriber,detector,slides,gemini,llm]",
 ]
 
 # Development
@@ -245,9 +249,9 @@ dev = [
 
 [project.scripts]
 # Each module has its own CLI entry point
-sales-copilot = "sales_copilot.__main__:main"
-talk-time = "sales_copilot.modules.talk_time.__main__:main"
-live-transcriber = "sales_copilot.modules.transcriber.__main__:main"
+oncue = "oncue.__main__:main"
+talk-time = "oncue.modules.talk_time.__main__:main"
+live-transcriber = "oncue.modules.transcriber.__main__:main"
 
 [project.urls]
 Repository = "https://github.com/Vinix24/OnCue"
@@ -258,33 +262,37 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/sales_copilot"]
+packages = ["src/oncue"]
 exclude = [
-    "src/sales_copilot/auth/_dev_keys.py",
+    "src/oncue/auth/_dev_keys.py",
 ]
 
-# A normal (non-editable) `pip install .` only ships the sales_copilot package
+# A normal (non-editable) `pip install .` only ships the oncue package
 # itself -- dashboard/, presentation/ and config/ live outside src/ and are
 # invisible to `packages` above. Force-included here so mount_static_apps()
 # (dashboard/presentation) and seed_app_support_defaults() (config defaults,
 # sample data) have something to resolve at runtime; see
-# sales_copilot.core.paths for the matching resolution logic
+# oncue.core.paths for the matching resolution logic
 # (_installed_package_resources_dir() reads from this same _resources/ layout).
 # `pip install -e .` is unaffected -- it never uses the wheel's file layout.
 [tool.hatch.build.targets.wheel.force-include]
-"dashboard" = "sales_copilot/_resources/dashboard"
-"presentation" = "sales_copilot/_resources/presentation"
-"config" = "sales_copilot/_resources/config"
-"data/samples" = "sales_copilot/_resources/data/samples"
+"dashboard" = "oncue/_resources/dashboard"
+"presentation" = "oncue/_resources/presentation"
+"config" = "oncue/_resources/config"
+"CHANGELOG.md" = "oncue/_resources/CHANGELOG.md"
+"scripts/purge_session.py" = "oncue/_resources/scripts/purge_session.py"
+"data/samples" = "oncue/_resources/data/samples"
 
 [tool.hatch.build.targets.sdist]
 exclude = [
-    "src/sales_copilot/auth/_dev_keys.py",
+    "src/oncue/auth/_dev_keys.py",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# A full run leaves about 1.8 GB of temp directories; keep only those of failing tests.
+tmp_path_retention_policy = "failed"
 markers = [
     "audio_fixture: requires local audio fixtures in data/sessions/ (skipped if absent)",
     "live_llm: uses real Gemini API (skipped without GEMINI_API_KEY)",
@@ -310,6 +318,7 @@ select = ["E", "F", "I", "N", "W", "UP"]
 [tool.uv]
 # litellm 1.104+ caps filelock below 4.0, which would pull the lock back to
 # filelock 3.x (CVE-2026-112940, CVE-2026-112913, CVE-2026-112907, fixed in
-# 4.2.1). The floor makes the resolver stay on the newest litellm that allows
-# filelock 4. Revisit once litellm lifts its cap.
-constraint-dependencies = ["filelock>=4.2.1"]
+# 4.2.1). filelock before 4.3.0 also carries CVE-2026-144333 to CVE-2026-144405.
+# The floor makes the resolver stay on the newest litellm that allows
+# filelock 4.3. Revisit once litellm lifts its cap.
+constraint-dependencies = ["filelock>=4.3.0"]

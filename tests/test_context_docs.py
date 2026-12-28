@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from sales_copilot.core import context_docs
-from sales_copilot.modules.detector.llm_confirm import LLMConfirmClient
-from sales_copilot.modules.reports import generator
+from oncue.core import context_docs
+from oncue.modules.detector.llm_confirm import LLMConfirmClient
+from oncue.modules.reports import generator
 
 
 def test_llm_confirm_appends_context_docs(tmp_path: Path, monkeypatch) -> None:

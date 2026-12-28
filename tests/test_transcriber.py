@@ -1,4 +1,4 @@
-from sales_copilot.modules.transcriber.engine import TranscriptEvent, map_speaker_id, swap_speaker
+from oncue.modules.transcriber.engine import TranscriptEvent, map_speaker_id, swap_speaker
 
 
 def test_transcript_event_to_dict() -> None:

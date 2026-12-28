@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import wave
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-import sales_copilot.audio.capture as cap
-from sales_copilot.audio.recorder_engine import RecorderEngine
+import oncue.audio.capture as cap
+from oncue.audio.recorder_engine import RecorderEngine
+from oncue.server.recording import snapshot_dict
 from tests.test_mic_resilience import _dev, _FakeSd, _make, _park_watchdog, _tick
 
 
@@ -19,19 +18,13 @@ from tests.test_mic_resilience import _dev, _FakeSd, _make, _park_watchdog, _tic
 def _reset_stream_count(monkeypatch):
     monkeypatch.setattr(cap, "_active_stream_count", 0, raising=False)
     monkeypatch.setattr(cap, "_live_input_names", lambda: None)
+    monkeypatch.setattr(cap, "_live_default_input_name", lambda: None)
     yield
     monkeypatch.setattr(cap, "_active_stream_count", 0, raising=False)
 
 
-_SERVER_PATH = Path(__file__).resolve().parents[1] / "scripts" / "record_server.py"
-
-
 def _snapshot_dict():
-    spec = importlib.util.spec_from_file_location("record_server_under_test", _SERVER_PATH)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module._snapshot_dict
+    return snapshot_dict
 
 
 class _Silent:
@@ -154,3 +147,38 @@ def test_reopen_is_logged_at_warning_with_devices_and_outage(monkeypatch, caplog
     text = reopened[0].getMessage()
     assert "Headset" in text and "Built-in Mic" in text and "(fallback)" in text and "outage" in text
     mic.stop()
+
+
+def test_default_headset_dropout_continues_same_recording_on_builtin(monkeypatch, tmp_path) -> None:
+    sd = _FakeSd([_dev(0, "Built-in Mic"), _dev(1, "Headset")])
+    sd.default.device = (1, -1)
+    mic, clock = _make(monkeypatch, sd)
+    engine = _engine(tmp_path, mic)
+    engine.start(run_loop=False)
+    _park_watchdog(mic)
+    directory = engine._directory
+    try:
+        _tick(sd, mic, clock, 5)
+        engine.pump(clock.now)
+        lost = sd.live
+        assert lost.device == 1 and mic.device_label == "Headset"
+        sd.devices = [_dev(0, "Built-in Mic")]
+        sd.default.device = (0, -1)
+        clock.now += 2.5
+        mic._watchdog_step()
+        engine.pump(clock.now)
+        assert lost.closed and sd.live.device == 0
+        assert mic.device_label == "Built-in Mic" and not mic._on_fallback
+        assert engine._directory == directory and mic._started
+        _tick(sd, mic, clock, 10)
+        engine.pump(clock.now)
+        entry = _self_entry(engine, clock.now)
+    finally:
+        engine.stop()
+    _assert_live(entry, tmp_path, engine)
+    with wave.open(str(Path(directory) / "self.wav"), "rb") as handle:
+        data = np.frombuffer(handle.readframes(handle.getnframes()), dtype=np.int16)
+    assert data.size == 40 * 1600  # 0.5 s headset + 2.5 s silence + 1 s built-in
+    assert data[: 5 * 1600].any() and data[30 * 1600 :].any()
+    assert not data[5 * 1600 : 30 * 1600].any()
+    assert cap._active_portaudio_stream_count() == 0

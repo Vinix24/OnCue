@@ -9,7 +9,7 @@ import time
 import requests
 import uvicorn
 
-from sales_copilot.websocket import hub
+from oncue.websocket import hub
 
 HOST = "127.0.0.1"
 PORT = 8760

@@ -10,10 +10,10 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.core.session_store import SessionStore
-from sales_copilot.modules.reports.session import SessionTracker
-from sales_copilot.websocket import hub, hub_core
+from oncue.core.config import WebSocketConfig
+from oncue.core.session_store import SessionStore
+from oncue.modules.reports.session import SessionTracker
+from oncue.websocket import hub, hub_core
 from tests.ws_helpers import ws_url
 
 

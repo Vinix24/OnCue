@@ -6,10 +6,10 @@ import json
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.modules.transcriber.inference_queue import InferenceQueueItem, SharedInferenceQueue
-from sales_copilot.modules.transcriber.inference_worker import InferenceWorker
-from sales_copilot.modules.transcriber.normalize import NormalizationLists
+from oncue.core.config import WebSocketConfig
+from oncue.modules.transcriber.inference_queue import InferenceQueueItem, SharedInferenceQueue
+from oncue.modules.transcriber.inference_worker import InferenceWorker
+from oncue.modules.transcriber.normalize import NormalizationLists
 
 _HIGH = 0
 _LOW = 1
@@ -217,7 +217,7 @@ async def test_worker_stop_event_fires_during_inflight_item_exits_cleanly(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 
@@ -247,7 +247,7 @@ async def test_worker_empty_queue_stop_event_exits_quickly(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 
@@ -263,7 +263,7 @@ async def test_worker_publishes_normalized_text(caplog: pytest.LogCaptureFixture
     ws = _FakeWs()
     worker._ws = ws  # noqa: SLF001
 
-    with caplog.at_level("DEBUG", logger="sales_copilot.modules.transcriber.inference_worker"):
+    with caplog.at_level("DEBUG", logger="oncue.modules.transcriber.inference_worker"):
         await worker._process_item(_item(_HIGH, "prospect", 1))  # noqa: SLF001
 
     final = json.loads(ws.sent[-1])
@@ -317,7 +317,7 @@ async def test_worker_run_processes_high_priority_before_low(
         return ws
 
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.inference_worker.websockets.connect",
+        "oncue.modules.transcriber.inference_worker.websockets.connect",
         _connect,
     )
 

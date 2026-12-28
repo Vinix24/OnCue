@@ -1,28 +1,47 @@
 # Use cases
 
-OnCue is built for B2B sales conversations, but the architecture is broadly
-usable for any type of conversation context where real-time transcription, coaching, and
-post-call analysis are useful.
+OnCue is a notetaker and coach for any conversation: sales calls, interviews, intake,
+coaching and internal meetings. It transcribes on your own computer; live coaching is an extra.
 
-This document describes five concrete scenarios. Per scenario: what the tool does,
+This document describes six concrete scenarios (the notetaker first). Per scenario: what the tool does,
 which legal context applies, which modules you use, and which
 configuration differs from the default.
 
 ---
 
-## 1. B2B sales calls (primary scenario)
+## 0. Notes for a meeting or interview (the default)
+
+**Who:** anyone who wants a transcript of an internal meeting, an interview or an intake.
+
+**What the tool does:** you open OnCue (the library), press **Record**, press **Stop**, and get
+`transcript.md` with timestamps. No key and no LLM are needed, and no bot joins the call.
+Pause and markers work from the recording bar, a recording stops by itself after 120 seconds
+of silence, and without a headset the echo filter removes the other side's loudspeaker from
+your microphone track. Per-person speaker labels come after the call:
+`scripts/post_process_call.py <wav>` (sherpa-onnx, no token, for two speakers or fewer; pyannote
+with a Hugging Face token for groups). A summary needs an AI service; add one in the settings window.
+
+**Configuration changes:** none. Optional: a per-customer vocabulary for names and terms
+(`scripts/render_vocabulary.py`), `NOTETAKER_KEEP_AUDIO=false` to delete the WAV files after transcription.
+
+**Legal context:** the other participants must know the call is transcribed
+([consent](PRIVACY.md#consent-for-recording)).
+
+---
+
+## 1. B2B sales calls
 
 **Who:** sales professional, account manager, or director who runs demos and discovery calls
 with potential customers via Teams, Zoom, or Google Meet.
 
 **What the tool does:**
 
-- Transcribes the conversation in real time with speaker attribution
-- Detects pain points from the standard 12 NL categories (quoting process, capacity,
+- Transcribes the conversation in real time, with your side and the other side separated
+- Detects pain points from the default 12 English categories (quoting process, capacity,
   manual work, etc.) or your own configuration
 - Shows the talk-time ratio per phase and warns on a monologue
-- Generates follow-up question suggestions based on the conversation context
-- Produces a post-call report with transcript, pain points, and statistics
+- With an LLM provider configured (none is by default), generates follow-up question suggestions
+- Produces a post-call report with transcript, pain points, and statistics; the summary needs an LLM
 
 **Legal context:**
 
@@ -33,17 +52,18 @@ conversation if you are recording.
 
 **Modules:**
 
-All modules on (default configuration).
+Talk-time and detection are on without a key. Summary and suggestions need an LLM provider.
 
 **Configuration changes vs. default:**
 
-None. The default `.env.example` is configured for this scenario.
+Use **Live coach** from the library (the default launch choice is Record and transcribe). Add an
+LLM provider only if you want summaries and suggestions.
 
 **Useful files:**
 
-- `config/pain_points.yaml`: adjust the pain point categories
-- `config/objections.yaml`: adjust the objection categories
-- `scripts/seed_cases.py`: add your own case studies to the database
+- `config/pain_points_en.yaml` (Dutch: `pain_points.yaml`): adjust the pain point categories
+- `config/objections_en.yaml` (Dutch: `objections.yaml`): adjust the objection categories
+- `scripts/seed_cases.py`: add your own case studies; they reach the deck only with Pro presentation automation
 
 ---
 
@@ -83,10 +103,10 @@ recording fits the coaching relationship.
 
 ```bash
 # in .env
-DYNAMIC_SLIDES=false
+PRESET=coach
 ```
 
-Replace `config/pain_points.yaml` with coaching-relevant categories such as:
+The `coach` preset (`config/presets/coach.yaml`) carries coaching-relevant categories such as
 "stalled project", "working-relationship conflict", "uncertainty about direction",
 "overload", "lack of feedback".
 
@@ -124,19 +144,19 @@ transcription so that candidate data does not leave the machine. The AI Act impo
 ```bash
 # in .env
 LLM_PROVIDER=ollama        # fully local for maximum privacy
+PRESET=recruitment
 RECORD_AUDIO=true          # for file-building (apply your retention policy)
-DYNAMIC_SLIDES=false
 ONLY_CLASSIFY_PROSPECT=true
 ```
 
-Replace `config/pain_points.yaml` with recruitment categories such as:
+The `recruitment` preset (`config/presets/recruitment.yaml`) carries recruitment categories such as:
 "availability", "salary indication", "motivation", "no-show risk",
 "fit indicator".
 
-**Not yet available in 0.9.0:** automatic PII filtering (BSN, IBAN, phone numbers)
-in the transcription. If candidates mention such data, it is stored unfiltered
-in the transcript. Add manual redaction to the post-call report
-before it goes into a file.
+**PII:** a pattern-based redaction runs before text goes to an LLM (`PII_REDACTION`, by default
+only before public providers), and `REPORT_REDACT_PII=true` applies it to the report on disk and
+`_transcript.md`. It is a safety net, not a guarantee (BSN, IBAN and phone numbers are patterns,
+names are not recognised): the transcript itself is stored as spoken unless you set it.
 
 ---
 
@@ -199,8 +219,9 @@ but they do not apply automatically. Standard GDPR norms apply:
 If the research processes special categories of personal data (health,
 political opinions, sexual orientation), stricter rules apply.
 
-**Recommendation:** set `RECORD_AUDIO=false` if you do not need an audio recording
-and only want the transcript. This reduces the amount of stored data.
+**Recommendation:** in the notetaker the WAV tracks are kept by default; set
+`NOTETAKER_KEEP_AUDIO=false` to delete them once the transcript is written. On the live coach
+route `RECORD_AUDIO=false` (the default) stores no audio. Either reduces the amount of stored data.
 
 **Modules:**
 
@@ -213,25 +234,25 @@ and only want the transcript. This reduces the amount of stored data.
 
 ```bash
 # in .env
-RECORD_AUDIO=false          # transcript only, no audio
-DYNAMIC_SLIDES=false
+NOTETAKER_KEEP_AUDIO=false  # notetaker: delete the WAV files after transcription
+RECORD_AUDIO=false          # live coach: no audio is stored (the default)
 ```
 
-Replace `config/pain_points.yaml` with your research themes.
+Record with the notetaker and run `scripts/post_process_call.py` on the WAV before it is
+removed, for one label per speaker. Replace the pain point routes with your research themes.
 
 ---
 
-## Scenarios that fall outside scope (0.9.0)
+## Scenarios that fall outside scope (1.0)
 
 The following scenarios need additional functionality that is not yet
-available in 0.9.0:
+available:
 
 - **Review of recordings by third parties** (quality control, legal investigation):
   this requires access control on `data/sessions/` and an audit trail.
 - **Multi-user teams** where multiple staff members share their own sessions:
   this requires the Pro team dashboard.
-- **Fully automated PII filtering** in the transcription: it is on the
-  roadmap but not built into 0.9.0.
+- **Name recognition in PII filtering:** the redaction is pattern based and does not recognise names.
 - **CRM synchronization**: it is on the Pro roadmap (HubSpot first, then Pipedrive
   and Salesforce).
 

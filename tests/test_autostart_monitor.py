@@ -16,7 +16,7 @@ import asyncio
 
 import pytest
 
-from sales_copilot.core.autostart_monitor import (
+from oncue.core.autostart_monitor import (
     OUTCOME_ACCEPTED,
     OUTCOME_DECLINED,
     OUTCOME_EXPIRED,
@@ -27,7 +27,7 @@ from sales_copilot.core.autostart_monitor import (
     RuntimeAutostartMonitor,
     run_autostart_monitor_loop,
 )
-from sales_copilot.wizard.steps import StepResult
+from oncue.wizard.steps import StepResult
 
 
 class ScriptedDetector:
@@ -105,7 +105,7 @@ def _decline(monitor: RuntimeAutostartMonitor) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def test_free_tier_never_arms(free_feature_policy) -> None:
+def test_free_tier_prompts_after_debounce(free_feature_policy) -> None:
     detector = ScriptedDetector([True, True, True])
     consent_calls: list[str] = []
     monitor = RuntimeAutostartMonitor(
@@ -117,11 +117,11 @@ def test_free_tier_never_arms(free_feature_policy) -> None:
         on_consent_required=_collect(consent_calls),
     )
 
-    for _ in range(3):
-        monitor.tick()
+    assert monitor.tick() == STATE_IDLE
+    for _ in range(2):
+        assert monitor.tick() == STATE_CONSENT_PENDING
 
-    assert monitor.state == STATE_IDLE
-    assert consent_calls == []
+    assert consent_calls == ["Google Chrome"]
 
 
 def test_consent_arm_gate_blocks_pro_tier(pro_feature_policy) -> None:
@@ -352,7 +352,7 @@ def test_notify_call_ended_is_noop_outside_armed(pro_feature_policy) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_telephony_free_tier_never_arms(free_feature_policy) -> None:
+def test_telephony_free_tier_prompts_after_debounce(free_feature_policy) -> None:
     telephony = ScriptedDetector([True, True, True], process_name="avconferenced")
     consent_calls: list[str] = []
     monitor = RuntimeAutostartMonitor(
@@ -364,11 +364,11 @@ def test_telephony_free_tier_never_arms(free_feature_policy) -> None:
         on_consent_required=_collect(consent_calls),
     )
 
-    for _ in range(3):
-        monitor.tick()
+    assert monitor.tick() == STATE_IDLE
+    for _ in range(2):
+        assert monitor.tick() == STATE_CONSENT_PENDING
 
-    assert monitor.state == STATE_IDLE
-    assert consent_calls == []
+    assert consent_calls == ["avconferenced"]
 
 
 def test_telephony_consent_arm_gate_blocks_pro_tier(pro_feature_policy) -> None:
@@ -643,6 +643,8 @@ def test_config_from_env_clamps_non_positive_values_to_one(monkeypatch) -> None:
 
 
 class _FakeMonitor:
+    prepare_tick = None
+
     def __init__(self, *, raise_on_call: int | None = None) -> None:
         self.tick_calls = 0
         self._raise_on_call = raise_on_call

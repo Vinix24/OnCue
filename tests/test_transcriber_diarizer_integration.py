@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import WebSocketConfig
-from sales_copilot.modules.transcriber.whisper_direct import DirectWhisperEngine
+from oncue.core.config import WebSocketConfig
+from oncue.modules.transcriber.whisper_direct import DirectWhisperEngine
 
 # ---------------------------------------------------------------------------
 # Shared test helpers
@@ -68,7 +68,7 @@ def _make_engine(
 
     monkeypatch.setenv("DIARIZATION_ENABLED", "0" if disable_diarizer else "1")
     monkeypatch.setattr(
-        "sales_copilot.modules.transcriber.whisper_direct.websockets.connect",
+        "oncue.modules.transcriber.whisper_direct.websockets.connect",
         _connect,
     )
     monkeypatch.setattr(DirectWhisperEngine, "_load_vad", staticmethod(lambda: None))
@@ -123,7 +123,7 @@ async def test_transcriber_shadow_mode_no_speaker_in_transcript(monkeypatch: pyt
 @pytest.mark.asyncio
 async def test_transcriber_emits_speaker_segments_when_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """With mock diarizer injected, speaker_segments event is emitted after transcript."""
-    from sales_copilot.modules.diarizer.protocol import SpeakerSegment
+    from oncue.modules.diarizer.protocol import SpeakerSegment
 
     stop_event = asyncio.Event()
     frames = np.ones((1600, 1), dtype=np.float32)

@@ -9,10 +9,10 @@ import pytest
 import uvicorn
 import websockets
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.auth.license_format import TIER_FEATURES
-from sales_copilot.websocket import hub, hub_core
-from sales_copilot.websocket.hub_auth import authenticated_ws_url
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.auth.license_format import TIER_FEATURES
+from oncue.websocket import hub, hub_core
+from oncue.websocket.hub_auth import authenticated_ws_url
 
 
 def _free_port() -> int:
@@ -115,7 +115,7 @@ async def test_sender_connection_stays_open_for_multiple_messages(running_hub: i
 
 @pytest.mark.asyncio
 async def test_config_subscribers_receive_active_call_replay(running_hub: int) -> None:
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     hub_core.reset_config_state()
     try:
@@ -134,7 +134,7 @@ async def test_config_subscribers_receive_active_call_replay(running_hub: int) -
 
 @pytest.mark.asyncio
 async def test_config_subscribers_no_replay_when_idle(running_hub: int) -> None:
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     hub_core.reset_config_state()
     uri = _ws_url(running_hub, "config")
@@ -256,7 +256,7 @@ async def test_insights_broadcast_gated_in_free_tier(running_hub: int, monkeypat
 
 @pytest.mark.asyncio
 async def test_transcript_subscribers_receive_buffered_replay(running_hub: int) -> None:
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     hub_core.reset_config_state()
     try:
@@ -296,7 +296,7 @@ async def test_transcript_subscribers_receive_buffered_replay(running_hub: int) 
 async def test_audio_loss_marker_is_replayed_to_late_subscribers(running_hub: int) -> None:
     """The session tracker joins late; a marker it misses leaves a misleading transcript."""
 
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     hub_core.reset_config_state()
     try:
@@ -332,7 +332,7 @@ async def test_audio_loss_marker_is_replayed_to_late_subscribers(running_hub: in
 
 @pytest.mark.asyncio
 async def test_transcript_buffer_clears_on_end_call(running_hub: int) -> None:
-    from sales_copilot.websocket import hub_core
+    from oncue.websocket import hub_core
 
     hub_core.reset_config_state()
     try:
@@ -430,9 +430,9 @@ async def test_broadcast_drops_back_pressured_subscriber(monkeypatch: pytest.Mon
 
 @pytest.mark.asyncio
 async def test_new_mcp_bridge_keeps_hub_publish_time_on_replayed_lines(running_hub: int) -> None:
-    from sales_copilot.core.config import WebSocketConfig
+    from oncue.core.config import WebSocketConfig
     # The MCP bridge is private and not part of the public export: skip there.
-    bridge = pytest.importorskip("sales_copilot.mcp_bridge.server")
+    bridge = pytest.importorskip("oncue.mcp_bridge.server")
 
     hub_core.reset_config_state()
     stop_event = asyncio.Event()

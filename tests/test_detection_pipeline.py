@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import RouteMatch
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import RouteMatch
 
 
 class _SpyAuditWriter:

@@ -82,7 +82,7 @@
     }
 
     if (!workerUrl || workerUrl.indexOf('REPLACE-WITH') !== -1) {
-      // Config nog niet ingevuld — valt terug op mailto
+      // Config not filled in yet — fall back to mailto
       fallbackMailto(email);
       return;
     }

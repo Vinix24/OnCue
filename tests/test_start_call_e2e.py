@@ -11,9 +11,9 @@ import pytest
 import requests
 import uvicorn
 
-import sales_copilot.__main__ as app_main
-from sales_copilot.core.config import build_module_configs
-from sales_copilot.websocket import hub
+import oncue.__main__ as app_main
+from oncue.core.config import build_module_configs
+from oncue.websocket import hub
 
 
 def _free_port() -> int:
@@ -101,8 +101,8 @@ async def test_start_call_e2e_starts_expected_modules(
 
     # detector_main and reports_main are lazy imports inside _run_call() (PR #149,
     # Windows install-friction fix). Patch the source modules instead of app_main.
-    import sales_copilot.modules.detector.__main__ as detector_mod
-    import sales_copilot.modules.reports.__main__ as reports_mod
+    import oncue.modules.detector.__main__ as detector_mod
+    import oncue.modules.reports.__main__ as reports_mod
 
     monkeypatch.setattr(detector_mod, "main", detector_stub)
     monkeypatch.setattr(reports_mod, "main", reports_stub)

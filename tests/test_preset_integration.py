@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.preset import load_preset
+from oncue.core.config import DetectorConfig
+from oncue.core.preset import load_preset
 
 # The vertical Pro preset packs (coach/recruitment/acquisitie) are Pro content
 # and are absent from the OSS export; tests that assert on their content only
@@ -24,7 +24,7 @@ _requires_recruitment_pack = pytest.mark.skipif(
 )
 
 try:
-    from sales_copilot.modules.detector.window_classifier import WindowClassifier
+    from oncue.modules.detector.window_classifier import WindowClassifier
 
     _HAS_WINDOW_CLASSIFIER = True
 except ImportError:

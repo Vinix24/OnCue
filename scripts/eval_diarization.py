@@ -48,8 +48,8 @@ from typing import Protocol
 
 import numpy as np
 
-from sales_copilot.modules.reports.diarize_sherpa import SherpaBackend as _SherpaBackend
-from sales_copilot.modules.reports.diarize_sherpa import default_cache_dir
+from oncue.modules.reports.diarize_sherpa import SherpaBackend as _SherpaBackend
+from oncue.modules.reports.diarize_sherpa import default_cache_dir
 
 logger = logging.getLogger("eval_diarization")
 
@@ -143,7 +143,7 @@ Region = tuple[float, float]
 
 def vad_regions(audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> list[Region]:
     """Speech regions in seconds from the product's Silero VAD (``VADProcessor``, default thresholds)."""
-    from sales_copilot.modules.talk_time.vad import VADProcessor, load_silero_model
+    from oncue.modules.talk_time.vad import VADProcessor, load_silero_model
 
     processor = VADProcessor(load_silero_model(), MIC_LABEL, sample_rate=sample_rate)
     regions: list[Region] = []
@@ -654,9 +654,9 @@ def write_blind(
 
 
 async def _transcribe_regions(audio: np.ndarray, regions: Sequence[Region], max_len_s: float = 15.0) -> list[TextSeg]:
-    from sales_copilot.core.config import TranscriberConfig, load_env
-    from sales_copilot.modules.transcriber.backends import create_backend
-    from sales_copilot.modules.transcriber.backends.model_names import resolve_mlx_repo
+    from oncue.core.config import TranscriberConfig, load_env
+    from oncue.modules.transcriber.backends import create_backend
+    from oncue.modules.transcriber.backends.model_names import resolve_mlx_repo
 
     load_env()
     cfg = TranscriberConfig.from_env()

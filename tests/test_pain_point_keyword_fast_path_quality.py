@@ -12,9 +12,9 @@ split on top of precision/recall: how many accepted matches came from
 ``source="keyword"`` vs ``source="embedding"``, and how many of the
 keyword-sourced ones were actually wrong.
 
-## What this measurement found (see dispatch report for the full before/after)
+## What this measurement found (before/after at the time of the fix)
 
-Before the fix in this dispatch, ``classify()`` accepted a keyword match at
+Before the fix, ``classify()`` accepted a keyword match at
 ANY tier (``_keyword_match``'s "uncertain" tier included) and never consulted
 the embedding layer when the keyword path found anything at all. Measured on
 this fixture: 79 of 120 utterances were decided by the keyword path, and 21 of
@@ -44,7 +44,7 @@ evidence is discarded and the embedding layer decides instead, exactly as if
 the keyword path had found nothing.
 
 Floors below are hardcoded from an actual post-fix measurement run against
-this fixture (see the dispatch report), each relaxed by tolerating exactly
+this fixture when the floors were set, each relaxed by tolerating exactly
 one additional miss on the observed sample size -- the same convention
 ``test_pain_point_routing_quality.py`` uses. They are not aspirational
 targets.
@@ -58,8 +58,8 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.router import PainPointRouter
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.router import PainPointRouter
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "pain_point_routing_eval.jsonl"
 
@@ -78,7 +78,7 @@ ROUTE_NAMES = [
     "kosten",
 ]
 
-# Measured on this exact fixture, full classify() path (see dispatch report).
+# Measured on this exact fixture, full classify() path.
 # Floor = observed count with one additional miss tolerated.
 PRECISION_FLOORS: dict[str, float] = {
     "offerteproces": 0.64,
@@ -178,7 +178,7 @@ def _attribution(
 
 @pytest.fixture(scope="module")
 def pain_point_router() -> PainPointRouter:
-    return PainPointRouter(DetectorConfig.from_env())
+    return PainPointRouter(DetectorConfig.from_env(), language="nl")
 
 
 @pytest.fixture(scope="module")
@@ -332,7 +332,7 @@ def test_embedding_layer_metrics_are_unaffected_by_the_keyword_path_fix(
     isolation call to confirm the same layer-2 predictions this fixture would
     have produced before this dispatch's changes.
     """
-    from sales_copilot.modules.detector.router import RouteMatch
+    from oncue.modules.detector.router import RouteMatch
 
     def embedding_only_classify(router: PainPointRouter, text: str) -> RouteMatch | None:
         cleaned = text.strip()

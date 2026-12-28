@@ -1,4 +1,4 @@
-"""Tests for the vakgebied-preset loader (sales_copilot.core.preset)."""
+"""Tests for the vakgebied-preset loader (oncue.core.preset)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.preset import Preset, load_preset
+from oncue.core.preset import Preset, load_preset
 
 # The vertical Pro preset packs (coach/recruitment/acquisitie) are Pro content
 # and are absent from the OSS export; tests that assert on their content only
@@ -264,7 +264,7 @@ def test_coach_preset_system_prompt_addendum_contains_core_principle() -> None:
 def _fixture_preset_tree(monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point the loader at the test-only fixture presets (sales + recruitment)."""
     monkeypatch.setattr(
-        "sales_copilot.core.preset.resolve_app_path",
+        "oncue.core.preset.resolve_app_path",
         lambda rel: _FIXTURE_PRESETS_DIR / Path(rel).name,
     )
     return _FIXTURE_PRESETS_DIR
@@ -280,7 +280,7 @@ def test_absent_pro_pack_falls_back_to_sales(
         (_FIXTURE_PRESETS_DIR / "sales.yaml").read_text(encoding="utf-8"), encoding="utf-8"
     )
     monkeypatch.setattr(
-        "sales_copilot.core.preset.resolve_app_path",
+        "oncue.core.preset.resolve_app_path",
         lambda rel: tmp_path / Path(rel).name,
     )
     with caplog.at_level(logging.WARNING):
@@ -309,7 +309,7 @@ def test_preset_missing_required_fields_raises(
 ) -> None:
     (tmp_path / "broken.yaml").write_text("pain_points: {}\n", encoding="utf-8")
     monkeypatch.setattr(
-        "sales_copilot.core.preset.resolve_app_path",
+        "oncue.core.preset.resolve_app_path",
         lambda rel: tmp_path / Path(rel).name,
     )
     with pytest.raises(ValueError, match="missing required fields"):
@@ -321,7 +321,7 @@ def test_preset_non_mapping_yaml_raises(
 ) -> None:
     (tmp_path / "alist.yaml").write_text("- just\n- a\n- list\n", encoding="utf-8")
     monkeypatch.setattr(
-        "sales_copilot.core.preset.resolve_app_path",
+        "oncue.core.preset.resolve_app_path",
         lambda rel: tmp_path / Path(rel).name,
     )
     with pytest.raises(ValueError, match="must be a YAML mapping"):

@@ -6,7 +6,8 @@ import XCTest
 final class QuitPlanTests: XCTestCase {
     func testRecordingAsksAndSignalsServer() {
         let plan = quitPlan(for: ServerStatus(phase: "recording", pid: 42))
-        XCTAssertEqual(plan.question, "Er loopt een opname. Afronden en OnCue afsluiten?")
+        XCTAssertEqual(plan.question, .recording)
+        XCTAssertEqual(plan.question?.catalogKey, "bar_quit_recording_question")
         XCTAssertEqual(plan.signalPid, 42)
     }
 
@@ -20,7 +21,8 @@ final class QuitPlanTests: XCTestCase {
 
     func testUnknownPhaseStillAsksForStatusUnknown() {
         let plan = quitPlan(for: ServerStatus(phase: "bogus", pid: 9))
-        XCTAssertEqual(plan.question, "Status onbekend. Toch afsluiten?")
+        XCTAssertEqual(plan.question, .statusUnknown)
+        XCTAssertEqual(plan.question?.catalogKey, "bar_quit_status_unknown_question")
     }
 
     func testIdleAndTranscribingQuitWithoutQuestion() {
@@ -33,13 +35,25 @@ final class QuitPlanTests: XCTestCase {
 
     func testNoAnswerAsksAndOnlyQuitsBar() {
         let plan = quitPlan(for: nil)
-        XCTAssertEqual(plan.question, "Status onbekend. Toch afsluiten?")
+        XCTAssertEqual(plan.question, .statusUnknown)
         XCTAssertNil(plan.signalPid)
     }
 
     func testUnknownPhaseAsksInsteadOfQuittingSilently() {
         let plan = quitPlan(for: ServerStatus(phase: "bogus", pid: 9))
-        XCTAssertEqual(plan.question, "Status onbekend. Toch afsluiten?")
+        XCTAssertEqual(plan.question, .statusUnknown)
+    }
+
+    /// Each question names a catalogue key and carries an English fallback, so an
+    /// English install never shows Dutch.
+    func testQuestionsCarryKeysAndEnglishFallbacks() {
+        XCTAssertEqual(QuitQuestion.recording.catalogKey, "bar_quit_recording_question")
+        XCTAssertEqual(QuitQuestion.statusUnknown.catalogKey, "bar_quit_status_unknown_question")
+        XCTAssertEqual(
+            QuitQuestion.recording.englishFallback,
+            "A recording is running. Finish it and quit OnCue?"
+        )
+        XCTAssertEqual(QuitQuestion.statusUnknown.englishFallback, "Status unknown. Quit anyway?")
     }
 
     func testParseServerStatus() {

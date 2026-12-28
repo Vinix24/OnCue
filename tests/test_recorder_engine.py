@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import io
+import time
 
 import numpy as np
 import pytest
 
-from sales_copilot.audio.recorder_engine import RecorderEngine
-from sales_copilot.audio.telephony_guard import ProcessWatcher
-from sales_copilot.auth.license_format import FEATURE_CALLTAP
+from oncue.audio.recorder_engine import RecorderEngine
+from oncue.audio.telephony_guard import ProcessWatcher
+from oncue.auth.license_format import FEATURE_CALLTAP
 
 
 class _FakePolicy:
@@ -102,7 +103,7 @@ def _fake_audiotee(tmp_path) -> str:
 def test_engine_falls_back_to_tap_all_for_telephony_in_free_tier(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     monkeypatch.setattr(tg, "_find_pid", lambda name: 123 if name == "avconferenced" else None)
     engine = RecorderEngine(
@@ -120,7 +121,7 @@ def test_engine_falls_back_to_tap_all_for_telephony_in_free_tier(
 def test_engine_uses_targeted_tap_for_telephony_in_pro_tier(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.telephony_guard as tg
 
     monkeypatch.setattr(tg, "_find_pid", lambda name: 123 if name == "avconferenced" else None)
     engine = RecorderEngine(
@@ -163,7 +164,7 @@ class _FakeAudioteeProc:
 
 
 def _capture_popen(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-    import sales_copilot.audio.capture as cap
+    import oncue.audio.capture as cap
 
     calls: list[list[str]] = []
 
@@ -181,8 +182,8 @@ def test_engine_free_tier_excludes_avconferenced_in_tap_all_fallback(
     """FAIL-OPEN regression: a telephony target in the free tier must not fall
     back to an unfiltered tap_all that captures avconferenced."""
 
-    import sales_copilot.audio.capture as cap
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.capture as cap
+    import oncue.audio.telephony_guard as tg
 
     popen_calls = _capture_popen(monkeypatch)
     monkeypatch.setattr(cap, "_find_pid", lambda name: 999 if name == "avconferenced" else None)
@@ -217,8 +218,8 @@ def test_engine_free_tier_excludes_telephony_even_without_target(
     """A whole-system tap in the free tier must still exclude telephony
     processes; otherwise a phone call would be captured by default."""
 
-    import sales_copilot.audio.capture as cap
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.capture as cap
+    import oncue.audio.telephony_guard as tg
 
     popen_calls = _capture_popen(monkeypatch)
     monkeypatch.setattr(cap, "_find_pid", lambda name: 999 if name == "avconferenced" else None)
@@ -247,8 +248,8 @@ def test_engine_toctou_exclusion_resolved_at_tap_start(
     PID was not running at the moment of the guard check. The exclusion must be
     enforced when AudioTee resolves the PID at tap-start."""
 
-    import sales_copilot.audio.capture as cap
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.capture as cap
+    import oncue.audio.telephony_guard as tg
 
     popen_calls = _capture_popen(monkeypatch)
 
@@ -294,8 +295,8 @@ def test_engine_wasapi_short_circuits_before_telephony_guard(
     ever calling the telephony guard's pgrep-based PID resolution -- pgrep does
     not exist on Windows and raises FileNotFoundError."""
 
-    import sales_copilot.audio.capture as cap
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.capture as cap
+    import oncue.audio.telephony_guard as tg
 
     def _explode(name: str) -> int | None:  # pragma: no cover - must not be called
         raise FileNotFoundError(f"pgrep: command not found (simulated win32, looked up {name!r})")
@@ -323,7 +324,7 @@ def test_engine_wasapi_capture_method_normalizes_on_win32(
     wasapi (via normalize_capture_method), so the short-circuit still fires
     without the caller having to know the platform default."""
 
-    import sales_copilot.audio.recorder_engine as re_mod
+    import oncue.audio.recorder_engine as re_mod
 
     monkeypatch.setattr(re_mod.sys, "platform", "win32")
 
@@ -357,8 +358,8 @@ def test_engine_fuzzy_telephony_name_excludes_not_includes(
     the same PID as avconferenced. The guard must treat it as telephony and the
     fallback must exclude, not include, that PID."""
 
-    import sales_copilot.audio.capture as cap
-    import sales_copilot.audio.telephony_guard as tg
+    import oncue.audio.capture as cap
+    import oncue.audio.telephony_guard as tg
 
     popen_calls = _capture_popen(monkeypatch)
 
@@ -397,7 +398,7 @@ def _wav_frames(path) -> int:
 
 
 def _stop_at(monkeypatch: pytest.MonkeyPatch, engine: RecorderEngine, elapsed_s: float) -> object:
-    from sales_copilot.audio import recorder_engine
+    from oncue.audio import recorder_engine
 
     start = engine._start_monotonic
     monkeypatch.setattr(recorder_engine.time, "monotonic", lambda: start + elapsed_s)
@@ -485,7 +486,7 @@ def test_padding_is_logged_per_track(tmp_path, monkeypatch, caplog) -> None:
     engine = RecorderEngine(out_dir=tmp_path, streams={"self": FakeStream(_chunks(1))})
     engine.start(run_loop=False)
     engine.pump(0.0)
-    with caplog.at_level("INFO", logger="sales_copilot.audio.recorder_engine"):
+    with caplog.at_level("INFO", logger="oncue.audio.recorder_engine"):
         _stop_at(monkeypatch, engine, 1.0)
     assert any("Padded track 'self'" in r.getMessage() for r in caplog.records)
 
@@ -514,7 +515,7 @@ def test_all_silent_started_streams_still_warn_zero_frames(tmp_path, monkeypatch
     )
     engine.start(run_loop=False)
     engine.pump(0.0)
-    with caplog.at_level("INFO", logger="sales_copilot.audio.recorder"):
+    with caplog.at_level("INFO", logger="oncue.audio.recorder"):
         _stop_at(monkeypatch, engine, 2.0)
 
     warnings = [r for r in caplog.records if r.levelname == "WARNING"]
@@ -522,7 +523,7 @@ def test_all_silent_started_streams_still_warn_zero_frames(tmp_path, monkeypatch
 
 
 def test_pad_track_to_skips_track_without_real_audio(tmp_path) -> None:
-    from sales_copilot.audio.recorder import AudioRecorder
+    from oncue.audio.recorder import AudioRecorder
 
     recorder = AudioRecorder("s", tmp_path)
     assert recorder.pad_track_to("self", 1000.0) == 0
@@ -551,7 +552,7 @@ def test_failed_stream_is_logged_and_other_track_records(tmp_path, caplog) -> No
         out_dir=tmp_path,
         streams={"prospect": FakeStream(_chunks(4)), "self": FakeStream([], fail_start=True)},
     )
-    with caplog.at_level("ERROR", logger="sales_copilot.audio.recorder_engine"):
+    with caplog.at_level("ERROR", logger="oncue.audio.recorder_engine"):
         engine.start(run_loop=False)
     errors = [r for r in caplog.records if r.levelname == "ERROR"]
     assert len(errors) == 1
@@ -577,7 +578,7 @@ def test_late_stream_is_retried_and_padded_to_equal_length(tmp_path, monkeypatch
     t0 = engine._start_monotonic
     engine.pump(t0 + 1.0)  # before the first retry is due
     assert flaky.start_calls == 1
-    with caplog.at_level("INFO", logger="sales_copilot.audio.recorder_engine"):
+    with caplog.at_level("INFO", logger="oncue.audio.recorder_engine"):
         engine.pump(t0 + 6.0)
         engine.pump(t0 + 6.1)
     assert flaky.start_calls == 2
@@ -620,24 +621,57 @@ def test_never_started_stream_is_written_to_metadata(tmp_path, monkeypatch) -> N
 
 
 def test_record_server_snapshot_includes_error(tmp_path) -> None:
-    import importlib.util
-    from pathlib import Path
-
-    spec = importlib.util.spec_from_file_location(
-        "record_server_under_test", Path(__file__).resolve().parent.parent / "scripts" / "record_server.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    from oncue.server.recording import snapshot_dict
 
     engine = RecorderEngine(
         out_dir=tmp_path,
         streams={"prospect": FakeStream([]), "self": FakeStream([], fail_start=True)},
     )
     engine.start(run_loop=False)
-    payload = module._snapshot_dict(engine.snapshot())
+    payload = snapshot_dict(engine.snapshot())
     engine.stop()
 
     by = {s["label"]: s for s in payload["streams"]}
     assert by["self"]["started"] is False
     assert by["self"]["error"] == "RuntimeError: no device"
     assert by["prospect"]["error"] is None
+
+
+class _RealTimeStream:
+    """Delivers one 20 ms block per 20 ms of wall clock until ``stop`` begins."""
+
+    def __init__(self, stop_takes_s: float = 0.0) -> None:
+        self._stop_takes_s = stop_takes_s
+        self._began = 0.0
+        self._delivered = 0
+        self.stop_began: float | None = None
+
+    def start(self) -> None:
+        self._began = time.monotonic()
+
+    def stop(self) -> None:
+        self.stop_began = time.monotonic()
+        time.sleep(self._stop_takes_s)
+
+    def read(self) -> np.ndarray | None:
+        until = time.monotonic() if self.stop_began is None else self.stop_began
+        if self._delivered >= int((until - self._began) / 0.02):
+            return None
+        self._delivered += 1
+        return np.full(320, 0.5, dtype=np.float32)
+
+
+def test_stop_ends_the_microphone_before_a_slow_system_tap(tmp_path) -> None:
+    tap = _RealTimeStream(stop_takes_s=1.0)
+    mic = _RealTimeStream()
+    engine = RecorderEngine(out_dir=tmp_path, streams={"prospect": tap, "self": mic})
+
+    started = time.monotonic()
+    directory = engine.start()
+    time.sleep(0.5)
+    stop_called = time.monotonic()
+    engine.stop()
+
+    assert mic.stop_began is not None
+    assert mic.stop_began - stop_called < 0.2
+    assert _wav_frames(directory / "self.wav") / 16000 <= stop_called - started + 0.2

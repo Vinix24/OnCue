@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sales_copilot.core import i18n
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector import __main__ as detector_main
-from sales_copilot.modules.detector import router as router_module
-from sales_copilot.modules.detector.router import PainPointRouter
+from oncue.core import i18n
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector import __main__ as detector_main
+from oncue.modules.detector import router as router_module
+from oncue.modules.detector.router import PainPointRouter
 
 CATALOGS = Path(__file__).resolve().parents[1] / "config" / "i18n"
 
@@ -127,7 +127,7 @@ def test_status_keys_have_parity_and_sit_in_the_coaching_section() -> None:
 
 
 def test_transcriber_no_longer_hardcodes_the_dutch_status() -> None:
-    source = (Path(__file__).resolve().parents[1] / "src/sales_copilot/modules/transcriber/__main__.py").read_text(
+    source = (Path(__file__).resolve().parents[1] / "src/oncue/modules/transcriber/__main__.py").read_text(
         encoding="utf-8"
     )
     assert "opwarmen" not in source

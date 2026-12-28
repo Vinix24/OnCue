@@ -2,7 +2,7 @@
 """CI acceptance check: ensure the dev/test key is not trusted in release builds.
 
 This script simulates a release artifact by running Python in a temporary copy
-of ``src/`` with the dev-only module ``sales_copilot.auth._dev_keys`` removed.
+of ``src/`` with the dev-only module ``oncue.auth._dev_keys`` removed.
 It proves three security properties:
 
 1. ``_dev_keys`` cannot be imported from the release artifact.
@@ -31,10 +31,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 
-# Ensure this script can import sales_copilot from the current checkout.
+# Ensure this script can import oncue from the current checkout.
 sys.path.insert(0, str(SRC))
 
-from sales_copilot.auth.license_format import (  # noqa: E402
+from oncue.auth.license_format import (  # noqa: E402
     BASE32_GROUP_SIZE,
     SCP_PREFIX,
     SCP_VERSION,
@@ -43,7 +43,7 @@ from sales_copilot.auth.license_format import (  # noqa: E402
 
 def _release_src_tree() -> Path:
     """Return a temp copy of ``src/`` with ``_dev_keys.py`` excluded."""
-    tmp = Path(tempfile.mkdtemp(prefix="sales_copilot_release_"))
+    tmp = Path(tempfile.mkdtemp(prefix="oncue_release_"))
     release_src = tmp / "src"
     shutil.copytree(
         SRC,
@@ -51,7 +51,7 @@ def _release_src_tree() -> Path:
         ignore=shutil.ignore_patterns("_dev_keys.py", "*.pyc", "__pycache__"),
     )
     # Belt-and-suspenders: ensure the excluded file really is gone.
-    excluded = release_src / "sales_copilot" / "auth" / "_dev_keys.py"
+    excluded = release_src / "oncue" / "auth" / "_dev_keys.py"
     if excluded.exists():
         excluded.unlink()
     return release_src
@@ -81,7 +81,7 @@ def _check_dev_module_absent(release_src: Path) -> int:
     code = """
 import sys
 try:
-    import sales_copilot.auth._dev_keys
+    import oncue.auth._dev_keys
 except ImportError:
     print("PASS: _dev_keys is absent from release artifact")
     sys.exit(0)
@@ -95,7 +95,7 @@ def _check_untrusted_key_rejected(release_src: Path, untrusted_key: str) -> int:
     code = """
 import os
 import sys
-from sales_copilot.auth.license_verifier import decode_and_verify
+from oncue.auth.license_verifier import decode_and_verify
 if decode_and_verify(os.environ['UNTRUSTED_KEY']) is None:
     print("PASS: untrusted-pubkey key rejected even with SCP_DEV_BUILD=1")
     sys.exit(0)
@@ -111,9 +111,9 @@ def _check_prod_key_accepted(release_src: Path, prod_key: str, prod_pubkey_hex: 
     code = """
 import os
 import sys
-from sales_copilot.auth import _embedded_keys
+from oncue.auth import _embedded_keys
 _embedded_keys._PROD_PUBKEY_HEX = os.environ['PROD_PUBKEY_HEX']
-from sales_copilot.auth.license_verifier import decode_and_verify
+from oncue.auth.license_verifier import decode_and_verify
 lk = decode_and_verify(os.environ['PROD_KEY'])
 if lk is not None and lk.tier == 'pro':
     print("PASS: production-signed key verifies")

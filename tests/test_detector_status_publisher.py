@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.detector import __main__ as detector_main
-from sales_copilot.modules.detector.status_publisher import (
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.detector import __main__ as detector_main
+from oncue.modules.detector.status_publisher import (
     DETECTOR_STATUS_CHANNEL,
     DetectorStatusPublisher,
 )

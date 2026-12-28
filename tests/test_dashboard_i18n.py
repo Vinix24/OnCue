@@ -1,5 +1,5 @@
 """Tests for the dashboard i18n mechanism and static string coverage (PR1 +
-PR2 + PR3 of 4 -- see claudedocs/2026-07-24-dashboard-i18n-design.md).
+PR2 + PR3 of 4).
 
 PR1 verified the mechanism: every data-i18n / data-i18n-attr key referenced
 in dashboard/index.html must resolve in the nl catalog (the default +
@@ -21,6 +21,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from oncue.server.layer_policy import LIVE_COACH_NOT_INSTALLED
+from oncue.server.start_call import SETTINGS_LOCKED
+
 _DASHBOARD_ROOT = Path(__file__).parent.parent / "dashboard"
 _INDEX_HTML = _DASHBOARD_ROOT / "index.html"
 _LIBRARY_HTML = _DASHBOARD_ROOT / "library.html"
@@ -30,9 +33,7 @@ _EN_CATALOG = _DASHBOARD_ROOT / "i18n" / "en.json"
 
 _DATA_I18N_RE = re.compile(r'data-i18n="([^"]+)"')
 _DATA_I18N_ATTR_RE = re.compile(r'data-i18n-attr="([^"]+)"')
-_JS_T_CALL_RE = re.compile(
-    r"(?:window\.SalesCopilotI18n\.t|window\.t|(?<![\w.])t)\(\s*[\"\'](?P<key>[a-zA-Z0-9_.]+)[\"\']"
-)
+_JS_T_CALL_RE = re.compile(r"(?:window\.OnCueI18n\.t|window\.t|(?<![\w.])t)\(\s*[\"\'](?P<key>[a-zA-Z0-9_.]+)[\"\']")
 _LIBRARY_TR_CALL_RE = re.compile(r'\btr\(\s*["\'](?P<key>[a-zA-Z0-9_.]+)["\']')
 
 
@@ -69,7 +70,7 @@ def _html_i18n_keys() -> set[str]:
 def _js_i18n_keys() -> set[str]:
     """Collect every dotted key referenced via a t()-style call literal
     across dashboard/js/*.js (t("key"), window.t("key"),
-    window.SalesCopilotI18n.t("key")). Keys resolved indirectly through a
+    window.OnCueI18n.t("key")). Keys resolved indirectly through a
     lookup object (e.g. script-tracking.js's STATUS_LABEL_KEYS) are not
     literal call sites and are intentionally out of scope for this scan."""
     keys: set[str] = set()
@@ -105,21 +106,22 @@ def test_html_data_i18n_keys_resolve_in_nl_catalog(nl_catalog: dict) -> None:
     assert not missing, f"data-i18n keys missing from nl.json (default catalog): {sorted(missing)}"
 
 
-def test_en_catalog_keys_are_subset_of_nl(nl_catalog: dict, en_catalog: dict) -> None:
-    nl_keys = _flatten(nl_catalog)
-    en_keys = _flatten(en_catalog)
-    extra = en_keys - nl_keys
-    assert not extra, f"en.json has keys not present in nl.json (default): {sorted(extra)}"
-
-
-def test_nl_catalog_keys_are_subset_of_en(nl_catalog: dict, en_catalog: dict) -> None:
-    """Full nl/en key parity (PR3 scope): guard the reverse direction too --
-    a key added to nl.json without its en.json counterpart would otherwise
-    only be caught by test_en_catalog_keys_are_subset_of_nl's complement."""
-    nl_keys = _flatten(nl_catalog)
-    en_keys = _flatten(en_catalog)
-    missing = nl_keys - en_keys
-    assert not missing, f"nl.json has keys not present in en.json: {sorted(missing)}"
+@pytest.mark.parametrize("path", sorted(_EN_CATALOG.parent.glob("*.json")), ids=lambda path: path.stem)
+def test_catalog_keys_and_placeholders_match_english(path: Path, en_catalog: dict) -> None:
+    catalog = json.loads(path.read_text(encoding="utf-8"))
+    assert "meta" not in en_catalog
+    if path.stem != "en":
+        catalog.pop("meta", None)
+    assert _flatten(catalog) == _flatten(en_catalog)
+    assert list(catalog) == list(en_catalog)
+    for section, messages in en_catalog.items():
+        assert list(catalog[section]) == list(messages), section
+        for key, text in messages.items():
+            translated = catalog[section][key]
+            assert isinstance(translated, str) and translated.strip(), f"{section}.{key}"
+            assert Counter(re.findall(r"\{[^{}]*\}", translated)) == Counter(re.findall(r"\{[^{}]*\}", text)), (
+                f"{section}.{key}"
+            )
 
 
 def test_js_t_call_keys_resolve_in_nl_catalog(nl_catalog: dict) -> None:
@@ -201,8 +203,8 @@ def test_index_html_no_longer_has_bare_untranslated_static_strings() -> None:
     string per converted region."""
     html = _INDEX_HTML.read_text(encoding="utf-8")
     spot_checks = [
-        ("license.get_free_key", 'data-i18n="license.get_free_key">Krijg gratis key<'),
-        ("license.modal_title", 'data-i18n="license.modal_title">Gratis bonus + license-key<'),
+        ("license.get_free_key", 'data-i18n="license.get_free_key">Blijf op de hoogte<'),
+        ("license.modal_title", 'data-i18n="license.modal_title">Blijf op de hoogte<'),
         ("degrade.upgrade_cta", 'data-i18n="degrade.upgrade_cta"'),
         ("pro_upgrade.modal_title", 'data-i18n="pro_upgrade.modal_title">Sales Pro feature<'),
         ("setup.screen_mode_title", 'data-i18n="setup.screen_mode_title">Screen mode<'),
@@ -233,7 +235,7 @@ def test_backend_api_config_exposes_default_language(monkeypatch: pytest.MonkeyP
     must resolve to the English default (Dutch is a setting, LANGUAGE=nl)."""
     monkeypatch.delenv("LANGUAGE", raising=False)
 
-    from sales_copilot.websocket import hub
+    from oncue.websocket import hub
 
     client = TestClient(hub.app)
     response = client.get("/api/config")
@@ -245,7 +247,7 @@ def test_backend_api_config_exposes_default_language(monkeypatch: pytest.MonkeyP
 def test_backend_api_config_language_follows_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LANGUAGE", "en")
 
-    from sales_copilot.websocket import hub
+    from oncue.websocket import hub
 
     client = TestClient(hub.app)
     response = client.get("/api/config")
@@ -258,7 +260,7 @@ def test_backend_api_config_language_follows_env_nl(monkeypatch: pytest.MonkeyPa
     """nl stays a first-class toggle end-to-end through /api/config."""
     monkeypatch.setenv("LANGUAGE", "nl")
 
-    from sales_copilot.websocket import hub
+    from oncue.websocket import hub
 
     client = TestClient(hub.app)
     response = client.get("/api/config")
@@ -272,3 +274,53 @@ def test_js_i18n_default_language_is_en() -> None:
     English default -- a missing key or catalog falls back to English."""
     js = (_JS_ROOT / "i18n.js").read_text(encoding="utf-8")
     assert 'const DEFAULT_LANGUAGE = "en";' in js
+
+
+def test_every_coach_refusal_code_has_a_text_in_all_languages() -> None:
+    root = Path(__file__).resolve().parents[1]
+    source = "".join(path.read_text(encoding="utf-8") for path in (root / "src" / "oncue" / "server").rglob("*.py"))
+    codes = set(re.findall(r"""(?:Refused\(|_refused\(|AttachResult\(False,)\s*["']([a-z0-9_]+)["']""", source))
+    codes.add(LIVE_COACH_NOT_INSTALLED)
+    codes.discard(SETTINGS_LOCKED)  # setup.js has its own text for this one
+    assert {"no_audio", "already_on", "privacy_ceiling"} <= codes
+    for language in ("en", "nl", "de", "fr", "es"):
+        catalog = json.loads((root / "dashboard" / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        missing = sorted(code for code in codes | {"failed"} if not catalog["coach_reason"].get(code))
+        assert not missing, f"{language}: coach_reason lacks {missing}"
+
+
+# Words that Dutch uses as they are, names, and texts made of placeholders only.
+_SAME_AS_ENGLISH = {
+    "common.live_badge",
+    "header.phase_auto_indicator",
+    "insights.source_mcp",
+    "insights.upgrade_button",
+    "painpoints.case_match_label",
+    "pro_upgrade.badge_label",
+    "report.key_moment_fallback_label",
+    "report.term_corrections_segment",
+    "report.transcript_title",
+    "scripttracking.upgrade_button",
+    "sentiment.warm",
+    "setup.modules_title",
+    "setup.preset_coach",
+    "setup.preset_recruitment",
+    "talktime.prospect_label",
+    "talktime.tap_indicator_aria",
+    "transcript.title",
+}
+
+
+def _leaves(catalog: dict, prefix: str = "") -> dict[str, str]:
+    leaves: dict[str, str] = {}
+    for name, value in catalog.items():
+        path = f"{prefix}.{name}" if prefix else name
+        leaves.update(_leaves(value, path) if isinstance(value, dict) else {path: value})
+    return leaves
+
+
+def test_dutch_texts_are_not_left_in_english(nl_catalog: dict, en_catalog: dict) -> None:
+    nl, en = _leaves(nl_catalog), _leaves(en_catalog)
+    assert {key for key, text in nl.items() if text == en[key]} == _SAME_AS_ENGLISH
+    for key, text in nl.items():
+        assert sorted(re.findall(r"\{\w+\}", text)) == sorted(re.findall(r"\{\w+\}", en[key])), key

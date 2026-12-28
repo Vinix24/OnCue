@@ -63,3 +63,15 @@ Calls also run in the browser. The current detection (ADR-003 point 7) treats th
 - The order is: D2 (measurement on a real Mac, including a browser call and a browser open without a call), then D4, then the one server, then D8 (acceptance on a real Mac), then D9 (on by default and docs).
 - A login item for the one server is needed. Today only the copilot has one.
 - `docs/TTD.md` and the start flow change when the one server lands, not with this ADR.
+
+## Implementation status (2026-12-08)
+
+This section records what is merged; the decision above is unchanged.
+
+**Built**
+- Point 4 (one server): `python -m oncue` starts one FastAPI app on `WS_HUB_PORT` (default 8760) for the notetaker, the first-start wizard and Live coach (ADR-010; `src/oncue/server/app.py`). The separate notetaker server and port 8780 are gone.
+- Point 6 (supersession): ADR-004 points 7 and 8 are superseded and their code removed, with the one startup check of ADR-010 decision 6 (`src/oncue/server/legacy_guard.py`) as the named exception. ADR-004 carries the details.
+- Point 5: ADR-004 points 1 to 6 and 9 stay; the prompt and its messages run on the one server.
+- Login startup is an explicit setting, not an assumption. The source install can register the server as a login item, and the installed Mac app registers itself through the native "Open OnCue at login" switch in Settings (ADR-011 point 6). The autostart question itself is ADR-007.
+
+**Not yet shown.** The acceptance run on a real Mac for the one server, and for the autostart of point 3 in a browser call and in an app, has not run. It is pending.

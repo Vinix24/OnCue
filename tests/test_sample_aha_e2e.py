@@ -14,22 +14,18 @@ from pathlib import Path
 import pytest
 import requests
 
-from sales_copilot.core.config import DetectorConfig, SlidesConfig
-from sales_copilot.modules.detector.__main__ import main as detector_main
-from sales_copilot.websocket import hub, hub_core
-from sales_copilot.websocket.hub_auth import get_hub_token
+from oncue.core.config import DetectorConfig, SlidesConfig
+from oncue.modules.detector.__main__ import main as detector_main
+from oncue.websocket import hub, hub_core
+from oncue.websocket.hub_auth import get_hub_token
 from tests.conftest_replay import WebSocketEventCollector
 
 # (call language, sample file, expected pain point category, expected objection category).
 # An English call loads config/presets/sales_en.yaml, whose objection routes come from
 # config/objections_en.yaml, so its price objection is `price`, not the Dutch `prijs`.
 SAMPLES = [
-    pytest.param(
-        "nl", Path("data/samples/sample-aha.json"), "offerteproces", "prijs", id="nl"
-    ),
-    pytest.param(
-        "en", Path("data/samples/sample-aha_en.json"), "quote_process", "price", id="en"
-    ),
+    pytest.param("nl", Path("data/samples/sample-aha.json"), "offerteproces", "prijs", id="nl"),
+    pytest.param("en", Path("data/samples/sample-aha_en.json"), "quote_process", "price", id="en"),
 ]
 
 
@@ -53,10 +49,11 @@ async def test_sample_aha_pipeline_produces_pain_point_and_objection(
     monkeypatch.setenv("WS_HUB_PORT", str(port))
     monkeypatch.setenv("LLM_PROVIDER", "none")
     monkeypatch.setenv("SHUTDOWN_TOKEN", "test-sample-aha")
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", "")
+    monkeypatch.setenv("ONCUE_LICENSE", "")
 
     assert sample_path.exists(), f"Curated sample missing: {sample_path}"
     monkeypatch.setenv("CALL_LANGUAGE", call_language)
+    monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
     monkeypatch.delenv("SAMPLE_AHA_PATH", raising=False)
 
     token = get_hub_token()
@@ -95,9 +92,7 @@ async def test_sample_aha_pipeline_produces_pain_point_and_objection(
         if len(hub._subscribers.get("transcript", set())) > 0:
             break
         await asyncio.sleep(0.05)
-    assert len(hub._subscribers.get("transcript", set())) > 0, (
-        "Detector did not subscribe to /ws/transcript"
-    )
+    assert len(hub._subscribers.get("transcript", set())) > 0, "Detector did not subscribe to /ws/transcript"
 
     start_s = time.monotonic()
     response = requests.post(
@@ -106,9 +101,7 @@ async def test_sample_aha_pipeline_produces_pain_point_and_objection(
         json={"speed": 3.0},
         timeout=5.0,
     )
-    assert response.status_code == 200, (
-        f"sample-aha/start failed: {response.status_code} {response.text}"
-    )
+    assert response.status_code == 200, f"sample-aha/start failed: {response.status_code} {response.text}"
 
     async def _wait_for_hub_state(expected: str, timeout_s: float) -> bool:
         deadline = time.monotonic() + timeout_s
@@ -132,9 +125,7 @@ async def test_sample_aha_pipeline_produces_pain_point_and_objection(
     await detector_task
     await collector.stop_all()
 
-    assert elapsed_s < 30.0, (
-        f"Sample-aha replay exceeded 30 s budget: {elapsed_s:.1f}s"
-    )
+    assert elapsed_s < 30.0, f"Sample-aha replay exceeded 30 s budget: {elapsed_s:.1f}s"
 
     report = collector.report()
     assert report["transcripts"] >= 1, f"Expected transcripts, got: {report}"
@@ -155,9 +146,7 @@ async def test_sample_aha_pipeline_produces_pain_point_and_objection(
 
     pain_categories = {p.get("category") for p in collector.pain_points}
     objection_categories = {o.get("category") for o in collector.objections}
-    assert pain_category in pain_categories, (
-        f"Expected {pain_category} pain point, got: {collector.pain_points}"
-    )
+    assert pain_category in pain_categories, f"Expected {pain_category} pain point, got: {collector.pain_points}"
     assert objection_category in objection_categories, (
         f"Expected {objection_category} objection, got: {collector.objections}"
     )

@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from sales_copilot.core.config import DetectorConfig, load_env
+from oncue.core.config import DetectorConfig, load_env
 from tests import conftest
 from tests.conftest import _embedding_model_cached, _hf_offline_when_cached
 
@@ -37,13 +37,13 @@ def test_load_env_still_reads_an_explicit_path_outside_the_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     env_file = tmp_path / "custom.env"
-    env_file.write_text("SALES_COPILOT_HERMETIC_PROBE=loaded\n")
-    monkeypatch.delenv("SALES_COPILOT_HERMETIC_PROBE", raising=False)
+    env_file.write_text("ONCUE_HERMETIC_PROBE=loaded\n")
+    monkeypatch.delenv("ONCUE_HERMETIC_PROBE", raising=False)
     try:
         assert load_env(env_file) is True
-        assert os.environ["SALES_COPILOT_HERMETIC_PROBE"] == "loaded"
+        assert os.environ["ONCUE_HERMETIC_PROBE"] == "loaded"
     finally:
-        os.environ.pop("SALES_COPILOT_HERMETIC_PROBE", None)
+        os.environ.pop("ONCUE_HERMETIC_PROBE", None)
 
 
 def test_provider_and_key_variables_are_stripped_from_each_test() -> None:
@@ -82,7 +82,7 @@ def test_provider_variable_from_the_shell_does_not_reach_the_test(monkeypatch: p
 @pytest.mark.skipif(not _embedding_model_cached(), reason="embedding model not in the local Hugging Face cache")
 def test_embedding_model_loads_without_a_huggingface_request(monkeypatch: pytest.MonkeyPatch) -> None:
     """With a filled cache, loading the router's encoder makes zero requests to huggingface.co."""
-    from sales_copilot.modules.detector.router import PainPointRouter
+    from oncue.modules.detector.router import PainPointRouter
 
     assert os.environ.get("HF_HUB_OFFLINE") == "1"
 
@@ -94,7 +94,7 @@ def test_embedding_model_loads_without_a_huggingface_request(monkeypatch: pytest
         return original_send(self, request, **kwargs)
 
     monkeypatch.setattr(httpx.Client, "send", _send)
-    router = PainPointRouter(DetectorConfig.from_env())
+    router = PainPointRouter(DetectorConfig.from_env(), language="nl")
     router.classify("we zitten uren aan offertes")
 
     assert [host for host in hosts if "huggingface" in host or host.endswith("hf.co")] == []

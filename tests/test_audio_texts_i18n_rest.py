@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sales_copilot.core import i18n
+from oncue.core import i18n
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = REPO_ROOT / "config" / "i18n"
-AUDIO_SRC = REPO_ROOT / "src" / "sales_copilot" / "audio"
+AUDIO_SRC = REPO_ROOT / "src" / "oncue" / "audio"
 
 NEW_KEYS = {
     "detail_inputstream_open_failed": {},
@@ -118,6 +118,6 @@ def test_bar_does_not_render_before_the_catalog_is_ready() -> None:
     # No bare render() statement at script top level (4-space indent) outside functions/handlers.
     assert not re.search(r"^ {4}render\(\);\s*$", script, re.MULTILINE)
     # The catalog promise resolves (or fails) into the first render, and render() guards on it.
-    assert re.search(r"SalesCopilotI18n\.ready\.catch\(\(\) => \{\}\)\.then\(", script)
+    assert re.search(r"OnCueI18n\.ready\.catch\(\(\) => \{\}\)\.then\(", script)
     render_body = script.split("function render() {")[1]
     assert render_body.lstrip().startswith("if (!i18nReady) return;")

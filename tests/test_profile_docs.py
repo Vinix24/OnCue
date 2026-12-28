@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sales_copilot.core import profile_docs
+from oncue.core import profile_docs
 
 
 def test_write_and_read_profile_roundtrip(tmp_path: Path) -> None:

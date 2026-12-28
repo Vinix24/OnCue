@@ -27,9 +27,9 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from sales_copilot.core import context_docs
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core.config import (
+from oncue.core import context_docs
+from oncue.core import llm_client as llm_client_mod
+from oncue.core.config import (
     CallConfig,
     DetectorConfig,
     InsightConfig,
@@ -37,7 +37,7 @@ from sales_copilot.core.config import (
     WebSocketConfig,
     build_module_configs,
 )
-from sales_copilot.core.llm_routing import (
+from oncue.core.llm_routing import (
     TASK_DEFAULT_TIMEOUT_MS,
     TASKS,
     TaskModelMissingError,
@@ -46,15 +46,15 @@ from sales_copilot.core.llm_routing import (
     resolve_llm,
     task_env_keys,
 )
-from sales_copilot.core.outbound_policy import sanitize_for_outbound, tier_of
-from sales_copilot.core.privacy_gate import PrivacyGateError, privacy_allows, validate_privacy
-from sales_copilot.modules.copilot import slide_generator as slide_generator_mod
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.copilot.slide_generator import SlideGenerator
-from sales_copilot.modules.detector.llm_confirm import LLMConfirmClient
-from sales_copilot.modules.detector.suggestions import SuggestionLLMClient
-from sales_copilot.modules.detector.summary import SummaryLLMClient
-from sales_copilot.websocket import hub_core
+from oncue.core.outbound_policy import sanitize_for_outbound, tier_of
+from oncue.core.privacy_gate import PrivacyGateError, privacy_allows, validate_privacy
+from oncue.modules.copilot import slide_generator as slide_generator_mod
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.copilot.slide_generator import SlideGenerator
+from oncue.modules.detector.llm_confirm import LLMConfirmClient
+from oncue.modules.detector.suggestions import SuggestionLLMClient
+from oncue.modules.detector.summary import SummaryLLMClient
+from oncue.websocket import hub_core
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -800,14 +800,14 @@ def test_active_tasks_follow_the_module_switches() -> None:
 # ---------------------------------------------------------------------------
 
 #: The only place production code may construct an LLMClient.
-_RESOLVER = "src/sales_copilot/core/llm_routing.py"
+_RESOLVER = "src/oncue/core/llm_routing.py"
 
 #: Eval and tooling that pick their provider per run on purpose and never carry a
 #: conversation's privacy ceiling. Adding a path here is a reviewed decision.
 _EVAL_TOOLING_ALLOWLIST = frozenset(
     {
-        "src/sales_copilot/modules/detector/card_selection_eval.py",
-        "src/sales_copilot/modules/detector/summarization_eval.py",
+        "src/oncue/modules/detector/card_selection_eval.py",
+        "src/oncue/modules/detector/summarization_eval.py",
         "scripts/eval_suggestion.py",
         "scripts/label_and_summarize.py",
         "scripts/spark_benchmark.py",
@@ -847,10 +847,10 @@ def test_allowlist_entries_exist_and_still_need_it() -> None:
 
 
 def test_tree_guard_catches_a_new_place(tmp_path: Path) -> None:
-    module = tmp_path / "src" / "sales_copilot" / "modules" / "new_feature.py"
+    module = tmp_path / "src" / "oncue" / "modules" / "new_feature.py"
     module.parent.mkdir(parents=True)
     module.write_text(
-        "from sales_copilot.core.llm_client import LLMClient\n"
+        "from oncue.core.llm_client import LLMClient\n"
         "client = LLMClient('openrouter', timeout_ms=1)\n",
         encoding="utf-8",
     )
@@ -858,7 +858,7 @@ def test_tree_guard_catches_a_new_place(tmp_path: Path) -> None:
     subclass_site = tmp_path / "scripts" / "fine.py"
     subclass_site.write_text("x = SummaryLLMClient(config)\n", encoding="utf-8")
 
-    assert _unrouted_llm_clients(tmp_path) == ["src/sales_copilot/modules/new_feature.py:2"]
+    assert _unrouted_llm_clients(tmp_path) == ["src/oncue/modules/new_feature.py:2"]
 
 
 # ---------------------------------------------------------------------------
@@ -868,7 +868,7 @@ def test_tree_guard_catches_a_new_place(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_health_check_covers_each_distinct_task_provider_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    from sales_copilot import __main__ as app_main
+    from oncue import __main__ as app_main
 
     checked: list[tuple[str, str]] = []
 
@@ -892,7 +892,7 @@ async def test_health_check_covers_each_distinct_task_provider_once(monkeypatch:
 
 @pytest.mark.asyncio
 async def test_health_check_publishes_a_refused_task(monkeypatch: pytest.MonkeyPatch) -> None:
-    from sales_copilot import __main__ as app_main
+    from oncue import __main__ as app_main
 
     warnings: list[tuple[str, str]] = []
 
@@ -978,8 +978,8 @@ async def test_summary_sends_its_own_model_to_the_sdk(
 async def test_insight_sends_its_own_model_to_the_sdk(model_sdk: _ModelRecorder) -> None:
     # The deep-insight lane is private and stays out of the public export (scripts/
     # export_public.sh), so in an export tree this test skips instead of erroring.
-    pytest.importorskip("sales_copilot.modules.insight")
-    from sales_copilot.modules.insight.engine import InsightLLMClient
+    pytest.importorskip("oncue.modules.insight")
+    from oncue.modules.insight.engine import InsightLLMClient
 
     client = InsightLLMClient(_config(), InsightConfig(llm_model="insight-model"))
 

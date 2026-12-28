@@ -6,9 +6,9 @@ import hashlib
 
 from _dev_anchor import requires_dev_anchor
 
-from sales_copilot.auth import _embedded_keys
-from sales_copilot.auth import build_pubkey as build_pubkey_module
-from sales_copilot.auth.build_pubkey import (
+from oncue.auth import _embedded_keys
+from oncue.auth import build_pubkey as build_pubkey_module
+from oncue.auth.build_pubkey import (
     dev_pubkey_fingerprint,
     has_production_pubkey,
     trusted_pubkeys,
@@ -21,7 +21,7 @@ from sales_copilot.auth.build_pubkey import (
 pytestmark = requires_dev_anchor
 
 try:
-    from sales_copilot.auth import _dev_keys
+    from oncue.auth import _dev_keys
 except ImportError:  # OSS export: dev seed excluded from the public allowlist
     _dev_keys = None
 

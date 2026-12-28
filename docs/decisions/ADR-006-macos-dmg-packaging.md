@@ -27,7 +27,7 @@ The .dmg is a public artefact. OnCue is AGPL, so a binary must come with the cor
 
 3. **Entry point: the notetaker.**
    - The app opens the same start page as the rc.6 launcher, with "record and write out" as the default (ADR-004, ADR-005).
-   - It does not start `sales_copilot.__main__` directly.
+   - It does not start `oncue.__main__` directly.
 
 4. **Signing only on the operator's Mac, never in CI.**
    - The Developer ID key never leaves that Mac.
@@ -64,6 +64,8 @@ The .dmg is a public artefact. OnCue is AGPL, so a binary must come with the cor
     - When `OnCue.app` starts the notetaker it starts the bar with `--port <the notetaker's port>` (and `--hotkey` when `BAR_HOTKEY` is set), logs to `data/logs/launcher-bar.log` in Application Support, and stops it when the notetaker returns. A bar that is missing or fails to start is logged and the notetaker keeps running.
     - `scripts/sign_app.py` signs the bar as a bundle, inside-out before the outer app, with hardened runtime and no entitlements: it reads the port over localhost and needs no audio access. `sign_app.py app ... --dry-run` prints the signing order, bar included.
     - `scripts/smoke_app.sh` checks that the bar process starts within the timeout and is gone after the app stops (`SMOKE_REQUIRE_BAR=1` fails a bundle without a bar).
+    - The smoke also transcribes: it plants a finished-but-untranscribed session and a whisper.cpp model (`SMOKE_MODEL`, never downloaded) in its own `HOME` and waits for `transcript.md` with at least three words. The notarized 1.0.0 app started and served pages but was killed by Hardened Runtime when `numba` loaded on its first transcription; the transcription stage exists to catch exactly that.
+    - `scripts/build_dmg.sh` runs the smoke with `SMOKE_REQUIRE_BAR=1` after `codesign --verify --strict` and before the .dmg is made, so a failing app never becomes a .dmg and never waits through notarization. `ONCUE_SKIP_SMOKE=1` is the only skip and warns loudly. `SMOKE_TRANSCRIBE=0` turns the transcription stage off, `SMOKE_RECORD=1` records a real session on a Mac that already granted microphone and system-audio permission (the first such run shows the permission prompts). An ad-hoc build does not run under Hardened Runtime, so the crash this stage catches cannot appear there.
 
 ## Alternatives considered
 

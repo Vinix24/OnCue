@@ -24,21 +24,21 @@ from pathlib import Path
 import pytest
 import websockets
 
-from sales_copilot.audio.replay import ReplayAudioStream
-from sales_copilot.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.detector.__main__ import _dispatch_window_detection
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
-from sales_copilot.modules.detector.pipeline import DetectionPipeline
-from sales_copilot.modules.detector.router import PainPointRouter
-from sales_copilot.modules.detector.sliding_window import SlidingWindowBuffer, TranscriptChunk
-from sales_copilot.modules.detector.window_classifier import (
+from oncue.audio.replay import ReplayAudioStream
+from oncue.core.config import DetectorConfig, SlidesConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.detector.__main__ import _dispatch_window_detection
+from oncue.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.pipeline import DetectionPipeline
+from oncue.modules.detector.router import PainPointRouter
+from oncue.modules.detector.sliding_window import SlidingWindowBuffer, TranscriptChunk
+from oncue.modules.detector.window_classifier import (
     WindowAnalysis,
     WindowClassifier,
     WindowDetection,
 )
-from sales_copilot.modules.slides.case_db import Case, SQLiteCaseDB
-from sales_copilot.websocket import hub_core
+from oncue.modules.slides.case_db import Case, SQLiteCaseDB
+from oncue.websocket import hub_core
 from tests.conftest_replay import WebSocketEventCollector
 from tests.ws_helpers import ws_url
 

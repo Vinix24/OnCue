@@ -29,6 +29,9 @@ jobs:
     # setup step below keys off it: a manual `-f runner=self-hosted` on a repo whose
     # CI_RUNNER is not self-hosted runs the self-hosted setup only, never both.
     runs-on: ${{ inputs.runner || (vars.CI_RUNNER == 'self-hosted' && 'self-hosted' || 'macos-15') }}
+    # Protect the single self-hosted runner: normal runs take ~6 min; allow extra
+    # time for a cold venv build and the macos-15 fallback.
+    timeout-minutes: 45
     env:
       EFFECTIVE_RUNNER: ${{ inputs.runner || (vars.CI_RUNNER == 'self-hosted' && 'self-hosted' || 'macos-15') }}
     steps:
@@ -39,14 +42,13 @@ jobs:
         if: env.EFFECTIVE_RUNNER != 'self-hosted'
         with:
           python-version: '3.11'
-      # Self-hosted: de venv leeft buiten de werkmap en is gekeyd op de inhoud, zodat
-      # actions/checkout (clean: true) hem niet bij elke run wegvaagt en opnieuw bouwt.
-      # .venv in de werkmap is een symlink; git clean volgt geen symlinks naar mappen.
+      # Self-hosted: the venv lives outside the work tree, keyed on its contents;
+      # .venv is a symlink, so checkout (clean: true) does not rebuild it.
       - name: Prepare cached venv (self-hosted)
         if: env.EFFECTIVE_RUNNER == 'self-hosted'
         env:
-          # Homebrew verzet `python3` bij een upgrade (op 2026-11-05 naar 3.15) en de lock
-          # begrenst onder 3.15. Daarom een vaste, geversioneerde interpreter.
+          # Homebrew moves `python3` on upgrade and the lock caps below 3.15;
+          # hence a fixed, versioned interpreter.
           SELF_HOSTED_PYTHON: python3.13
           BASE_TOOLS: 'pip>=26.2 setuptools>=84.1.0'
           EXTRAS: 'full,dev'
@@ -55,20 +57,20 @@ jobs:
           ROOT="$HOME/actions-runner/_venvs"
           mkdir -p "$ROOT"
           if ! command -v "$SELF_HOSTED_PYTHON" >/dev/null 2>&1; then
-            echo "interpreter $SELF_HOSTED_PYTHON ontbreekt op de runner (brew install python@3.13)" >&2
+            echo "interpreter $SELF_HOSTED_PYTHON missing on the runner (brew install python@3.13)" >&2
             exit 1
           fi
           KEY=$( { cat pyproject.toml constraints.txt; "$SELF_HOSTED_PYTHON" --version; printf '%s\n%s\n' "$BASE_TOOLS" "$EXTRAS"; } | shasum -a 256 | cut -c1-16 )
           VENV="$ROOT/sales-copilot-$KEY"
           BUILDING="$ROOT/.building-sales-copilot-$KEY"
           if [ -d "$VENV" ]; then
-            echo "venv cache hit: $VENV (geen pip install van de afhankelijkheden)"
+            echo "venv cache hit: $VENV (no pip install of the dependencies)"
           else
-            echo "venv cache miss: $VENV wordt gebouwd"
-            # Een afgebroken bouw van een eerdere run laat alleen een .building-map achter.
+            echo "venv cache miss: building $VENV"
+            # An aborted build from an earlier run leaves only a .building directory behind.
             for stale in "$ROOT"/.building-sales-copilot-*; do
               if [ -d "$stale" ]; then
-                echo "ruim achtergebleven bouwmap op: $stale"
+                echo "removing leftover build directory: $stale"
                 rm -rf "$stale"
               fi
             done
@@ -76,25 +78,25 @@ jobs:
             read -r -a UPGRADE_SPECS <<< "$BASE_TOOLS"
             "$BUILDING/bin/python" -m pip install --upgrade "${UPGRADE_SPECS[@]}"
             "$BUILDING/bin/python" -m pip install -e ".[$EXTRAS]" -c constraints.txt
-            # Een venv is niet verplaatsbaar: herschrijf het bouwpad in bin/ (shebangs, activate).
+            # A venv is not relocatable: rewrite the build path in bin/ (shebangs, activate).
             grep -rlIF "$BUILDING" "$BUILDING/bin" | while IFS= read -r f; do
               sed -i '' "s|$BUILDING|$VENV|g" "$f"
             done
             mv "$BUILDING" "$VENV"
           fi
-          # Gebruik telt als mtime, ook van deze run.
+          # Use counts as mtime, including this run.
           touch "$VENV"
           if [ -e .venv ] && [ ! -L .venv ]; then
-            echo ".venv is geen symlink" >&2
+            echo ".venv is not a symlink" >&2
             exit 1
           fi
           ln -sfn "$VENV" .venv
           source .venv/bin/activate
           python -m pip install -e . --no-deps
-          # Bewaar de twee nieuwste (deze run is de nieuwste), verwijder de rest.
+          # Keep the two newest (this run is the newest), remove the rest.
           ls -1dt "$ROOT"/sales-copilot-* | tail -n +3 | while IFS= read -r old; do
             if [ "$old" != "$VENV" ] && [ -d "$old" ]; then
-              echo "ruim oude venv op: $old"
+              echo "removing old venv: $old"
               rm -rf "$old"
             fi
           done
@@ -117,9 +119,13 @@ jobs:
       - name: Tests (pytest)
         run: |
           source .venv/bin/activate
-          python -m pytest tests/ -v --tb=short -n "${PYTEST_WORKERS:-2}" --dist loadgroup
+          # One full run at a time on the self-hosted Mac: the same lock as ci.sh.
+          # On a GitHub-hosted runner there is no contention and this just runs.
+          python scripts/with_full_test_lock.py -- python -m pytest tests/ -v --tb=short -n "${PYTEST_WORKERS:-2}" --dist loadgroup
       - name: Swift tests (OnCue Bar)
         run: swift test --package-path native/oncue-bar
+      - name: Swift app build (OnCue Bar)
+        run: swift build --package-path native/oncue-bar --product OnCueBar
       - name: Pre-launch auth hardening acceptance
         run: |
           source .venv/bin/activate
@@ -129,25 +135,113 @@ jobs:
           source .venv/bin/activate
           python scripts/check_architecture_boundaries.py
 
-  # This job requires a Windows host; the only self-hosted runner is a Mac.
-  # It stays GitHub-hosted and keeps failing while billing is unresolved.
-  # To bring it back, register a Windows machine as a second runner with
-  # its own label, then this line can switch on that label.
-  windows-smoke:
-    runs-on: windows-latest
+  # The public export runs all four gates (content, ruff, the full suite on the export
+  # tree, manifest), which main CI never saw: two release builds failed on it. GATE 3
+  # takes ~17 min on the single self-hosted runner, so it runs on push to main and on a
+  # manual run, never on a pull request. The setup steps below are copied verbatim from
+  # the test job: a workflow cannot share steps between jobs without a composite action.
+  export:
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+    needs: test
+    runs-on: ${{ inputs.runner || (vars.CI_RUNNER == 'self-hosted' && 'self-hosted' || 'macos-15') }}
+    # GATE 3 ~17 min plus a cold venv build; protects the single self-hosted runner.
+    timeout-minutes: 60
+    env:
+      EFFECTIVE_RUNNER: ${{ inputs.runner || (vars.CI_RUNNER == 'self-hosted' && 'self-hosted' || 'macos-15') }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          submodules: recursive
+      # The public export ships this workflow but not the script; there the job ends green
+      # without running anything.
+      - name: Check that the export script exists
+        id: guard
+        run: |
+          if [ -f scripts/export_public.sh ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "scripts/export_public.sh is absent: nothing to export here"
+          fi
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: steps.guard.outputs.present == 'true' && env.EFFECTIVE_RUNNER != 'self-hosted'
         with:
           python-version: '3.11'
-      - name: Install dependencies (windows + dev extras only — no mlx-whisper/whisper.cpp)
+      # Self-hosted: the venv lives outside the work tree, keyed on its contents;
+      # .venv is a symlink, so checkout (clean: true) does not rebuild it.
+      - name: Prepare cached venv (self-hosted)
+        if: steps.guard.outputs.present == 'true' && env.EFFECTIVE_RUNNER == 'self-hosted'
+        env:
+          # Homebrew moves `python3` on upgrade and the lock caps below 3.15;
+          # hence a fixed, versioned interpreter.
+          SELF_HOSTED_PYTHON: python3.13
+          BASE_TOOLS: 'pip>=26.2 setuptools>=84.1.0'
+          EXTRAS: 'full,dev'
         run: |
+          set -euo pipefail
+          ROOT="$HOME/actions-runner/_venvs"
+          mkdir -p "$ROOT"
+          if ! command -v "$SELF_HOSTED_PYTHON" >/dev/null 2>&1; then
+            echo "interpreter $SELF_HOSTED_PYTHON missing on the runner (brew install python@3.13)" >&2
+            exit 1
+          fi
+          KEY=$( { cat pyproject.toml constraints.txt; "$SELF_HOSTED_PYTHON" --version; printf '%s\n%s\n' "$BASE_TOOLS" "$EXTRAS"; } | shasum -a 256 | cut -c1-16 )
+          VENV="$ROOT/sales-copilot-$KEY"
+          BUILDING="$ROOT/.building-sales-copilot-$KEY"
+          if [ -d "$VENV" ]; then
+            echo "venv cache hit: $VENV (no pip install of the dependencies)"
+          else
+            echo "venv cache miss: building $VENV"
+            # An aborted build from an earlier run leaves only a .building directory behind.
+            for stale in "$ROOT"/.building-sales-copilot-*; do
+              if [ -d "$stale" ]; then
+                echo "removing leftover build directory: $stale"
+                rm -rf "$stale"
+              fi
+            done
+            "$SELF_HOSTED_PYTHON" -m venv "$BUILDING"
+            read -r -a UPGRADE_SPECS <<< "$BASE_TOOLS"
+            "$BUILDING/bin/python" -m pip install --upgrade "${UPGRADE_SPECS[@]}"
+            "$BUILDING/bin/python" -m pip install -e ".[$EXTRAS]" -c constraints.txt
+            # A venv is not relocatable: rewrite the build path in bin/ (shebangs, activate).
+            grep -rlIF "$BUILDING" "$BUILDING/bin" | while IFS= read -r f; do
+              sed -i '' "s|$BUILDING|$VENV|g" "$f"
+            done
+            mv "$BUILDING" "$VENV"
+          fi
+          # Use counts as mtime, including this run.
+          touch "$VENV"
+          if [ -e .venv ] && [ ! -L .venv ]; then
+            echo ".venv is not a symlink" >&2
+            exit 1
+          fi
+          ln -sfn "$VENV" .venv
+          source .venv/bin/activate
+          python -m pip install -e . --no-deps
+          # Keep the two newest (this run is the newest), remove the rest.
+          ls -1dt "$ROOT"/sales-copilot-* | tail -n +3 | while IFS= read -r old; do
+            if [ "$old" != "$VENV" ] && [ -d "$old" ]; then
+              echo "removing old venv: $old"
+              rm -rf "$old"
+            fi
+          done
+          du -sh "$ROOT"
+      - name: Install dependencies
+        if: steps.guard.outputs.present == 'true' && env.EFFECTIVE_RUNNER != 'self-hosted'
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
           python -m pip install --upgrade "pip>=26.2" "setuptools>=84.1.0"
-          python -m pip install -e ".[windows,dev]" -c constraints.txt
-      - name: Import smoke
-        run: python -c "import sales_copilot.audio.wasapi; import sales_copilot.audio.capture"
-      # Mocked construct-only coverage: soundcard is monkeypatched, no real
-      # audio device. MicStream and real WASAPI-hardware behavior are NOT
-      # exercised here — real-hardware verification is a deferred open item.
-      - name: WASAPI loopback tests (mocked)
-        run: python -m pytest tests/test_wasapi_loopback.py -v
+          python -m pip install -e ".[full,dev]" -c constraints.txt
+      # GATE 1 needs gitleaks; the self-hosted runner has it, GitHub-hosted ones do not.
+      - name: Install gitleaks (GitHub-hosted)
+        if: steps.guard.outputs.present == 'true' && env.EFFECTIVE_RUNNER != 'self-hosted'
+        run: brew install gitleaks
+      - name: Public export (all four gates)
+        if: steps.guard.outputs.present == 'true'
+        run: |
+          source .venv/bin/activate
+          scripts/export_public.sh "$RUNNER_TEMP/oncue-public-export"
+      - name: Remove the export directory
+        if: always() && steps.guard.outputs.present == 'true'
+        run: rm -rf "$RUNNER_TEMP/oncue-public-export"

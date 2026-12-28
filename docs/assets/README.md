@@ -2,13 +2,23 @@
 
 This directory holds visual assets for the README and documentation.
 
+## Library pictures
+
+`scripts/library_screenshots.py` writes `library.png` (English) and `library-nl.png` (Dutch) here. It copies the tracked app code to a temporary folder, adds eight invented recordings and two folders, starts OnCue there on a free port with a temporary HOME, and takes a 960x680 picture at scale factor 2, light theme, with the installed Google Chrome. It does not read this checkout's `data/` or your OnCue data.
+
+```bash
+python3 scripts/library_screenshots.py --server-python .venv/bin/python
+```
+
+`python3` needs Playwright. Pass `--browser <path>` to use another Chromium. Before you commit the pictures: check for raw text keys, error banners, cut-off text, machine names and paths, keep each under about 500 KB, and check that the links in `README.md` (`library.png` below the introduction, `library-nl.png` in the Dutch part) still have matching alt text.
+
 ## demo/
 
 Rendered from the committed demo player at `demo/index.html` (light mode, English, fully scripted — no live backend needed) via Playwright (Chromium) + ffmpeg.
 
 | File | Description | Used in |
 |---|---|---|
-| `demo/demo-notetaker.gif` | Looping screen recording of the notetaker preset (English): the live transcript of both sides as "Me" and "Other", no detection and no talk-time coaching, then Stop & report, the post-call report view and the Markdown download that ends with the transcript. Palette-optimized, ~4.6 MB. | `README.md` Notetaker section |
+| `demo/demo-notetaker.gif` | Looping screen recording of the notetaker preset (English): the live transcript of both sides as "Me" and "Other", no detection and no talk-time coaching, then Stop & report, the post-call report view and the Markdown download that ends with the transcript. Palette-optimized, ~4.6 MB. | Not linked from the README (shows an older screen) |
 | `demo/demo-notetaker-nl.gif` | The same recording in Dutch ("Ik" and "Gesprekspartner"). Palette-optimized, ~4.5 MB. | Not linked from the README |
 | `demo/demo.gif` | Looping screen recording of the scripted discovery call in the live copilot: live transcript, pain points, the monologue coaching alert with the talk-time split, a price objection with counter-response, and a buying signal. Palette-optimized, ~4.5 MB. | `README.md` Demo section |
 | `demo/screenshot-dashboard.png` | Static screenshot with the monologue coaching alert and talk-time split visible. | `README.md` Demo section |

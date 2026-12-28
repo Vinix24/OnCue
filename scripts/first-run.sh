@@ -8,6 +8,9 @@ MODEL="large-v3-turbo"
 AUTO_YES=false
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# shellcheck source=scripts/retire_old_install.sh
+source "$ROOT_DIR/scripts/retire_old_install.sh"
+
 info()  { echo -e "\033[34m▸\033[0m $1"; }
 ok()    { echo -e "\033[32m✓\033[0m $1"; }
 warn()  { echo -e "\033[33m⚠\033[0m $1"; }
@@ -338,45 +341,25 @@ ask_launchd_agent() {
     read -r -p "Auto-start OnCue on login? (y/N) " answer
   fi
 
-  if [[ ! "$answer" =~ ^[Yy]$ ]]; then
+  if [[ ! "$answer" =~ ^([Yy]|[Yy][Ee][Ss])$ ]]; then
+    # --yes asks nothing, so an old login item (the earlier opt-in) still carries over.
+    # Any other answer (n, Enter, anything but y, Y or yes in any case) drops the old and the new item.
+    if [[ "$AUTO_YES" == "true" ]]; then
+      retire_old_install
+      if [[ ! -e "$HOME/Library/LaunchAgents/$NEW_LOGIN_LABEL.plist" ]]; then
+        ok "Skipped launchd autostart"
+      fi
+      return 0
+    fi
+    RETIRE_CARRY_OVER=0 retire_old_install
+    remove_login_item
     ok "Skipped launchd autostart"
     return 0
   fi
 
-  local plist="$HOME/Library/LaunchAgents/nl.vnx.sales-copilot.plist"
-  if [[ "$DRY_RUN" == "true" ]]; then
-    info "[dry-run] would write $plist"
-    return 0
-  fi
-
-  mkdir -p "$HOME/Library/LaunchAgents"
-  cat > "$plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>nl.vnx.sales-copilot</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>$ROOT_DIR/.venv/bin/python</string>
-    <string>-m</string>
-    <string>sales_copilot</string>
-  </array>
-  <key>WorkingDirectory</key>
-  <string>$ROOT_DIR</string>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>StandardOutPath</key>
-  <string>$ROOT_DIR/data/logs/runtime.log</string>
-  <key>StandardErrorPath</key>
-  <string>$ROOT_DIR/data/logs/runtime.log</string>
-</dict>
-</plist>
-EOF
-
-  launchctl unload "$plist" >/dev/null 2>&1 || true
-  launchctl load "$plist"
+  # The item is written once below; a carry-over here would load it twice.
+  RETIRE_CARRY_OVER=0 retire_old_install
+  write_login_item
   ok "Launch agent installed"
 }
 

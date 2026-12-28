@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import pytest
 
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.__main__ import (
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports import generator
+from oncue.modules.reports.__main__ import (
     _build_generator_session,
     _insights_from_session,
     _phase_events_from_transitions,
     _report_payload,
     _speech_events_from_transcript,
 )
-from sales_copilot.modules.reports.delivery import ReportDeliveryConfigError
-from sales_copilot.modules.reports.session import SessionData
+from oncue.modules.reports.delivery import ReportDeliveryConfigError
+from oncue.modules.reports.session import SessionData
 
 
 def _session_stub() -> SessionData:

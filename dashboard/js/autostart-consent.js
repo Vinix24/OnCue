@@ -17,7 +17,9 @@ const getConfigWsUrl = () => `${window.WS_BASE_URL || DEFAULT_WS_BASE_URL}/ws/co
 const promptEl = document.getElementById("autostart-consent-prompt");
 const processNameEl = document.getElementById("autostart-process-name");
 const confirmBtn = document.getElementById("autostart-confirm-btn");
+const assistBtn = document.getElementById("autostart-assist-btn");
 const declineBtn = document.getElementById("autostart-decline-btn");
+const questionEl = document.getElementById("autostart-question");
 const outcomeEl = document.getElementById("autostart-outcome");
 
 if (!promptEl) {
@@ -26,6 +28,14 @@ if (!promptEl) {
 
 let pendingProcess = null;
 let pendingPromptId = null;
+let offeredLayers = ["notes"];
+const NOTES_LAYER = "notes";
+const ASSIST_LAYER = "notes_plus_assist";
+const answerButtons = () => [confirmBtn, assistBtn, declineBtn].filter(Boolean);
+
+const notifyShell = (pending) => {
+  window.webkit?.messageHandlers?.oncueShell?.postMessage({ type: "consentState", pending });
+};
 
 const humanizeProcess = (process) => {
   if (!process) {
@@ -38,9 +48,24 @@ const humanizeProcess = (process) => {
   return process;
 };
 
-const showPrompt = (promptId, processName) => {
+const showPrompt = (promptId, processName, offered) => {
   pendingPromptId = promptId || null;
   pendingProcess = processName;
+  offeredLayers = Array.isArray(offered) && offered.length > 0 ? offered : ["notes"];
+  // One button per offered layer; through the data-i18n keys, so a later applyDataI18n keeps the text.
+  [
+    [confirmBtn, "autostart.layer_notes_button"],
+    [assistBtn, "autostart.layer_assist_button"],
+    [questionEl, "autostart.prompt_prefix_notes"],
+  ].forEach(([element, key]) => {
+    if (element) {
+      element.setAttribute("data-i18n", key);
+      element.textContent = window.t(key);
+    }
+  });
+  if (assistBtn) {
+    assistBtn.classList.toggle("hidden", !offeredLayers.includes(ASSIST_LAYER));
+  }
   if (processNameEl) {
     processNameEl.textContent = humanizeProcess(processName);
   }
@@ -49,25 +74,24 @@ const showPrompt = (promptId, processName) => {
     outcomeEl.classList.add("hidden");
     outcomeEl.textContent = "";
   }
-  if (confirmBtn) {
-    confirmBtn.disabled = false;
-  }
-  if (declineBtn) {
-    declineBtn.disabled = false;
-  }
+  answerButtons().forEach((button) => {
+    button.disabled = false;
+  });
+  notifyShell({ prompt_id: pendingPromptId, process: pendingProcess, offered_layers: offeredLayers });
 };
 
 const hidePrompt = () => {
   promptEl.classList.add("hidden");
   pendingProcess = null;
   pendingPromptId = null;
+  notifyShell(null);
 };
 
-const showOutcome = (key) => {
+const showOutcome = (key, reason) => {
   if (!outcomeEl) {
     return;
   }
-  outcomeEl.textContent = window.t(key);
+  outcomeEl.textContent = window.t(key).replace("{reason}", reason || "");
   outcomeEl.classList.remove("hidden");
   // Auto-dismiss the full prompt after a short read window, unless a newer
   // prompt has replaced the one this outcome belongs to.
@@ -79,7 +103,7 @@ const showOutcome = (key) => {
   }, 4000);
 };
 
-const postAutostart = async (endpoint, promptId) => {
+const postAutostart = async (endpoint, promptId, layer) => {
   await (window.copilotAuthReady || Promise.resolve());
   const headers = { "Content-Type": "application/json" };
   if (typeof window.copilotAuthHeaders === "function") {
@@ -88,39 +112,55 @@ const postAutostart = async (endpoint, promptId) => {
   const response = await fetch(endpoint, {
     method: "POST",
     headers,
-    body: JSON.stringify({ prompt_id: promptId }),
+    body: JSON.stringify(layer ? { prompt_id: promptId, layer } : { prompt_id: promptId }),
   });
   if (!response.ok) {
-    throw new Error(`${endpoint} POST failed: HTTP ${response.status}`);
+    const refusal = await response.json().catch(() => null);
+    const error = new Error(`${endpoint} POST failed: HTTP ${response.status}`);
+    error.detail = refusal && typeof refusal.detail === "string" ? refusal.detail : null;
+    throw error;
   }
   return response;
 };
 
-if (confirmBtn) {
-  confirmBtn.addEventListener("click", async () => {
-    if (confirmBtn.disabled) {
-      return;
-    }
-    confirmBtn.disabled = true;
-    if (declineBtn) {
-      declineBtn.disabled = true;
-    }
-    try {
-      await postAutostart("/api/autostart/confirm", pendingPromptId);
-      showOutcome("autostart.confirmed");
-    } catch (error) {
-      if (error.message.includes("409")) {
-        // The prompt expired or was already handled before the user clicked.
-        showOutcome("autostart.expired");
-      } else {
-        console.warn("autostart confirm failed:", error.message);
-        confirmBtn.disabled = false;
-        if (declineBtn) {
-          declineBtn.disabled = false;
-        }
-      }
-    }
+const answerYes = async (layer) => {
+  if (answerButtons().some((button) => button.disabled)) {
+    return;
+  }
+  answerButtons().forEach((button) => {
+    button.disabled = true;
   });
+  try {
+    // The assistant starts only on an explicit choice of an offered layer.
+    const response = await postAutostart("/api/autostart/confirm", pendingPromptId, layer);
+    const answer = await response.json().catch(() => null);
+    if (answer && answer.layer_refused) {
+      showOutcome("autostart.coach_refused", window.OnCueI18n.coachReason(answer.layer_refused));
+    } else {
+      showOutcome("autostart.confirmed");
+    }
+  } catch (error) {
+    if (error.message.includes("409")) {
+      // The prompt expired or was already handled before the user clicked.
+      showOutcome("autostart.expired");
+    } else if (error.message.includes("403") && error.detail) {
+      // The server refused the assistant and started nothing: say why.
+      showOutcome("autostart.coach_refused", window.OnCueI18n.coachReason(error.detail));
+    } else {
+      console.warn("autostart confirm failed:", error.message);
+      answerButtons().forEach((button) => {
+        button.disabled = false;
+      });
+    }
+  }
+};
+
+if (confirmBtn) {
+  confirmBtn.addEventListener("click", () => answerYes(NOTES_LAYER));
+}
+
+if (assistBtn) {
+  assistBtn.addEventListener("click", () => answerYes(ASSIST_LAYER));
 }
 
 if (declineBtn) {
@@ -128,8 +168,9 @@ if (declineBtn) {
     if (declineBtn.disabled) {
       return;
     }
-    confirmBtn.disabled = true;
-    declineBtn.disabled = true;
+    answerButtons().forEach((button) => {
+      button.disabled = true;
+    });
     try {
       await postAutostart("/api/autostart/decline", pendingPromptId);
       showOutcome("autostart.declined");
@@ -157,7 +198,7 @@ const connectSystem = () => {
     try {
       const payload = JSON.parse(event.data);
       if (payload && payload.type === "autostart_consent_required") {
-        showPrompt(payload.prompt_id, payload.process || "");
+        showPrompt(payload.prompt_id, payload.process || "", payload.offered_layers);
       } else if (payload && payload.type === "consent_resolved") {
         if (payload.prompt_id && payload.prompt_id === pendingPromptId) {
           hidePrompt();
@@ -166,7 +207,7 @@ const connectSystem = () => {
         // The server's current state: show its open prompt, or remove one this
         // view still shows after missing the resolution while it was away.
         if (payload.pending) {
-          showPrompt(payload.pending.prompt_id, payload.pending.process || "");
+          showPrompt(payload.pending.prompt_id, payload.pending.process || "", payload.pending.offered_layers);
         } else {
           hidePrompt();
         }

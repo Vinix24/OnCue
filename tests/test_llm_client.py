@@ -16,10 +16,10 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core import outbound_policy
-from sales_copilot.core.llm_client import LLMClient, build_client, build_create
-from sales_copilot.core.thinking_policy import ThinkingPolicy
+from oncue.core import llm_client as llm_client_mod
+from oncue.core import outbound_policy
+from oncue.core.llm_client import LLMClient, build_client, build_create
+from oncue.core.thinking_policy import ThinkingPolicy
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -695,7 +695,7 @@ def test_create_off_mode_passes_raw_and_warns_once(
     monkeypatch.setenv("PII_REDACTION", "off")
     client, calls = _capturing_client("gemini", monkeypatch)
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.core.outbound_policy"):
+    with caplog.at_level(logging.WARNING, logger="oncue.core.outbound_policy"):
         client.create(model="m", system_prompt="s", user_text=_PII, response_model=_Resp)
         client.create(model="m", system_prompt="s", user_text=_PII, response_model=_Resp)
 
@@ -788,7 +788,7 @@ def test_ensure_ollama_num_ctx_model_failure_falls_back_to_base_model(
 
     monkeypatch.setattr(llm_client_mod.httpx, "post", _raise)
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.core.llm_client"):
+    with caplog.at_level(logging.WARNING, logger="oncue.core.llm_client"):
         result = llm_client_mod._ensure_ollama_num_ctx_model("http://localhost:11434/v1", "gemma4:e4b", 32768)
 
     assert result == "gemma4:e4b"  # unchanged base model — degraded, not failed

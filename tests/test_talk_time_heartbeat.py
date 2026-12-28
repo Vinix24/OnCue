@@ -7,8 +7,8 @@ from collections.abc import Callable
 
 import pytest
 
-from sales_copilot.modules.talk_time import __main__ as talk_time_main
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
+from oncue.modules.talk_time import __main__ as talk_time_main
+from oncue.modules.talk_time.tracker import TalkTimeTracker
 
 
 class _FakePublisher:

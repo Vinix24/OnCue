@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from sales_copilot.modules.transcriber.backends.model_names import MODEL_MAP
+from oncue.modules.transcriber.backends.model_names import MODEL_MAP
 
 
 def parse_args() -> argparse.Namespace:

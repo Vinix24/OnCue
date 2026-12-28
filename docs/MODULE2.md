@@ -14,14 +14,14 @@ Pipeline (runtime order):
 - Transcript payloads are normalized into `TranscriptEvent`s and published to `/ws/transcript`
 
 Components and locations:
-- Transcript event model + normalization: `src/sales_copilot/modules/transcriber/engine.py`
-- Audio bufferer (shared-queue path): `src/sales_copilot/modules/transcriber/audio_bufferer.py`
-- Shared inference queue: `src/sales_copilot/modules/transcriber/inference_queue.py`
-- Inference worker (owns the single backend + hub connection): `src/sales_copilot/modules/transcriber/inference_worker.py`
-- Direct whisper engine (legacy dual-engine path, `TRANSCRIBER_SHARED_QUEUE=false`): `src/sales_copilot/modules/transcriber/whisper_direct.py`
-- Transcription backends: `src/sales_copilot/modules/transcriber/backends/` (`whisper_cpp_backend.py`, `mlx_backend.py`, `parakeet_backend.py`, `groq_backend.py`)
-- Transcriber module runner: `src/sales_copilot/modules/transcriber/__main__.py`
-- WebSocket hub: `src/sales_copilot/websocket/hub.py`
+- Transcript event model + normalization: `src/oncue/modules/transcriber/engine.py`
+- Audio bufferer (shared-queue path): `src/oncue/modules/transcriber/audio_bufferer.py`
+- Shared inference queue: `src/oncue/modules/transcriber/inference_queue.py`
+- Inference worker (owns the single backend + hub connection): `src/oncue/modules/transcriber/inference_worker.py`
+- Direct whisper engine (legacy dual-engine path, `TRANSCRIBER_SHARED_QUEUE=false`): `src/oncue/modules/transcriber/whisper_direct.py`
+- Transcription backends: `src/oncue/modules/transcriber/backends/` (`whisper_cpp_backend.py`, `mlx_backend.py`, `parakeet_backend.py`, `groq_backend.py`)
+- Transcriber module runner: `src/oncue/modules/transcriber/__main__.py`
+- WebSocket hub: `src/oncue/websocket/hub.py`
 
 ## Transcription Engine
 
@@ -50,7 +50,10 @@ Build the whisper.cpp backend and fetch the GGML model:
 Transcriber:
 - `WHISPER_BACKEND` (default `whisper.cpp`; `mlx-whisper` experimental fallback, `parakeet` optional, `groq` cloud opt-in)
 - `WHISPER_MODEL` (default `large-v3-turbo`; one of `tiny`, `base`, `medium`, `large-v3-turbo`, `large-v3`, or a full repo id on mlx-whisper)
-- `WHISPER_LANGUAGE` (default `nl`; follows `CALL_LANGUAGE` when unset)
+- `WHISPER_MODEL_SOURCE` (`installer` in `.env.example`): who chose `WHISPER_MODEL`. Only `installer` (or the value the speed check wrote, with `speed_check`) lets the setup speed check replace the model; set `user`, or delete the line, to pin your choice, also when it is the default itself.
+- `LIVE_TRANSCRIPTION_TOO_SLOW` (written by the speed check) records whether live transcription can keep up. Source launchers always open the library, where note-taking and Live coach are selected inside the app; they no longer route by this setting or use `ONCUE_LIVE_ANYWAY`. See [source launcher usage](../scripts/launcher/README.md).
+- OnCue.app (.dmg) runs only the model it downloaded (`ggml-large-v3-turbo.bin`) and ignores `WHISPER_MODEL`. Both start modes fetch that model and run the first-start speed check once in the background after the download, also when the app is always started as **Live coach**; the result is stored in `data/state/speed_check.json` and only decides between live and notetaker; it never switches the model. Live mlx-whisper transcription follows `WHISPER_MODEL` (repo resolved from the alias). The four fixed clips it measures (`mock_00.wav`..`mock_03.wav`) ship in the app at `Contents/Resources/scripts/benchmark_assets/`, the path `resolve_app_resource()` gives `clip_paths()`; `setup_app.py` bundles exactly those files from `scripts/` and fails the build when one is missing. At runtime a missing clip is one log line and does not use up one of the check's three attempts.
+- `WHISPER_LANGUAGE` (unset: follows a chosen `CALL_LANGUAGE`, else `DEFAULT_CALL_LANGUAGE`, default `nl`)
 - `WHISPER_CPP_BINARY` (default `./vendor/whisper.cpp/build/bin/whisper-cli`)
 - `WHISPER_CPP_MODEL_PATH` (default: `ggml-<WHISPER_MODEL>.bin` in `./vendor/whisper.cpp/models/`, so `ggml-large-v3-turbo.bin`)
 - `WHISPER_CPP_SERVER_ENABLED` (default `true` — persistent model-resident fast path)
@@ -69,7 +72,7 @@ WebSocket hub:
 ## Running Module 2
 
 ```bash
-PYTHONPATH=src python -m sales_copilot.modules.transcriber
+PYTHONPATH=src python -m oncue.modules.transcriber
 ```
 
 The module prints a startup banner, starts the WebSocket hub if needed, captures mic +
@@ -101,5 +104,5 @@ dataclass are normative in [MODULE2_CONTRACT.md](MODULE2_CONTRACT.md).
 ## Certification Evidence (PR-25)
 
 - CI gate: `bash scripts/ci.sh`
-- Standalone run: `python -m sales_copilot.modules.transcriber`
+- Standalone run: `python -m oncue.modules.transcriber`
 - Unit tests: `tests/test_transcriber.py`

@@ -66,7 +66,7 @@ const syncTopbarDeal = () => {
 if (clientSelect) {
   clientSelect.addEventListener("change", syncTopbarDeal);
 }
-window.SalesCopilotI18n.ready.then(syncTopbarDeal);
+window.OnCueI18n.ready.then(syncTopbarDeal);
 
 /* ---- live panel count badges — derived from real DOM state, not invented data ---- */
 const wireCountBadge = (panelId, countId) => {
@@ -118,7 +118,7 @@ if (sentKnob && sentNow) {
   };
 
   sentKnob.style.left = `${warmth}%`;
-  window.SalesCopilotI18n.ready.then(renderGauge);
+  window.OnCueI18n.ready.then(renderGauge);
 
   const connectReconnecting = (path, onMessage) => {
     let retryCount = 0;
@@ -155,6 +155,13 @@ if (sentKnob && sentNow) {
     }
   });
   connectReconnecting("config", (payload) => {
+    // A recording that started elsewhere (Record with the coach armed) or ran before this page
+    // opened: show the call view. The panels keep what the transcript replay already filled.
+    const started = payload?.type === "start_call" || payload?.type === "call_started";
+    if (started && !document.body.classList.contains("in-call")) {
+      window.showCallView?.();
+      window.startCallSockets?.({ keepPanels: true });
+    }
     if (payload?.type === "start_call" || payload?.type === "call_ended") {
       resetGauge();
     }

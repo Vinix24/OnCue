@@ -1,5 +1,5 @@
-from sales_copilot.modules.talk_time.publisher import TalkTimePublisher
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
+from oncue.modules.talk_time.publisher import TalkTimePublisher
+from oncue.modules.talk_time.tracker import TalkTimeTracker
 
 
 def test_phase_change_payload_updates_tracker() -> None:

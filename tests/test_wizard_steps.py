@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from sales_copilot.wizard.detectors import (
+from oncue.wizard.detectors import (
     _audiotee_run_proof,
     detect_doctor,
     detect_mic,
@@ -13,12 +13,12 @@ from sales_copilot.wizard.detectors import (
     detect_route,
     run_mic_proof,
 )
-from sales_copilot.wizard.steps import StepResult, WizardStep
+from oncue.wizard.steps import StepResult, WizardStep
 
 
 class TestDetectMic:
     def test_no_default_input_device_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.audio.capture as cap
+        import oncue.audio.capture as cap
 
         monkeypatch.setattr(cap, "get_default_input_device", lambda: None)
         result = detect_mic()
@@ -27,7 +27,7 @@ class TestDetectMic:
         assert "No default microphone" in result.message
 
     def test_default_input_device_passes(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.audio.capture as cap
+        import oncue.audio.capture as cap
 
         monkeypatch.setattr(
             cap,
@@ -40,7 +40,7 @@ class TestDetectMic:
         assert "MacBook Pro Microphone" in result.message
 
     def test_import_failure_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.audio.capture as cap
+        import oncue.audio.capture as cap
 
         def _broken_get_default() -> None:
             raise ImportError("no audio")
@@ -55,7 +55,7 @@ class TestDetectMic:
 
 class TestRunMicProof:
     def test_high_levels_pass(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.wizard.meter as meter
+        import oncue.wizard.meter as meter
 
         monkeypatch.setattr(meter, "meter_session", lambda **kwargs: (-10.0, -25.0))
         result = run_mic_proof()
@@ -64,7 +64,7 @@ class TestRunMicProof:
         assert result.details["peak_db"] == -10.0
 
     def test_low_levels_fail(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.wizard.meter as meter
+        import oncue.wizard.meter as meter
 
         monkeypatch.setattr(meter, "meter_session", lambda **kwargs: (-80.0, -90.0))
         result = run_mic_proof()
@@ -73,7 +73,7 @@ class TestRunMicProof:
         assert "very low" in result.message
 
     def test_exception_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.wizard.meter as meter
+        import oncue.wizard.meter as meter
 
         monkeypatch.setattr(meter, "meter_session", lambda **kwargs: (_ for _ in ()).throw(RuntimeError("boom")))
         result = run_mic_proof()
@@ -132,7 +132,7 @@ class TestWizardStepRun:
 
 class TestDetectRoute:
     def test_audiotee_binary_with_proof_wins(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("fake")
@@ -156,7 +156,7 @@ class TestDetectRoute:
         assert result.details["audiotee_proof"]["ok"] is True
 
     def test_audiotee_proof_falls_back_to_blackhole(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("fake")
@@ -185,7 +185,7 @@ class TestDetectRoute:
         assert result.details["route"] == "blackhole"
 
     def test_blackhole_without_routing_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setattr(detectors, "_env_path", lambda key, default: Path(default))
         monkeypatch.setattr(detectors, "_audiotee_binary_exists", lambda: False)
@@ -204,7 +204,7 @@ class TestDetectRoute:
         assert result.details["error"] == "not_routed"
 
     def test_blackhole_routed_without_audio_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setattr(detectors, "_env_path", lambda key, default: Path(default))
         monkeypatch.setattr(detectors, "_audiotee_binary_exists", lambda: False)
@@ -223,7 +223,7 @@ class TestDetectRoute:
         assert result.details["error"] == "no_audio_flow"
 
     def test_blackhole_fallback(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setattr(detectors, "_env_path", lambda key, default: Path(default))
         monkeypatch.setattr(detectors, "_audiotee_binary_exists", lambda: False)
@@ -241,7 +241,7 @@ class TestDetectRoute:
         assert result.details["route"] == "blackhole"
 
     def test_nothing_available_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setattr(detectors, "_env_path", lambda key, default: Path(default))
         monkeypatch.setattr(detectors, "_audiotee_binary_exists", lambda: False)
@@ -289,7 +289,7 @@ class TestDetectModel:
 
 class TestDetectProvider:
     def test_missing_provider_fails_without_silent_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.delenv("LLM_PROVIDER", raising=False)
         # Scope the wizard's .env lookup so this test is independent of any .env file in CI.
@@ -302,7 +302,7 @@ class TestDetectProvider:
         assert result.details["error"] == "provider_not_set"
 
     def test_openrouter_missing_key_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setenv("LLM_PROVIDER", "openrouter")
         monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
@@ -323,7 +323,7 @@ class TestDetectProvider:
         assert "openrouter" in result.message
 
     def test_gemini_missing_key_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         monkeypatch.setenv("LLM_PROVIDER", "gemini")
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)
@@ -376,7 +376,7 @@ class TestDetectDoctor:
             "provider": lambda: StepResult(ok=True, message="live ok"),
         }
 
-        with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+        with patch("oncue.wizard.detectors.Path.exists", return_value=True):
             result = detect_doctor(prior, steps=["mic", "route", "model", "provider"], detectors=detectors)
 
         assert result.ok is True
@@ -404,7 +404,7 @@ class TestDetectDoctor:
             "route": lambda: StepResult(ok=False, message="live failed"),
         }
 
-        with patch("sales_copilot.wizard.detectors.Path.exists", return_value=True):
+        with patch("oncue.wizard.detectors.Path.exists", return_value=True):
             result = detect_doctor(prior, steps=["mic", "route"], detectors=detectors)
 
         assert result.ok is False
@@ -414,7 +414,7 @@ class TestDetectDoctor:
 
 class TestAudioteeRunProof:
     def test_permission_denied_in_stderr_fails(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("# fake audiotee that prints permission error")
@@ -447,7 +447,7 @@ class TestAudioteeRunProof:
         assert result.details["error"] == "tap_permission_denied"
 
     def test_successful_start_passes(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        import sales_copilot.wizard.detectors as detectors
+        import oncue.wizard.detectors as detectors
 
         binary = tmp_path / "audiotee"
         binary.write_text("# fake audiotee")

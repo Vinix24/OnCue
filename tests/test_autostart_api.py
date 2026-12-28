@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from sales_copilot.core.autostart_monitor import (
+from oncue.core.autostart_monitor import (
     STATE_ARMED,
     STATE_CONSENT_PENDING,
     STATE_IDLE,
@@ -19,8 +19,8 @@ from sales_copilot.core.autostart_monitor import (
     RuntimeAutostartMonitor,
     set_active_monitor,
 )
-from sales_copilot.websocket import hub
-from sales_copilot.wizard.steps import StepResult
+from oncue.websocket import hub
+from oncue.wizard.steps import StepResult
 
 
 def _ok_gate() -> StepResult:

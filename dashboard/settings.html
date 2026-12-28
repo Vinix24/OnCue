@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="settings.title">Settings</title>
+  <link rel="stylesheet" href="css/shell-tokens.css?v=1.1.0-3" />
+  <link rel="stylesheet" href="css/app.css?v=1.1.0-3" />
+  <link rel="icon" type="image/svg+xml" href="assets/oncue-mark.svg" />
+  <link rel="stylesheet" href="/css/first-start.css" />
+  <link rel="stylesheet" href="/css/settings.css" />
+  <style>
+    /* The app's settings window shows the dialog over the whole window. */
+    .st-overlay { padding: 0; background: var(--bg-elev); }
+    .st-box { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+    .st-panel { padding-inline-end: clamp(16px, 4vw, 28px); }
+  </style>
+</head>
+<body data-settings-window="true">
+  <div class="app-shell"></div>
+  <script>
+    window.__configPromise = fetch("/api/config").then((r) => r.json()).catch(() => ({}));
+  </script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/provider-form.js"></script>
+  <script src="/first-start.js"></script>
+  <script src="/js/constants.js"></script>
+  <script src="/js/ai-services.js"></script>
+  <script src="/js/settings.js"></script>
+  <script>
+    // The dialog is the whole window, so it cannot be closed here; the window's close button and Cmd+W do that.
+    const ready = (window.OnCueI18n && window.OnCueI18n.ready) || Promise.resolve();
+    const openSettings = () => window.OnCueSettings.open();
+    ready.then(openSettings, openSettings);
+  </script>
+</body>
+</html>

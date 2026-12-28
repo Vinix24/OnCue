@@ -10,8 +10,8 @@ signs a v1 ``SCP-`` payload with it, and returns ``(scp_key, pubkey_hex)``. The
 private key is discarded on return -- no seed is stored or committed anywhere.
 
 The byte layout and base32 grouping mirror the client verifier in
-:mod:`sales_copilot.auth.license_verifier` and the canonical offsets in
-:mod:`sales_copilot.auth.license_format`.
+:mod:`oncue.auth.license_verifier` and the canonical offsets in
+:mod:`oncue.auth.license_format`.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from sales_copilot.auth.license_format import (
+from oncue.auth.license_format import (
     BASE32_GROUP_SIZE,
     SCP_PREFIX,
     SCP_VERSION,

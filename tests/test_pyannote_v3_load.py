@@ -8,9 +8,9 @@ import types
 
 import pytest
 
-from sales_copilot.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
+from oncue.modules.diarizer.pyannote_v3 import PyannoteV3Diarizer
 
-LOGGER = "sales_copilot.modules.diarizer.pyannote_v3"
+LOGGER = "oncue.modules.diarizer.pyannote_v3"
 
 
 class _FakePipeline:

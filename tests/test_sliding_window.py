@@ -1,4 +1,4 @@
-from sales_copilot.modules.detector.sliding_window import SlidingWindowBuffer, TranscriptChunk
+from oncue.modules.detector.sliding_window import SlidingWindowBuffer, TranscriptChunk
 
 
 def _chunk(text: str, start_ms: int = 0, end_ms: int = 100) -> TranscriptChunk:

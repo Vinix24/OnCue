@@ -136,8 +136,8 @@ import asyncio
 import sys
 import time
 
-from sales_copilot.audio.capture import AudioConfig, AudioTeeStream, MicStream
-from sales_copilot.audio.tap_health import monitor_tap_health
+from oncue.audio.capture import AudioConfig, AudioTeeStream, MicStream
+from oncue.audio.tap_health import monitor_tap_health
 
 TOTAL_SECONDS = float(sys.argv[1])
 

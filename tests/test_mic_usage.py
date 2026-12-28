@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from sales_copilot.audio import mic_usage
-from sales_copilot.audio.mic_usage import (
+from oncue.audio import mic_usage
+from oncue.audio.mic_usage import (
     MicUsageOk,
     MicUsageReadError,
     MicUsageUnavailable,

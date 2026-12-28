@@ -8,7 +8,7 @@ would put under ``termen`` in klant.yaml.
 
 from __future__ import annotations
 
-from sales_copilot.modules.transcriber.normalize import (
+from oncue.modules.transcriber.normalize import (
     get_default_normalization_lists,
     normalize,
     with_call_terms,

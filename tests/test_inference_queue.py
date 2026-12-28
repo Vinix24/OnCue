@@ -4,7 +4,7 @@ import asyncio
 
 import numpy as np
 
-from sales_copilot.modules.transcriber.inference_queue import InferenceQueueItem, SharedInferenceQueue
+from oncue.modules.transcriber.inference_queue import InferenceQueueItem, SharedInferenceQueue
 
 _HIGH = 0
 _LOW = 1

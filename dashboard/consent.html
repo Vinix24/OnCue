@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OnCue</title>
+  <link rel="stylesheet" href="css/shell-tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 14px 16px; border: 1px solid var(--shell-control);
+      background: var(--shell-card); color: var(--shell-text); font: 14px/1.35 var(--shell-sans);
+      display: grid; align-content: center; overflow-wrap: anywhere;
+    }
+    main { min-width: 0; }
+    p { margin: 0 0 8px; }
+    button {
+      max-width: 100%; padding: 7px 12px; border: 1px solid var(--shell-control);
+      border-radius: var(--shell-pill); background: var(--shell-card); color: var(--shell-text);
+      font: 700 14px/1.25 var(--shell-sans); white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+    }
+    button:hover { background: var(--shell-soft); }
+    button:focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 2px; box-shadow: var(--shell-focus-ring); }
+    button:disabled {
+      background: var(--shell-soft); color: var(--shell-muted); border-style: dashed; cursor: default;
+    }
+    .hidden { display: none; }
+    #autostart-prompt-label { font-size: 15px; }
+    #autostart-process-name { color: var(--shell-rust); font-weight: 750; }
+    #autostart-outcome { color: var(--shell-body); padding-inline-start: 10px; border-inline-start: 3px solid var(--shell-control); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    #autostart-confirm-btn:enabled { color: var(--shell-on-accent); background: var(--shell-accent); border-color: transparent; }
+    #autostart-confirm-btn:enabled:hover { background: var(--shell-accent-hover); }
+  </style>
+</head>
+<body>
+  <main id="autostart-consent-prompt" class="hidden" role="alertdialog" aria-labelledby="autostart-prompt-label">
+    <p id="autostart-prompt-label"><strong id="autostart-process-name"></strong>
+      <span id="autostart-question" data-i18n="autostart.prompt_prefix_notes">detected. Record this call? Check that the others agree.</span></p>
+    <p id="autostart-outcome" class="hidden" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button id="autostart-confirm-btn" type="button" tabindex="0" data-i18n="autostart.layer_notes_button">Only take notes</button>
+      <button id="autostart-assist-btn" type="button" tabindex="0" class="hidden" data-i18n="autostart.layer_assist_button">Notes + sales help</button>
+      <button id="autostart-decline-btn" type="button" tabindex="0" data-i18n="autostart.decline_button">No</button>
+    </div>
+  </main>
+  <script>window.__configPromise = fetch("/api/config").then((response) => response.json());</script>
+  <script src="js/i18n.js"></script>
+  <script src="js/copilot-auth.js"></script>
+  <script src="js/autostart-consent.js"></script>
+</body>
+</html>

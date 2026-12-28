@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """STT comparison: local whisper.cpp (large-v3-turbo) vs Groq and OpenAI cloud whisper.
 
-MEASURE-FIRST harness -- answers whether a cloud whisper model beats the local
-``large-v3-turbo`` backend (the measured dominant latency cost, see
-``claudedocs/2026-07-18-e2e-latency-breakdown.md``) on latency AND Dutch transcript
-quality. This does NOT wire a cloud backend into the live copilot path -- it is a
-standalone comparison script + report only.
+MEASURE-FIRST harness: does a cloud whisper model beat the local
+``large-v3-turbo`` backend (the measured dominant latency cost) on latency AND
+Dutch transcript quality? Standalone script + report only; not wired into the app.
 
 Segments are collected ONCE by replaying real ``prospect.wav`` fixtures through the
 production ``AudioBufferer`` (the same VAD segmentation the live copilot and
@@ -13,7 +11,7 @@ production ``AudioBufferer`` (the same VAD segmentation the live copilot and
 audio for each segment -- so the latency and quality comparison is apples-to-apples.
 
 Backends:
-    local   ``TranscriptionBackend`` from ``sales_copilot.modules.transcriber.backends``
+    local   ``TranscriptionBackend`` from ``oncue.modules.transcriber.backends``
             (whisper.cpp resident ``whisper-server`` fast path by default, see
             ``backends/whisper_cpp_backend.py``). ``--local-threads`` optionally runs
             more than one thread-count variant to measure whether raising
@@ -31,7 +29,7 @@ CLI:
 
     # Full comparison against real session fixtures (run manually -- data/sessions/,
     # a built whisper.cpp binary, GROQ_API_KEY and OPENAI_API_KEY are all required and
-    # are not present in CI / dispatch worktrees).
+    # are not present in CI or isolated worktrees).
     .venv/bin/python scripts/stt_compare.py --top-n 15
 
     # Compare WHISPER_CPP_THREADS=4 (the .env.example default) against 8:
@@ -57,18 +55,18 @@ import httpx  # noqa: E402
 import numpy as np  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
-from sales_copilot.audio.replay import ReplayAudioStream  # noqa: E402
-from sales_copilot.core.config import TranscriberConfig, env, load_env, with_overrides  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import is_provider_available, latency_stats  # noqa: E402
-from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
-from sales_copilot.modules.transcriber.backends import create_backend  # noqa: E402
-from sales_copilot.modules.transcriber.backends.base import TranscriptionBackend  # noqa: E402
-from sales_copilot.modules.transcriber.inference_queue import InferenceQueueItem, SharedInferenceQueue  # noqa: E402
-from sales_copilot.modules.transcriber.wav_utils import encode_wav_bytes  # noqa: E402
+from oncue.audio.replay import ReplayAudioStream  # noqa: E402
+from oncue.core.config import TranscriberConfig, env, load_env, with_overrides  # noqa: E402
+from oncue.modules.detector.eval_shared import is_provider_available, latency_stats  # noqa: E402
+from oncue.modules.transcriber.audio_bufferer import AudioBufferer  # noqa: E402
+from oncue.modules.transcriber.backends import create_backend  # noqa: E402
+from oncue.modules.transcriber.backends.base import TranscriptionBackend  # noqa: E402
+from oncue.modules.transcriber.inference_queue import InferenceQueueItem, SharedInferenceQueue  # noqa: E402
+from oncue.modules.transcriber.wav_utils import encode_wav_bytes  # noqa: E402
 
 _DEFAULT_SESSIONS_DIR = REPO_ROOT / "data" / "sessions"
-_DEFAULT_REPORT_MD = REPO_ROOT / "claudedocs" / "2026-07-18-stt-compare.md"
-_DEFAULT_REPORT_JSON = REPO_ROOT / "claudedocs" / "2026-07-18-stt-compare.json"
+_DEFAULT_REPORT_MD = REPO_ROOT / "data" / "tmp" / "2026-07-18-stt-compare.md"
+_DEFAULT_REPORT_JSON = REPO_ROOT / "data" / "tmp" / "2026-07-18-stt-compare.json"
 _DEFAULT_TOP_N = 15
 _DEFAULT_TIMEOUT_MS = 20_000
 _EOF_SETTLE_S = 3.0  # let AudioBufferer flush its final segment after EOF, mirrors e2e_latency_harness.py
@@ -80,10 +78,8 @@ _GROQ_MODEL = "whisper-large-v3-turbo"
 _OPENAI_URL = "https://api.openai.com/v1/audio/transcriptions"
 _OPENAI_MODELS = ["whisper-1", "gpt-4o-transcribe"]
 
-# List prices, NOT re-verified against the live provider pricing pages -- this worker
-# profile has no WebFetch/WebSearch. Re-verify at https://groq.com/pricing and
-# https://openai.com/api/pricing before using these for a real budget decision (same
-# "list price" caveat pattern as config/eval_model_prices.yaml's OpenRouter entries).
+# List prices, NOT re-verified against the live provider pricing pages (no network
+# access here). Re-verify before a real budget decision, as with eval_model_prices.yaml.
 _USD_PER_MINUTE: dict[str, float | None] = {
     f"groq:{_GROQ_MODEL}": 0.04 / 60,  # ~$0.04/hour list price -> $/minute
     "openai:whisper-1": 0.006,  # stable, well-documented flat per-minute rate
@@ -751,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
     if not discover_sessions(sessions_dir):
         print(
             f"No session fixtures with prospect.wav found under {sessions_dir}. "
-            "This is expected in CI/dispatch worktrees (data/sessions/ is gitignored); "
+            "This is expected in CI runs and isolated worktrees (data/sessions/ is gitignored); "
             "run this in the main checkout with real session recordings.",
             file=sys.stderr,
         )

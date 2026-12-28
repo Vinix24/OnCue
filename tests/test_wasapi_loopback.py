@@ -13,9 +13,9 @@ import time
 
 import numpy as np
 
-import sales_copilot.audio.wasapi as wasapi
-from sales_copilot.audio.capture import AudioConfig, AudioStream
-from sales_copilot.audio.wasapi import WasapiLoopbackStream
+import oncue.audio.wasapi as wasapi
+from oncue.audio.capture import AudioConfig, AudioStream
+from oncue.audio.wasapi import WasapiLoopbackStream
 
 
 def _config(**overrides) -> AudioConfig:
@@ -583,7 +583,7 @@ def test_default_endpoint_change_triggers_single_reattach(monkeypatch, caplog) -
         microphones_by_id={"speaker-a": mic_a, "speaker-b": mic_b},
     )
     _install_fake_soundcard(monkeypatch, fake_sc)
-    caplog.set_level(logging.INFO, logger="sales_copilot.audio.wasapi")
+    caplog.set_level(logging.INFO, logger="oncue.audio.wasapi")
 
     stream = WasapiLoopbackStream(
         _config(),
@@ -619,7 +619,7 @@ def test_stable_default_endpoint_triggers_no_reattach(monkeypatch, caplog) -> No
         all_speakers_list=[speaker_a],
     )
     _install_fake_soundcard(monkeypatch, fake_sc)
-    caplog.set_level(logging.INFO, logger="sales_copilot.audio.wasapi")
+    caplog.set_level(logging.INFO, logger="oncue.audio.wasapi")
 
     stream = WasapiLoopbackStream(
         _config(),
@@ -651,7 +651,7 @@ def test_named_override_never_reattaches_on_default_change(monkeypatch, caplog) 
         microphones_by_id={"headset-id": mic_headset},
     )
     _install_fake_soundcard(monkeypatch, fake_sc)
-    caplog.set_level(logging.INFO, logger="sales_copilot.audio.wasapi")
+    caplog.set_level(logging.INFO, logger="oncue.audio.wasapi")
 
     stream = WasapiLoopbackStream(
         _config(wasapi_endpoint_name="realtek"),
@@ -757,7 +757,7 @@ def test_reattach_failure_leaves_old_recorder_running_and_unclosed(monkeypatch, 
         microphones_by_id={"speaker-a": mic_a, "speaker-b": mic_b},
     )
     _install_fake_soundcard(monkeypatch, fake_sc)
-    caplog.set_level(logging.WARNING, logger="sales_copilot.audio.wasapi")
+    caplog.set_level(logging.WARNING, logger="oncue.audio.wasapi")
 
     stream = WasapiLoopbackStream(
         _config(),
@@ -1354,3 +1354,58 @@ def test_bad_first_block_after_reattach_still_degrades_permanently(monkeypatch) 
     assert warnings[1]["message"].startswith("Unexpected shape or sample rate")
     assert bad.exited is True
     stream.stop()
+
+
+class _ClockedRecorderCM(_ScriptedRecorderCM):
+    """Every read advances the fake clock by one block and logs the time of the read."""
+
+    def __init__(self, clock: _FakeClock, *, on_read=None) -> None:
+        super().__init__([], repeat=_good(0.1))
+        self._clock = clock
+        self._on_read = on_read
+        self.read_times: list[float] = []
+
+    def record(self, numframes: int) -> np.ndarray:
+        self._clock.now += _RECOVERY_CHUNK / 16000
+        self.read_times.append(self._clock.now)
+        if self._on_read is not None:
+            self._on_read()
+        return super().record(numframes)
+
+
+def test_default_output_change_is_noticed_within_two_seconds_by_default(monkeypatch) -> None:
+    clock = _FakeClock()
+    speaker_a = _FakeSpeaker(id="speaker-a", name="Speaker A")
+    speaker_b = _FakeSpeaker(id="speaker-b", name="Speaker B")
+    holder = [speaker_a]
+    switched_at: list[float] = []
+
+    def switch_default_at_one_second() -> None:
+        if not switched_at and clock.now >= 1.0:
+            switched_at.append(clock.now)
+            holder[0] = speaker_b
+
+    recorder_a = _ClockedRecorderCM(clock, on_read=switch_default_at_one_second)
+    recorder_b = _ClockedRecorderCM(clock)
+    fake_sc = _FakeSoundcardModule(
+        default_speaker_holder=holder,
+        all_speakers_list=[speaker_a, speaker_b],
+        microphones_by_id={"speaker-a": _FakeMicrophone(recorder_a), "speaker-b": _FakeMicrophone(recorder_b)},
+    )
+    _install_fake_soundcard(monkeypatch, fake_sc)
+    # No endpoint_poll_seconds: this is the default cadence a user gets.
+    stream = WasapiLoopbackStream(
+        _config(chunk_size=_RECOVERY_CHUNK),
+        silence_timeout_multiplier=1e9,
+        clock=clock.monotonic,
+        sleep=clock.sleep,
+    )
+
+    stream.start()
+    reattached = _wait_until(lambda: recorder_b.read_times, timeout=5.0)
+    stream.stop()
+
+    assert reattached, "the stream never re-attached to the new default output"
+    assert switched_at
+    # One poll interval plus the block in flight, far below the 30 s tap-health heartbeat.
+    assert recorder_b.read_times[0] - switched_at[0] <= 2.0 + _RECOVERY_CHUNK / 16000

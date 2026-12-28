@@ -15,7 +15,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sales_copilot.modules.transcriber.vocabulary import (
+from oncue.modules.transcriber.vocabulary import (
     TokenizerUnavailableError,
     check_budget,
     load_vocabulary_config,

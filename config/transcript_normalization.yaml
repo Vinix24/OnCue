@@ -18,9 +18,8 @@
 # scan.
 #
 # Source of the entries below: a manually reviewed set of real entity
-# mentions across real calls (see the D2 dispatch report for the full
-# review). Every entry here was a "fout" (wrong) row in that review; nothing
-# is speculative.
+# mentions across real calls (see the D2 review for the full review). Every
+# entry here was a "fout" (wrong) row in that review; nothing is speculative.
 #
 # Structure:
 #   terms    — canonical forms >= 5 characters, eligible for fuzzy (edit-distance)
@@ -33,8 +32,8 @@
 #              against real measured transcripts, not guessed). A key with a
 #              space matches a fixed two-token phrase.
 #
-# Deliberately excluded (see the D2 dispatch report and the fix-forward
-# report for the full reasoning):
+# Deliberately excluded (see the D2 review and the fix-forward notes for the
+# full reasoning):
 #   - Any client name, company name, or person's first/last name observed in
 #     a real call. These are exactly the terms that belong per-conversation
 #     (D3, call_terms) instead — a global fix here would apply that client's

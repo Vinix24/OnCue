@@ -9,8 +9,8 @@ import openai
 import pytest
 from pydantic import BaseModel
 
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core.llm_client import LLMClient
+from oncue.core import llm_client as llm_client_mod
+from oncue.core.llm_client import LLMClient
 
 _MODEL = "anthropic/claude-sonnet-5.5"
 _FORCED_TOOL_MSG = 'tool_choice: type "tool" and "any" are not supported for this model.'
@@ -82,7 +82,7 @@ def test_forced_tool_choice_400_retries_once_then_remembers(
 
 
 def test_fallback_keeps_extra_body_and_cache_control(monkeypatch: pytest.MonkeyPatch) -> None:
-    from sales_copilot.core.thinking_policy import ThinkingPolicy
+    from oncue.core.thinking_policy import ThinkingPolicy
 
     fallback_calls: list[dict] = []
 

@@ -1,152 +1,98 @@
-# OnCue Launcher
+# OnCue source launchers
 
-## Starten
+## Start
 
-### Na de installatie
-De installer (`scripts/bootstrap.sh`, de regel uit [INSTALL.md](../../INSTALL.md)) zet de app in `~/Applications/OnCue.app`. Open hem via Launchpad of dubbelklik in Finder. Er is geen Gatekeeper-stap: de app wordt op je eigen Mac gebouwd en niets komt via een browser binnen.
+Open `Start OnCue.app` from Finder or the Dock, double-click `start-oncue.command`,
+or run:
 
-### Vanuit het Dock
-Klik op `OnCue.app` (of `Start OnCue.app` in `scripts/launcher/` bij een checkout). Je krijgt een keuze. Het venster volgt de taal van de installatie (`LANGUAGE` in `.env`, gelezen door `oncue-language.sh`): Engels als er niets staat, Nederlands bij `LANGUAGE=nl`. In het Engels heten de knoppen **Cancel**, **Live coach** en **Record and transcribe**; hieronder staan de Nederlandse namen.
+```bash
+bash scripts/launcher/oncue-launch.sh
+```
 
-- **Opnemen en uitschrijven** (standaard): neemt beide kanten van het gesprek
-  op, met twee volume-meters en een meelopende timer, zodat je ziet dat zowel de
-  tegenpartij als je eigen stem binnenkomt. Na Stop schrijft OnCue het gesprek
-  lokaal uit naar `transcript.md` in de sessiemap (`data/sessions/<tijdstip>/`),
-  met de regels `[mm:ss] Ik: ...` en `[mm:ss] Gesprekspartner: ...`. De pagina toont
-  "Open transcript" en op macOS "Toon in Finder". Geen dashboard, geen
-  presentatie. Alles blijft op deze computer. Draait op poort 8780.
-- **Live coach**: de volledige versie van het dashboard: live transcriptie,
-  detectie, coaching en presentatie. Draait op poort 8760.
+Both starters delegate to `oncue-launch.sh`. It starts `python -m oncue` without
+mode arguments and opens the library at `http://127.0.0.1:8760/` (or `WS_HUB_PORT`
+from `.env`). Choose note-taking or Live coach inside the app. There is no mode
+question, speed-based routing, or separate dashboard/presentation tab at startup.
+The old `dashboard` and `record` arguments and `ONCUE_LIVE_ANYWAY` launcher override
+have been removed. Speed-check settings still apply inside the app.
 
-Beide modi kunnen tegelijk draaien — ze zitten op verschillende poorten. Start
-je de ene terwijl de andere al draait, dan laat de launcher die staan en meldt
-dat via een notificatie.
+If this install already owns the configured port, the launcher opens its library
+without restarting the server or interrupting a recording. A listener from another
+folder or with unknown ownership blocks startup with an error. The server's existing
+instance lock prevents a second server from starting concurrently.
 
-#### De opnamebalk
-In de opname-modus start de launcher na de server ook de opnamebalk
-(`bin/OnCue Bar.app`), met `--port` en de sneltoets uit `BAR_HOTKEY` in `.env`
-(standaard `ctrl+option+r`). Het pid staat in `/tmp/oncue-launcher-bar.pid`,
-de log in `data/logs/launcher-bar.log`. Een tweede start stopt eerst de oude
-balk. Ontbreekt de balk, dan werkt OnCue gewoon door: de launcher schrijft een
-regel in die log en toont de eerste keer een melding (marker
-`data/.bar-missing-notified`). Rechtsklik op de balk toont "OnCue afsluiten".
+The server manages the recording bar (`bin/OnCue Bar.app`) and its lifetime.
+`BAR_HOTKEY` in `.env` still selects the hotkey; the bar's default is `ctrl+option+r`.
+The bar log is `data/logs/launcher-bar.log`. A missing bar does not stop the server.
 
-`stop-oncue.command` leest `/status` van de opname-server. Bij een lopende
-opname vraagt het "Opname afronden en OnCue stoppen? [j/N]"; zonder antwoord
-van de server vraagt het "Toch stoppen? [j/N]". Daarna gaat SIGTERM naar de
-server (tot 60 seconden wachten, nooit SIGKILL) en naar de balk.
+These instructions cover launchers built from this checkout (macOS source and tarball
+installs, where the browser is the window). The installed Mac app is its own shell: it opens
+the library in its own window, starts the server itself and has its own login setting
+(**Settings > Appearance > Open OnCue at login**). The Windows starter has its own flow.
+The signed and notarised .dmg on a clean Mac and a physical Windows run are not yet
+accepted.
 
-#### App in het Dock plaatsen
-1. Open `scripts/launcher/` in Finder
-2. Sleep `Start OnCue.app` naar het Dock
-3. Klaar — één klik om te starten
+## Repository and diagnostic options
 
-### Dubbelklik vanuit Finder
-Open `scripts/launcher/` en dubbelklik op `start-oncue.command`.
-Terminal opent en start direct de dashboard-modus (poort 8760); dashboard en
-presentatie openen automatisch in de browser. Voor de opname-modus gebruik je
-`Start OnCue.app`.
+The app can live outside the repository. It uses `ONCUE_REPO` when set, then the
+repository next to the launcher, then the path saved in `~/.oncue/repo-path`.
+If no install is found, the folder picker asks for the project folder and remembers it.
+An invalid explicit `ONCUE_REPO` fails instead of selecting another install.
 
-Beide starters delegeren het echte werk aan `scripts/launcher/oncue-launch.sh`
-(`bash scripts/launcher/oncue-launch.sh dashboard` of `... record`) — dat is
-de enige plek waar de launch-logica staat.
+`LANGUAGE` in `.env` selects the install/startup message language through
+`oncue-language.sh`. `ONCUE_LAUNCH_DRY_RUN=1` prints `REPO_ROOT` and `PORT` without
+starting processes or opening a browser. `ONCUE_PID_DIR` overrides the PID directory
+(default `/tmp`); the server PID file is `oncue-launcher-server.pid`.
+The launcher uses `ONCUE_NO_BROWSER=1` for the server so it opens the library only once.
 
-### De app werkt ook buiten de repo
-`Start OnCue.app` mag je verplaatsen naar bijvoorbeeld `/Applications` of het
-Dock, los van de repo. De eerste keer dat hij de repo niet naast zich vindt,
-vraagt hij eenmalig naar de OnCue-projectmap en onthoudt die in
-`~/.oncue/repo-path`. Wil je dat overrulen, zet dan `ONCUE_REPO` naar het
-repo-pad voordat je de app start.
+## Stop
 
-## Stoppen
+Run `scripts/launcher/stop-oncue.command`. It checks `/status`, asks before finishing
+an active recording, and sends SIGTERM to the server. It waits up to 60 seconds and
+never escalates to SIGKILL. The server stops its recording bar during shutdown.
 
-Klik op de rode **⏹ Stop** knop rechtsboven in het dashboard (http://localhost:8760/dashboard).
-Server sluit graceful af. Browser-tab toont bevestiging.
+## Server ports
 
-## Server poorten
+| Port | Service |
+|------|---------|
+| 8760 | Library, note-taking, Live coach, API and WebSocket (one server) |
 
-| Poort | Dienst |
-|-------|--------|
-| 8760  | Dashboard + API + WebSocket hub |
-| 8761  | WhisperLiveKit transcriptie |
-| 8780  | Opname-modus (twee volume-meters + timer, geen dashboard) |
+8760 is the only OnCue port (`WS_HUB_PORT`); earlier versions ran a second server for note-taking on its own port.
 
-## App-icon
-
-Het Dock-icon is OnCue's beeldmerk concept C, "O with baton": een witte ring (de O) met
-daardoorheen een dirigeerstokje dat eindigt in een rode cue-stip, op een donker tegeltje
-(`#14171f`). Ring en stok zijn `#f5f5f4`, de stip `#ef4444`. De macOS-versie gebruikt de
-systeem-squircle (22,5% van de grootte) in plaats van de SVG-afronding. Dezelfde maten staan
-als constanten in `generate_icon.py`; daaruit komen ook de SVG's voor dashboard en presentatie.
-Volledig programmatisch getekend met PIL — geen emoji, geen font-afhankelijkheid. Bij 16 en
-32 px wordt alleen de stok iets dikker getekend, anders valt hij op die formaten weg.
-
-### Bronbestanden
-
-| Bestand | Beschrijving |
-|---------|-------------|
-| `scripts/launcher/icon/icon_1024.png` | 1024×1024 PNG (master) |
-| `scripts/launcher/icon/sales-copilot.iconset/` | Alle iconset-resoluties (16…512@2x) |
-| `scripts/launcher/icon/sales-copilot.icns` | macOS icon-bundle (alle resoluties) |
-| `scripts/launcher/icon/generate_icon.py` | Generator-script |
-| `dashboard/assets/oncue-mark.svg` | Hetzelfde merk als SVG (dashboard, favicon) |
-| `presentation/assets/oncue-mark.svg` | Hetzelfde merk als SVG (presentatie) |
-| `Start OnCue.app/Contents/Resources/applet.icns` | Geïnstalleerd icon in .app |
-
-### Icoon regenereren
-
-`generate_icon.py` is idempotent en doet de hele pipeline in één run: tekent de master-PNG,
-resized naar alle iconset-formaten, en bouwt de `.icns` via `iconutil`.
-
-Draai het met de **systeem-python3**, niet met de repo-venv: `generate_icon.py` heeft Pillow
-nodig (geverifieerd met 11.3.0) en `.venv` heeft geen PIL geïnstalleerd.
+## Rebuild the Dock app and icon
 
 ```bash
 python3 scripts/launcher/icon/generate_icon.py
-```
-
-Bouw daarna de `.app` opnieuw — dit installeert ook meteen het nieuwe icoon:
-```bash
 bash scripts/launcher/build_app.sh
 ```
 
-`build_app.sh` is zelf ook idempotent: het compileert `Start OnCue.app` opnieuw uit de
-AppleScript-launcher-bron, zet `CFBundleName` op "OnCue", kopieert het icoon erin, en ruimt
-een eventuele oude `Start Sales Copilot.app` op.
+The icon generator requires Pillow and macOS `iconutil`. It creates the master PNG,
+iconset and `.icns` from the same geometry as the dashboard and presentation SVGs.
+The icon is a white ring and baton ending in a red cue dot on a dark tile.
 
-Als Finder het oude icon blijft tonen: sleep de .app even uit het Dock en terug.
+| File | Purpose |
+|------|---------|
+| `icon/icon_1024.png` | Master PNG; open with Quick Look to inspect |
+| `icon/sales-copilot.iconset/` | Icon sizes from 16 to 512 pixels |
+| `icon/sales-copilot.icns` | macOS icon bundle |
+| `icon/generate_icon.py` | Reproducible icon generator |
+| `../../dashboard/assets/oncue-mark.svg` | Dashboard mark and favicon |
+| `../../presentation/assets/oncue-mark.svg` | Presentation mark |
 
-### Visueel bekijken
-
-Dubbelklik `scripts/launcher/icon/icon_1024.png` in Finder voor Quick Look (spatie).
+`build_app.sh` rebuilds `Start OnCue.app`, sets its bundle name to OnCue, copies the
+icon and signs the bundle locally. Without an icon it builds with the default
+applet icon and prints a warning. It also removes a stale `Start Sales Copilot.app`.
+Drag `Start OnCue.app` from this folder to the Dock. If Finder caches the old icon,
+remove the Dock shortcut and add it again.
 
 ## Troubleshooting
 
-### Microfoon-permissie
-Bij eerste gebruik vraagt macOS om toestemming voor microfooningang.
-Ga naar **Systeeminstellingen → Privacy & Beveiliging → Microfoon** en zet `applet` (de launcher, OnCue.app) op aan. Start je OnCue vanuit Terminal, dan hoort Terminal erbij.
+Allow microphone access in **System Settings → Privacy & Security → Microphone**
+for the launcher (`applet`) or Terminal, depending on how OnCue was started.
+Rebuilding signs the app again and can require granting system-audio permission
+again in **Privacy & Security → Screen & System Audio Recording**.
 
-### Audio-toestemming na herbouw
-Herbouwen (`bash scripts/launcher/build_app.sh`) ondertekent de app opnieuw. Dat geeft een
-nieuwe identiteit, en de macOS-toestemming voor systeemaudio-opname hangt aan die identiteit.
-Die toestemming is na een herbouw dus weg en moet opnieuw worden toegekend via
-**Systeeminstellingen → Privacy & beveiliging**, onder "Alleen systeemaudio-opname" (de
-launcher staat daar als `applet`). Zonder die toestemming levert de audio-tap stilte zonder
-foutmelding.
-
-### Server start niet
-Check de log (per modus een eigen bestand):
-```bash
-tail -50 data/logs/launcher-dashboard.log
-tail -50 data/logs/launcher-record.log
-```
-
-### Stuck — server reageert niet
-```bash
-pkill -f "python -m sales_copilot"   # dashboard-modus
-pkill -f "record_server.py"          # opname-modus
-```
-Start daarna opnieuw via de launcher.
-
-### Venv niet gevonden
-Draai de installatie opnieuw. Voor de meeste mensen is dat de regel uit [INSTALL.md](../../INSTALL.md); in een checkout `bash scripts/install.sh`.
+For startup errors, inspect `data/logs/launcher-server.log`. Reopening the launcher
+reuses a running server; use the stop command before an intentional restart.
+If the virtual environment is missing, run `bash scripts/install.sh` in the checkout.
+See [INSTALL.md](../../INSTALL.md) for installation details.

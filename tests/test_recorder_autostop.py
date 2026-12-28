@@ -8,9 +8,10 @@ import math
 import numpy as np
 import pytest
 
-from sales_copilot.audio.levels import rms_dbfs
-from sales_copilot.audio.recorder_engine import RecorderEngine
-from sales_copilot.core.config import AutoStopConfig
+from oncue.audio.levels import rms_dbfs
+from oncue.audio.recorder_engine import RecorderEngine
+from oncue.core.config import AutoStopConfig
+from oncue.notetaker.sessions import auto_stop_line
 from tests.test_recorder_engine import FakeStream, _metadata, _stop_at
 
 PROSPECT_DB = -50.0
@@ -73,6 +74,61 @@ def test_just_below_the_threshold_stops_after_the_window(tmp_path, track, thresh
     _tick(engine, WINDOW, -90.0, -90.0)
     assert engine.auto_stop_s == int(WINDOW)
     assert engine.snapshot().auto_stop_s == int(WINDOW)
+
+
+@pytest.mark.parametrize("track,db", [("prospect", PROSPECT_DB), ("self", SELF_DB)])
+def test_equality_at_the_threshold_neither_arms_nor_restarts_the_clock(tmp_path, track, db) -> None:
+    # Match the actual float32 frame's dBFS exactly, without rounding at the boundary.
+    config = AutoStopConfig(WINDOW, rms_dbfs(_frame(PROSPECT_DB)), rms_dbfs(_frame(SELF_DB)))
+    assert rms_dbfs(_frame(db)) == config.threshold_db(track)
+    engine = _engine(tmp_path, config)
+    try:
+        for t in (0.0, WINDOW, 2 * WINDOW):
+            _tick(engine, t, db if track == "prospect" else -90.0, db if track == "self" else -90.0)
+            assert not engine.snapshot().speech_seen
+            assert engine.auto_stop_s is None
+        _tick(engine, 3 * WINDOW, db + 1 if track == "prospect" else -90.0, db + 1 if track == "self" else -90.0)
+        assert engine.snapshot().speech_seen
+        for t in (4 * WINDOW - 1, 4 * WINDOW):
+            _tick(engine, t, db if track == "prospect" else -90.0, db if track == "self" else -90.0)
+            assert engine.auto_stop_s == (int(WINDOW) if t == 4 * WINDOW else None)
+    finally:
+        engine.stop()
+
+
+@pytest.mark.parametrize("window", [0.0, WINDOW])
+@pytest.mark.parametrize("track,threshold", [("prospect", PROSPECT_DB), ("self", SELF_DB)])
+def test_speech_state_uses_track_thresholds_with_auto_stop_disabled(tmp_path, window, track, threshold) -> None:
+    engine = _engine(tmp_path, AutoStopConfig(window, PROSPECT_DB, SELF_DB))
+    engine.set_auto_stop_enabled(False)
+    try:
+        assert not engine.snapshot().speech_seen
+        _tick(engine, 0.0, None, None)
+        _tick(engine, 1.0, threshold - 1 if track == "prospect" else -90.0, threshold - 1 if track == "self" else -90.0)
+        assert not engine.snapshot().speech_seen
+        _tick(engine, 2.0, threshold + 1 if track == "prospect" else -90.0, threshold + 1 if track == "self" else -90.0)
+        assert engine.snapshot().speech_seen
+        _tick(engine, 2.0 + WINDOW, -90.0, -90.0)
+        assert engine.snapshot().speech_seen and engine.auto_stop_s is None
+        engine.stop()
+        engine.start(run_loop=False)
+        assert not engine.snapshot().speech_seen
+    finally:
+        engine.stop()
+
+
+def test_speech_during_a_pause_does_not_arm_the_clock(tmp_path) -> None:
+    engine = _engine(tmp_path)
+    try:
+        t0 = engine._start_monotonic
+        assert engine.pause(t0)
+        _tick(engine, 1.0, -10.0, -10.0)
+        assert not engine.snapshot().speech_seen
+        assert engine.resume(t0 + 2.0)
+        _tick(engine, 2.0 + WINDOW, -90.0, -90.0)
+        assert not engine.snapshot().speech_seen and engine.auto_stop_s is None
+    finally:
+        engine.stop()
 
 
 def test_silence_before_the_first_speech_never_stops(tmp_path) -> None:
@@ -142,28 +198,24 @@ def test_marker_lands_in_metadata_and_the_transcript(tmp_path, monkeypatch) -> N
     stop = _metadata(directory)["auto_stop"]
     assert stop == {"reason": "silence", "silence_s": int(WINDOW), "offset_ms": int((WINDOW + 2.0) * 1000)}
 
-    from tests.test_record_server import _load_module
-
-    line = _load_module()._auto_stop_line(directory, "en")
+    line = auto_stop_line(directory, "en")
     assert line == "[00:12] (Recording stopped automatically after 10 s of silence)\n"
-    assert "stilte" in _load_module()._auto_stop_line(directory, "nl")
+    assert "stilte" in auto_stop_line(directory, "nl")
 
 
 def test_a_manual_stop_has_no_auto_stop_marker(tmp_path, monkeypatch) -> None:
-    from tests.test_record_server import _load_module
 
     engine = _engine(tmp_path)
     _tick(engine, 0.0, -10.0, -10.0)
     directory = _stop_at(monkeypatch, engine, 2.0)
     assert "auto_stop" not in _metadata(directory)
-    assert _load_module()._auto_stop_line(directory, "en") == ""
+    assert auto_stop_line(directory, "en") == ""
 
 
 def test_a_corrupt_auto_stop_entry_is_not_a_marker(tmp_path) -> None:
-    from tests.test_record_server import _load_module
 
     (tmp_path / "metadata.json").write_text(json.dumps({"auto_stop": {"silence_s": "x"}}), encoding="utf-8")
-    assert _load_module()._auto_stop_line(tmp_path, "en") == ""
+    assert auto_stop_line(tmp_path, "en") == ""
 
 
 def test_replay_of_a_call_with_a_hang_up(tmp_path) -> None:

@@ -427,7 +427,7 @@ def _make_moment() -> eval_suggestion.HardMoment:
 def test_generate_rebuttal_timeout_ms_ignores_env_llm_timeout_ms(monkeypatch) -> None:
     """``timeout_ms`` goes straight to ``LLMClient``, never through ``config.llm_timeout_ms`` --
     so a live-copilot ``.env`` (``LLM_TIMEOUT_MS=3000``) can never leak into an eval run."""
-    from sales_copilot.core.config import DetectorConfig
+    from oncue.core.config import DetectorConfig
 
     monkeypatch.setenv("LLM_TIMEOUT_MS", "3000")
     captured_timeout_ms: list[int] = []
@@ -460,7 +460,7 @@ def test_generate_rebuttal_timeout_ms_ignores_env_llm_timeout_ms(monkeypatch) ->
 
 
 def test_generate_rebuttal_retries_on_rate_limit_and_recovers(monkeypatch) -> None:
-    from sales_copilot.core.config import DetectorConfig
+    from oncue.core.config import DetectorConfig
 
     sleeps: list[float] = []
     monkeypatch.setattr("time.sleep", sleeps.append)

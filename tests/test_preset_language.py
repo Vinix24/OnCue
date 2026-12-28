@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sales_copilot.core import consent
-from sales_copilot.core import preset as preset_module
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.core.preset import load_preset
-from sales_copilot.modules.detector.objection_detector import ObjectionRouter
+from oncue.core import consent
+from oncue.core import preset as preset_module
+from oncue.core.config import DetectorConfig
+from oncue.core.preset import load_preset
+from oncue.modules.detector.objection_detector import ObjectionRouter
 
 _ROOT = Path(__file__).resolve().parent.parent
 _DUTCH_PRICE = "het is te duur voor ons"
@@ -110,6 +110,7 @@ def test_broken_language_route_file_raises(plain_config: Path) -> None:
 
 def test_language_defaults_to_call_language_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CALL_LANGUAGE", "en")
+    monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
     assert "price" in _route_names(load_preset("sales").objections)
     monkeypatch.setenv("CALL_LANGUAGE", "nl")
     assert "prijs" in _route_names(load_preset("sales").objections)

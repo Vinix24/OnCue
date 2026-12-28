@@ -6,13 +6,13 @@ import json
 
 import pytest
 
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.auth.license_format import FEATURE_DYNAMIC_SLIDES
-from sales_copilot.core.config import SlidesConfig, WebSocketConfig
-from sales_copilot.modules.copilot.injector import SlideInjector
-from sales_copilot.modules.copilot.slide_generator import GeneratedSlide
-from sales_copilot.modules.detector.pipeline import PainPointEvent
-from sales_copilot.modules.slides.case_db import Case
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.auth.license_format import FEATURE_DYNAMIC_SLIDES
+from oncue.core.config import SlidesConfig, WebSocketConfig
+from oncue.modules.copilot.injector import SlideInjector
+from oncue.modules.copilot.slide_generator import GeneratedSlide
+from oncue.modules.detector.pipeline import PainPointEvent
+from oncue.modules.slides.case_db import Case
 
 
 class _FakeWebSocket:
@@ -104,7 +104,7 @@ async def test_free_tier_process_transcript_no_slide_control_case_match(
             return pain_socket
         raise AssertionError(f"unexpected slide-control connect on free tier: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("we verliezen offertes", "prospect", 5000)
 
@@ -141,7 +141,7 @@ async def test_free_tier_process_transcript_no_dynamic_slide(
             return pain_socket
         raise AssertionError(f"unexpected slide-control connect on free tier: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("we verliezen offertes", "prospect", 5000)
 
@@ -172,7 +172,7 @@ async def test_free_tier_handle_window_detection_no_slide_control(
             return pain_socket
         raise AssertionError(f"unexpected slide-control connect on free tier: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     await injector.handle_window_detection(
         category="offerteproces",
@@ -218,7 +218,7 @@ async def test_pro_tier_process_transcript_navigate_to_case(
             return sockets["slide-control"]
         raise AssertionError(f"unexpected url: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("we verliezen offertes", "prospect", 5000)
 
@@ -264,7 +264,7 @@ async def test_pro_tier_process_transcript_inject_generated_slide(
             return sockets["slide-control"]
         raise AssertionError(f"unexpected url: {url}")
 
-    monkeypatch.setattr("sales_copilot.modules.copilot.injector.websockets.connect", fake_connect)
+    monkeypatch.setattr("oncue.modules.copilot.injector.websockets.connect", fake_connect)
 
     result = await injector.process_transcript("we verliezen offertes", "prospect", 5000)
 

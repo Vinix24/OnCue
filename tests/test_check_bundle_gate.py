@@ -16,7 +16,7 @@ FORBIDDEN_PATHS=(
     # a comment
     "bin"
     "config/objection_responses.yaml"
-    "src/sales_copilot/auth/_dev_keys.py"
+    "src/oncue/auth/_dev_keys.py"
 )
 """
 
@@ -36,7 +36,7 @@ def bundle(tmp_path: Path) -> Path:
     (res / "bin" / "audiotee").write_bytes(b"\xcf\xfa")
     (res / "config").mkdir()
     (res / "config" / "pain_points.yaml").write_text("x: 1\n")
-    pkg = res / "lib" / "python3.12" / "sales_copilot"
+    pkg = res / "lib" / "python3.12" / "oncue"
     pkg.mkdir(parents=True)
     (pkg / "__init__.pyc").write_bytes(b"\x00")
     return root
@@ -61,7 +61,7 @@ def test_forbidden_file_fails_and_is_named(bundle: Path, export_script: Path) ->
 
 
 def test_deep_lane_pyc_fails_even_if_export_list_omits_it(bundle: Path, export_script: Path) -> None:
-    lane = bundle / "Contents" / "Resources" / "lib" / "python3.12" / "sales_copilot" / "modules" / "insight"
+    lane = bundle / "Contents" / "Resources" / "lib" / "python3.12" / "oncue" / "modules" / "insight"
     lane.mkdir(parents=True)
     (lane / "engine.pyc").write_bytes(b"\x00")
     result = run(bundle, export_script)
@@ -70,7 +70,7 @@ def test_deep_lane_pyc_fails_even_if_export_list_omits_it(bundle: Path, export_s
 
 
 def test_forbidden_py_entry_matches_its_pyc(bundle: Path, export_script: Path) -> None:
-    auth = bundle / "Contents" / "Resources" / "lib" / "python3.12" / "sales_copilot" / "auth"
+    auth = bundle / "Contents" / "Resources" / "lib" / "python3.12" / "oncue" / "auth"
     auth.mkdir()
     (auth / "_dev_keys.pyc").write_bytes(b"\x00")
     assert run(bundle, export_script).returncode == 1
@@ -79,10 +79,10 @@ def test_forbidden_py_entry_matches_its_pyc(bundle: Path, export_script: Path) -
 def test_forbidden_member_inside_zip_fails(bundle: Path, export_script: Path) -> None:
     archive = bundle / "Contents" / "Resources" / "lib" / "python312.zip"
     with zipfile.ZipFile(archive, "w") as zf:
-        zf.writestr("sales_copilot/mcp_bridge/host.pyc", b"\x00")
+        zf.writestr("oncue/mcp_bridge/host.pyc", b"\x00")
     result = run(bundle, export_script)
     assert result.returncode == 1
-    assert "python312.zip/sales_copilot/mcp_bridge/host.pyc" in result.stderr
+    assert "python312.zip/oncue/mcp_bridge/host.pyc" in result.stderr
 
 
 def test_bin_is_only_forbidden_where_the_export_root_lands(bundle: Path, export_script: Path) -> None:
@@ -105,7 +105,7 @@ def test_gate_that_cannot_run_is_not_a_pass(bundle: Path, tmp_path: Path, export
 
 
 def test_pyc_that_merely_contains_a_zip_signature_is_not_a_zip(bundle: Path, export_script: Path) -> None:
-    pyc = bundle / "Contents" / "Resources" / "lib" / "python3.12" / "sales_copilot" / "upload.pyc"
+    pyc = bundle / "Contents" / "Resources" / "lib" / "python3.12" / "oncue" / "upload.pyc"
     pyc.write_bytes(b"\x00\x01" + b"PK\x05\x06" + b"\x00" * 20)
     assert run(bundle, export_script).returncode == 0
 
@@ -118,12 +118,12 @@ def _put(bundle: Path, rel: str) -> Path:
 
 
 COMPILED_LAYOUTS = [
-    "sales_copilot/auth/_dev_keys.pyc",
-    "sales_copilot/auth/__pycache__/_dev_keys.cpython-312.pyc",
-    "sales_copilot/auth/__pycache__/_dev_keys.cpython-312.opt-1.pyc",
-    "sales_copilot/auth/__pycache__/_dev_keys.cpython-312.opt-2.pyc",
-    "sales_copilot/auth/__pycache__/_dev_keys.pyc",
-    "sales_copilot/auth/_dev_keys.py",
+    "oncue/auth/_dev_keys.pyc",
+    "oncue/auth/__pycache__/_dev_keys.cpython-312.pyc",
+    "oncue/auth/__pycache__/_dev_keys.cpython-312.opt-1.pyc",
+    "oncue/auth/__pycache__/_dev_keys.cpython-312.opt-2.pyc",
+    "oncue/auth/__pycache__/_dev_keys.pyc",
+    "oncue/auth/_dev_keys.py",
 ]
 
 
@@ -162,7 +162,7 @@ def test_allowed_module_inside_zip_passes(bundle: Path, export_script: Path, lay
 
 
 def test_deep_lane_pycache_fails(bundle: Path, export_script: Path) -> None:
-    _put(bundle, "sales_copilot/mcp_bridge/__pycache__/server.cpython-312.pyc")
+    _put(bundle, "oncue/mcp_bridge/__pycache__/server.cpython-312.pyc")
     assert run(bundle, export_script).returncode == 1
 
 
@@ -172,7 +172,7 @@ def test_deep_lane_only_flag_checks_deep_lane_without_export_script(bundle: Path
     assert subprocess.run(cmd, capture_output=True, text=True, check=False).returncode == 2
     cmd = [sys.executable, str(GATE), str(bundle), "--deep-lane-only"]
     assert subprocess.run(cmd, capture_output=True, text=True, check=False).returncode == 0
-    _put(bundle, "sales_copilot/modules/insight/__pycache__/x.cpython-312.pyc")
+    _put(bundle, "oncue/modules/insight/__pycache__/x.cpython-312.pyc")
     assert subprocess.run(cmd, capture_output=True, text=True, check=False).returncode == 1
 
 
@@ -188,7 +188,10 @@ def test_build_dmg_in_public_tree_builds_from_current_tree(tmp_path: Path) -> No
         (scripts / name).write_text((GATE.parent / name).read_text(encoding="utf-8"))
     result = subprocess.run(
         ["bash", str(scripts / "build_dmg.sh"), "--out", str(tmp_path / "out")],
-        capture_output=True, text=True, check=False, env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin"},
     )
     assert result.returncode != 0
     assert "Public tree: building from" in result.stdout
@@ -206,7 +209,10 @@ def test_build_dmg_in_private_checkout_still_refuses_itself(tmp_path: Path) -> N
     root = GATE.parent.parent
     result = subprocess.run(
         ["bash", str(GATE.parent / "build_dmg.sh"), "--source", str(root), "--out", str(tmp_path)],
-        capture_output=True, text=True, check=False, env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin"},
     )
     assert result.returncode != 0
     assert "refusing to build from the private checkout" in result.stderr
@@ -249,3 +255,15 @@ def test_build_dmg_public_tree_passes_the_forbidden_list() -> None:
     text = (Path(__file__).resolve().parents[1] / "scripts" / "build_dmg.sh").read_text(encoding="utf-8")
     assert "--deep-lane-only" not in text
     assert "--forbidden-file" in text
+
+
+@pytest.mark.parametrize("shell_runtime", [False, True])
+def test_nested_bar_is_always_refused(bundle, export_script, shell_runtime):
+    if shell_runtime:
+        runtime = bundle / "Contents/MacOS/OnCue-runtime"
+        runtime.parent.mkdir()
+        runtime.write_bytes(b"runtime")
+    (bundle / "Contents/Helpers/OnCue Bar.app").mkdir(parents=True)
+    result = run(bundle, export_script)
+    assert result.returncode == 1
+    assert "Contents/Helpers/OnCue Bar.app" in result.stderr

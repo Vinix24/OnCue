@@ -840,7 +840,7 @@ window.resetReportView = () => {
   }
 };
 
-window.SalesCopilotI18n.ready.then(() => window.resetReportView());
+window.OnCueI18n.ready.then(() => window.resetReportView());
 connectReportSocket();
 connectConfigSocket();
 })();

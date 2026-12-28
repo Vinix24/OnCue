@@ -5,8 +5,8 @@ import asyncio
 import numpy as np
 import pytest
 
-from sales_copilot.modules.transcriber.audio_bufferer import AudioBufferer, TurnState
-from sales_copilot.modules.transcriber.inference_queue import SharedInferenceQueue
+from oncue.modules.transcriber.audio_bufferer import AudioBufferer, TurnState
+from oncue.modules.transcriber.inference_queue import SharedInferenceQueue
 
 _SAMPLE_RATE = 16000
 _SPEECH_RMS = 0.1
@@ -250,7 +250,7 @@ async def test_bufferer_with_transcribe_live_true_enqueues_normally(
 async def test_bufferer_recorder_still_called_when_transcribe_live_false(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import sales_copilot.modules.transcriber.audio_bufferer as bufferer_module
+    import oncue.modules.transcriber.audio_bufferer as bufferer_module
 
     queue: SharedInferenceQueue = SharedInferenceQueue(max_size=8)
     stream = _FakeStream([_speech_frame(1600)])

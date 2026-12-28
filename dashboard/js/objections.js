@@ -5,11 +5,6 @@ const objectionsPanel = document.getElementById("objections-panel");
 const heroHeadline = document.getElementById("monologue-warning");
 const MAX_OBJECTIONS = 12;
 const HERO_SPOTLIGHT_MS = 12000;
-// The server sends the teaser in the configured language (policy.response_locked_teaser).
-const RESPONSE_LOCKED_TEASERS = [
-  "\u{1F512} Pro: see the best counter-response",
-  "\u{1F512} Pro: bekijk de beste tegenreactie",
-];
 
 // True while the hero headline is owned by an objection/opportunity spotlight
 // (vs. the default calm line or a coaching/monologue message from app.js).
@@ -103,7 +98,7 @@ const resetHeroSpotlight = () => {
     heroHeadline.hideTimer = null;
   }
   heroHeadline.classList.remove("visible");
-  heroHeadline.style.color = "";
+  heroHeadline.classList.remove("is-danger", "is-warning");
   heroHeadline.textContent = window.t("coaching.monologue_default");
   window.hintFeedback?.hideHero();
 };
@@ -112,8 +107,8 @@ const resetHeroSpotlight = () => {
  * Route a fresh objection to the top hero spotlight as the immediate
  * "say this now" cue: objection category + counter-response, verbatim from
  * the payload. The Pro-lock is respected — when response_suggestion is the
- * RESPONSE_LOCKED_TEASER, the teaser itself is shown, never a fabricated
- * answer.
+ * locked teaser from the language catalogue (`policy.response_locked_teaser`),
+ * the teaser itself is shown, never a fabricated answer.
  *
  * When response_suggestion is empty (no curated response for this category),
  * the hero still spotlights the category + trigger phrase so it is never
@@ -143,7 +138,7 @@ const showObjectionInHero = (payload) => {
     contextUtterance: payload.trigger_phrase || "",
     timestampMs: payload.timestamp_ms,
   });
-  heroHeadline.style.color = "";
+  heroHeadline.classList.remove("is-danger", "is-warning");
   heroHeadline.classList.add("visible");
   if (heroHeadline.hideTimer) {
     clearTimeout(heroHeadline.hideTimer);
@@ -191,7 +186,7 @@ const addObjectionCard = (payload) => {
 
   const response = document.createElement("div");
   response.className = "pain-point-case";
-  if (RESPONSE_LOCKED_TEASERS.includes(payload.response_suggestion)) {
+  if (payload.response_locked) {
     response.classList.add("is-locked");
   }
   response.textContent = payload.response_suggestion || window.t("common.no_suggestion_available");
@@ -227,7 +222,7 @@ window.resetObjectionsPanel = () => {
       heroHeadline.hideTimer = null;
     }
     heroHeadline.classList.remove("visible");
-    heroHeadline.style.color = "";
+    heroHeadline.classList.remove("is-danger", "is-warning");
     heroHeadline.textContent = window.t("coaching.monologue_default");
     window.hintFeedback?.hideHero();
   }

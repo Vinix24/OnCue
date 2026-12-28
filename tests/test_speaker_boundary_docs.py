@@ -6,7 +6,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "sales_copilot" / "modules"
+SRC = ROOT / "src" / "oncue" / "modules"
 DIARIZATION_FILES = sorted((SRC / "diarizer").glob("*.py")) + sorted((SRC / "reports").glob("diarize_*.py"))
 
 # Method/function names that put bytes or objects on disk.

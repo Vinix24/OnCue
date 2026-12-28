@@ -4,10 +4,10 @@
 Leest sessies uit een SQLite-bestand met een ``call_sessions``-tabel en draait op de gekozen
 sessies de ECHTE keten: ``enrich_report`` (via de resolver, taak ``report``) en ``decide_junk``.
 
-    # Kandidaten zoeken: alleen de goedkope telling, geen LLM
+    # Find candidates: only the cheap count, no LLM
     python scripts/eval_report_junk.py --db data/cases.db --scan
 
-    # De echte keten op gekozen sessies (sleutels via de omgeving, nooit geprint)
+    # The real chain on chosen sessions (keys via the environment, never printed)
     python scripts/eval_report_junk.py --db data/cases.db --sessions ab12cd34,ef56gh78 --out result.json
 
 ``--sessions`` accepteert volledige id's of een unieke prefix. De uitvoer bevat per sessie
@@ -30,10 +30,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sales_copilot.core.config import DetectorConfig, load_env
-from sales_copilot.modules.reports.enrichment import ReportEnrichment, enrich_report
-from sales_copilot.modules.reports.generator import SessionData, TranscriptSegment
-from sales_copilot.modules.reports.junk import count_prospect_words, decide_junk
+from oncue.core.config import DetectorConfig, load_env
+from oncue.modules.reports.enrichment import ReportEnrichment, enrich_report
+from oncue.modules.reports.generator import SessionData, TranscriptSegment
+from oncue.modules.reports.junk import count_prospect_words, decide_junk
 
 ID_PREFIX_LEN = 8
 

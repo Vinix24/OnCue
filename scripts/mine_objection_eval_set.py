@@ -30,13 +30,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.core.config import DetectorConfig, load_env  # noqa: E402
-from sales_copilot.modules.detector.eval_mining import (  # noqa: E402
+from oncue.core.config import DetectorConfig, load_env  # noqa: E402
+from oncue.modules.detector.eval_mining import (  # noqa: E402
     classify_records,
     load_records,
     seed_records,
 )
-from sales_copilot.modules.detector.objection_detector import ObjectionRouter  # noqa: E402
+from oncue.modules.detector.objection_detector import ObjectionRouter  # noqa: E402
 
 _DEFAULT_OUTPUT = REPO_ROOT / "data" / "objection_eval" / "mined.jsonl"
 _EXCLUDED_SPEAKERS_ENV = "EVAL_EXCLUDED_SPEAKERS"

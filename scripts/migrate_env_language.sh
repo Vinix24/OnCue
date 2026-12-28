@@ -27,4 +27,4 @@ if [[ -s "$SETTINGS_FILE" && -n "$(tail -c1 "$SETTINGS_FILE")" ]]; then
     printf '\n' >> "$SETTINGS_FILE"
 fi
 printf 'LANGUAGE=nl\nCALL_LANGUAGE=nl\n' >> "$SETTINGS_FILE"
-echo "Existing settings kept in Dutch (LANGUAGE=nl and CALL_LANGUAGE=nl added). For English, set both to en in $SETTINGS_FILE."
+echo "Existing settings kept in Dutch (LANGUAGE=nl and CALL_LANGUAGE=nl added). For English, set both to en and add CALL_LANGUAGE_SOURCE=user in $SETTINGS_FILE."

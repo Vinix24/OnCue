@@ -1,0 +1,126 @@
+# Where the old product name may stay. Checked by scripts/check_old_names.py.
+# path: a glob on the relative path ("*" also crosses "/"). pattern: one of
+# SALES_COPILOT_, sales_copilot, sales-copilot, SalesCopilot, "sales copilot", or "*".
+# Entries for paths the public export never has live in old_name_allowlist_private.yaml.
+strict: true
+allow:
+  - {path: "CHANGELOG.md", pattern: "*", reason: "released history"}
+  - {path: "THIRD_PARTY_LICENSES.md", pattern: "*", reason: "generated licence notices"}
+  - {path: "data/*", pattern: "*", reason: "local data and samples"}
+  - {path: "migrations/*", pattern: "*", reason: "database names"}
+  - {path: "*.sql", pattern: "*", reason: "database names"}
+  - {path: "server/license-worker/*", pattern: "*", reason: "deployed service with its own names"}
+  - {path: "vendor/*", pattern: "*", reason: "vendored code"}
+  - {path: "*/vendor/*", pattern: "*", reason: "vendored code"}
+  - {path: "config/old_name_allowlist.yaml", pattern: "*", reason: "this list"}
+  - {path: "scripts/rebrand.py", pattern: "*", reason: "the rename tool"}
+  - {path: "scripts/check_old_names.py", pattern: "*", reason: "the old-name check"}
+  - {path: "tests/test_rebrand_tool.py", pattern: "*", reason: "tests of the rename tool"}
+  - {path: "tests/test_old_names.py", pattern: "*", reason: "tests of the old-name check"}
+  - {path: "scripts/retire_old_install.sh", pattern: "sales-copilot", reason: "removes the old install and must name it"}
+  - {path: "scripts/retire_old_install.sh", pattern: "sales copilot", reason: "removes the old install and must name it"}
+  - {path: "scripts/launcher/build_app.sh", pattern: "sales-copilot", reason: "removes the old install and must name it"}
+  - {path: "scripts/launcher/build_app.sh", pattern: "sales copilot", reason: "removes the old install and must name it"}
+  - {path: "tests/test_login_item_install.py", pattern: "sales-copilot", reason: "removes the old install and must name it"}
+  - {path: "tests/test_login_item_install.py", pattern: "sales copilot", reason: "removes the old install and must name it"}
+  - {path: "src/*/wizard/detectors.py", pattern: "sales-copilot", reason: "reads the old login item label"}
+  - {path: "tests/test_wizard_pro.py", pattern: "sales-copilot", reason: "reads the old login item label"}
+  # Reads the old name on purpose: the data-folder move, the SALES_COPILOT_* fallback and the old layout.
+  - {path: "src/oncue/core/env_names.py", pattern: "SALES_COPILOT_", reason: "reads the pre-rebrand setting names for one release"}
+  - {path: "src/oncue/core/paths.py", pattern: "SALES_COPILOT_", reason: "renames the pre-rebrand settings in .env"}
+  - {path: "src/oncue/core/paths.py", pattern: "SalesCopilot", reason: "moves the pre-rebrand data folder"}
+  - {path: "native/oncue-bar/Sources/OnCueBarCore/DataFolderMove.swift", pattern: "SalesCopilot", reason: "moves the pre-rebrand data folder"}
+  - {path: "native/oncue-bar/Sources/OnCueBar/ShellAppDelegate.swift", pattern: "SalesCopilot", reason: "moves the pre-rebrand data folder"}
+  - {path: "native/oncue-bar/Tests/OnCueBarCoreTests/DataFolderMoveTests.swift", pattern: "SalesCopilot", reason: "proves the data-folder move"}
+  - {path: "tests/core/test_data_migration.py", pattern: "SalesCopilot", reason: "proves the data-folder move"}
+  - {path: "tests/core/test_data_migration.py", pattern: "SALES_COPILOT_", reason: "proves the settings rename in .env"}
+  - {path: "tests/core/test_env_names.py", pattern: "SALES_COPILOT_", reason: "proves the setting-name fallback"}
+  - {path: "scripts/build_dmg.sh", pattern: "SALES_COPILOT_", reason: "reads the pre-rebrand signing settings for one release"}
+  - {path: "scripts/sign_app.py", pattern: "SALES_COPILOT_", reason: "reads the pre-rebrand signing settings for one release"}
+  - {path: "scripts/shell_attribution_probe.sh", pattern: "SALES_COPILOT_", reason: "reads the pre-rebrand signing setting for one release"}
+  - {path: "tests/test_sign_app.py", pattern: "SALES_COPILOT_", reason: "proves the signing-setting fallback"}
+  - {path: "tests/test_build_dmg_plan.py", pattern: "SALES_COPILOT_", reason: "clears the pre-rebrand settings so the shell cannot leak them in"}
+  - {path: "tests/conftest.py", pattern: "SALES_COPILOT_", reason: "clears the pre-rebrand settings so the shell cannot leak them in"}
+  - {path: "scripts/measure_live_detection.py", pattern: "SALES_COPILOT_", reason: "strips the pre-rebrand settings from the measured server"}
+  - {path: "scripts/bootstrap.sh", pattern: "sales_copilot", reason: "detects a release with the pre-rebrand package layout"}
+  - {path: "tests/test_install_release_route.py", pattern: "sales_copilot", reason: "proves the pre-rebrand package layout is detected"}
+  - {path: "tests/test_install_release_route.py", pattern: "sales-copilot", reason: "proves the old login item is carried over"}
+  - {path: "tests/test_install_scripts.py", pattern: "sales_copilot", reason: "proves the pre-rebrand package layout is detected"}
+  - {path: "scripts/retire_old_install.sh", pattern: "sales_copilot", reason: "removes the old install and must name it"}
+  - {path: "tests/test_login_item_install.py", pattern: "sales_copilot", reason: "removes the old install and must name it"}
+  - {path: "scripts/launcher/README.md", pattern: "sales copilot", reason: "removes the old install and must name it"}
+  - {path: "scripts/launcher/stop-oncue.command", pattern: "sales-copilot", reason: "removes the old launcher's pid file"}
+  # Stored or wire names: renaming them drops saved state or breaks the other side.
+  - {path: "dashboard/js/consent.js", pattern: "sales-copilot", reason: "browser storage key; a new key would ask consent again on every install"}
+  - {path: "dashboard/js/setup.js", pattern: "sales-copilot", reason: "browser storage key; a new key would drop the saved setup"}
+  - {path: "demo/demo-shim.js", pattern: "sales-copilot", reason: "clears the same browser storage keys"}
+  - {path: "tests/js/consent_once.test.mjs", pattern: "sales-copilot", reason: "browser storage key of consent.js"}
+  - {path: "tests/js/setup_client_picker.test.mjs", pattern: "sales-copilot", reason: "browser storage key of setup.js"}
+  - {path: "tests/js/setup_modules.test.mjs", pattern: "sales-copilot", reason: "browser storage key of setup.js"}
+  - {path: "src/oncue/websocket/hub.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "src/oncue/sample_aha/player.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "dashboard/tester.html", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "dashboard/wizard/index.html", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "scripts/measure_live_detection.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "scripts/measure_live_vs_postcall.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "scripts/test_dashboard.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "scripts/test_start_call.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "docs/ARCHITECTURE.md", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "docs/DPIA_RECRUITMENT.md", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/conftest.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_config_e2e.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_consent_window_answers.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_server_without_detector_extra.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_hub_endpoints.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_sample_aha_e2e.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_start_call_e2e.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/test_wizard_browser.py", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/js/consent_window.test.mjs", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  - {path: "tests/js/report_enrichment.test.mjs", pattern: "sales-copilot", reason: "token header hub_auth.py checks; the bridge, scripts and open dashboards send it"}
+  # Licence and auth code: wire names, the pre-rebrand fallback and the contract the deployed licence worker shares.
+  - {path: "src/oncue/websocket/hub_auth.py", pattern: "sales-copilot", reason: "token header name the dashboard, bridge and scripts send"}
+  - {path: "dashboard/js/copilot-auth.js", pattern: "sales-copilot", reason: "token header name hub_auth.py checks"}
+  - {path: "tests/auth/test_feature_policy_bypass.py", pattern: "sales-copilot", reason: "token header name hub_auth.py checks"}
+  - {path: "src/oncue/auth/revocation_cache.py", pattern: "sales_copilot", reason: "reads the pre-rebrand revocation cache while the new one is absent"}
+  - {path: "tests/auth/test_revocation_cache.py", pattern: "sales_copilot", reason: "proves the pre-rebrand revocation cache is read"}
+  - {path: "tests/auth/test_revocation_cache.py", pattern: "SalesCopilot", reason: "guards that the parked old domain never comes back"}
+  - {path: "tests/auth/test_revocation_cache.py", pattern: "SALES_COPILOT_", reason: "proves the pre-rebrand setting name is enforced the same way"}
+  - {path: "tests/auth/test_startup_check_authority.py", pattern: "SALES_COPILOT_", reason: "proves the pre-rebrand setting name is enforced the same way"}
+  - {path: "tests/test_license_key.py", pattern: "SALES_COPILOT_", reason: "proves the pre-rebrand setting name is enforced the same way"}
+  - {path: "tests/auth/test_dev_build_full_access.py", pattern: "SALES_COPILOT_", reason: "proves the pre-rebrand setting name is enforced the same way"}
+  - {path: "scripts/sign_license.py", pattern: "SALES_COPILOT_", reason: "reads the pre-rebrand signing-key setting for one release"}
+  - {path: "scripts/embed_prod_pubkey.py", pattern: "SALES_COPILOT_", reason: "reads the pre-rebrand public-key setting for one release"}
+  - {path: "docs/contracts/license_pro_schemas.json", pattern: "SalesCopilot", reason: "schema identifier ($id) that nothing reads: not the licence worker, not any code or test"}
+  # File and global names that documentation describes; renamed with the release docs PR.
+  - {path: "presentation/index.html", pattern: "sales-copilot", reason: "theme file name that docs/TTD.md describes; renamed with the release docs PR"}
+  - {path: "docs/TTD.md", pattern: "sales-copilot", reason: "theme file name; renamed with the release docs PR"}
+  - {path: "tests/test_presentation_local_assets.py", pattern: "sales-copilot", reason: "theme file name; renamed with the release docs PR"}
+  - {path: "presentation/landing/*.js", pattern: "SALES_COPILOT_", reason: "landing-page global that docs/LANDING_DEPLOY.md describes; renamed with the release docs PR"}
+  - {path: "docs/LANDING_DEPLOY.md", pattern: "SALES_COPILOT_", reason: "landing-page global; renamed with the release docs PR"}
+  - {path: ".gitignore", pattern: "sales-copilot", reason: "icon file name that scripts/launcher/README.md describes; renamed with the release docs PR"}
+  - {path: "scripts/export_public.sh", pattern: "sales-copilot", reason: "icon file name; renamed with the release docs PR"}
+  - {path: "scripts/launcher/icon/generate_icon.py", pattern: "sales-copilot", reason: "icon file name; renamed with the release docs PR"}
+  - {path: "scripts/launcher/README.md", pattern: "sales-copilot", reason: "icon file name; renamed with the release docs PR"}
+  - {path: "setup_app.py", pattern: "sales-copilot", reason: "icon file name; renamed with the release docs PR"}
+  - {path: "tests/test_install_scripts.py", pattern: "sales-copilot", reason: "icon file name; renamed with the release docs PR"}
+  # Documentation that describes the fallback or the old folder to the user.
+  - {path: "README.md", pattern: "SalesCopilot", reason: "tells the user the old data folder is still picked up"}
+  - {path: "INSTALL.md", pattern: "SalesCopilot", reason: "tells the user the old data folder is still picked up"}
+  - {path: "INSTALL.md", pattern: "SALES_COPILOT_", reason: "tells the user the old setting names still work"}
+  - {path: "docs/PRIVACY.md", pattern: "SalesCopilot", reason: "tells the user where the old data folder was"}
+  - {path: "docs/TTD.md", pattern: "SalesCopilot", reason: "describes the data-folder move"}
+  - {path: "docs/WINDOWS_TESTPLAN.md", pattern: "SalesCopilot", reason: "checks the old data folder is absent"}
+  - {path: "docs/LICENSE_KEY.md", pattern: "SALES_COPILOT_", reason: "tells the user the old setting names still work"}
+  - {path: "docs/MCP_BRIDGE.md", pattern: "SALES_COPILOT_", reason: "tells the user the old setting names still work"}
+  # History.
+  - {path: "docs/decisions/*", pattern: "*", reason: "dated decision records"}
+  - {path: "changelog.d/rebrand-*", pattern: "*", reason: "describes the rename itself"}
+  - {path: "changelog.d/revocation-url-live-worker.fixed.md", pattern: "SalesCopilot", reason: "names the old domain the fix moved away from"}
+  # Renamed with the repository move (R4): repository URL, VNX project id, CI runner directories, .claude/.
+  - {path: ".claude/*", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}
+  - {path: ".github/workflows/*", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}
+  - {path: "FEATURE_PLAN.md", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}
+  - {path: "docs/PUBLIC_RELEASE.md", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}
+  - {path: "scripts/oncue_chain.sh", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}
+  - {path: "sales-agent/.mcp.json", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}
+  - {path: "sales-agent/bin/oncue-mcp", pattern: "sales-copilot", reason: "renamed with the repository move (R4)"}

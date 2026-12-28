@@ -1,6 +1,6 @@
 # Scripted Sales Call (EN) - Short Route Verification
 
-Use this for PR-77 language routing smoke test with `CALL_LANGUAGE=en`.
+Use this for PR-77 language routing smoke test with `CALL_LANGUAGE=en` and `CALL_LANGUAGE_SOURCE=user` in `.env`.
 
 Set:
 

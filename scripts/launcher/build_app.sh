@@ -31,7 +31,7 @@ fi
 TMP_SCRIPT="$(mktemp -t oncue_launcher_source)"
 trap 'rm -f "$TMP_SCRIPT"' EXIT
 
-# A thin layer: show the mode choice, then delegate the actual launch work to
+# A thin layer: delegate the launch work to
 # oncue-launch.sh (scripts/launcher/oncue-launch.sh) so this AppleScript and
 # start-oncue.command are no longer two copies of the same launch logic.
 cat > "$TMP_SCRIPT" <<'APPLESCRIPT'
@@ -83,59 +83,11 @@ on run
 			end if
 		end if
 
-		-- The dialog follows the install's language: LANGUAGE in the settings file
-		-- of the install this app launches (English unless it says nl). Read at
-		-- runtime from the located install, never from a hardcoded path.
-		set languageScript to (do shell script "dirname " & quoted form of launcherScript) & "/oncue-language.sh"
-		set repoRoot to do shell script "cd \"$(dirname " & quoted form of launcherScript & ")/../..\" && pwd"
-		set uiLanguage to do shell script "bash " & quoted form of languageScript & " " & quoted form of repoRoot
-
-		if uiLanguage is "nl" then
-			set dialogText to "Wat wil je doen?
-
-Opnemen en uitschrijven: neemt beide kanten van het gesprek op en geeft je daarna een leesbaar transcript. Alles blijft op deze computer.
-
-Live coach: de volledige versie van het dashboard met live transcriptie, detectie en coaching."
-			set cancelLabel to "Annuleer"
-			set coachLabel to "Live coach"
-			set recordLabel to "Opnemen en uitschrijven"
-			set dashboardNote to "Dashboard + presentatie open. Klaar voor call."
-			set recordNote to "Opnemen klaar. Twee meters en de timer staan open."
-		else
-			set dialogText to "What do you want to do?
-
-Record and transcribe: records both sides of the call and gives you a readable transcript afterwards. Everything stays on this computer.
-
-Live coach: the full dashboard with live transcription, detection and coaching."
-			set cancelLabel to "Cancel"
-			set coachLabel to "Live coach"
-			set recordLabel to "Record and transcribe"
-			set dashboardNote to "Dashboard + presentation open. Ready for the call."
-			set recordNote to "Recording ready. Two meters and the timer are open."
-		end if
-
-		set userChoice to button returned of (display dialog dialogText buttons {cancelLabel, coachLabel, recordLabel} default button recordLabel with title "OnCue")
-
-		if userChoice is cancelLabel then
-			return
-		end if
-
-		if userChoice is coachLabel then
-			set launchMode to "dashboard"
-		else
-			set launchMode to "record"
-		end if
-
-		do shell script "bash " & quoted form of launcherScript & " " & launchMode
-
-		if launchMode is "dashboard" then
-			display notification dashboardNote with title "OnCue Ready" sound name "Glass"
-		else
-			display notification recordNote with title "OnCue Ready" sound name "Glass"
-		end if
+		do shell script "bash " & quoted form of launcherScript
+		display notification "Library open. Ready for a call." with title "OnCue Ready" sound name "Glass"
 	on error errMsg number errNum
 		if errNum is -128 then
-			-- User cancelled the dialog or the folder picker — do nothing.
+			-- User cancelled the folder picker — do nothing.
 			return
 		end if
 		display alert "OnCue Start Failed" message errMsg
@@ -157,9 +109,9 @@ fi
 touch "$APP_PATH"
 
 _blue "Re-signing bundle (ad-hoc) ..."
-# osacompile ondertekent ad-hoc tijdens het compileren; de PlistBuddy-
-# aanpassing en de icoon-kopie hierboven verbreken dat zegel. Re-signen moet
-# daarom de laatste bundle-mutatie zijn.
+# osacompile signs ad-hoc while compiling; the PlistBuddy change and the
+# icon copy above break that seal. Re-signing must therefore be the last
+# bundle mutation.
 codesign --force --sign - "$APP_PATH"
 codesign --verify --strict "$APP_PATH" || _fail "codesign verify failed for $APP_PATH"
 

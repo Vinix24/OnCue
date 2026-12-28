@@ -1,6 +1,6 @@
 import pytest
 
-from sales_copilot.modules.transcriber import __main__ as transcriber_main
+from oncue.modules.transcriber import __main__ as transcriber_main
 
 
 class _FakeStream:

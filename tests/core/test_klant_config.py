@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core import klant_config
+from oncue.core import klant_config
 
 
 def _write_klant_yaml(directory: Path, content: str) -> Path:
@@ -186,7 +186,7 @@ def test_extra_field_is_rejected(tmp_path: Path) -> None:
 
 
 def test_default_root_falls_back_to_context_docs_upload_root(tmp_path: Path, monkeypatch) -> None:
-    from sales_copilot.core import context_docs
+    from oncue.core import context_docs
 
     monkeypatch.setattr(context_docs, "UPLOAD_ROOT", tmp_path)
     _write_klant_yaml(tmp_path / "default-root-client", "bedrijf: Acme BV\n")

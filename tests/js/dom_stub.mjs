@@ -159,8 +159,30 @@ class Element {
     return child;
   }
 
+  /** DOM's Element.append: one or more nodes, in order. */
+  append(...nodes) {
+    nodes.forEach((node) => {
+      if (typeof node === "string") {
+        this._text += node;
+        return;
+      }
+      this.appendChild(node);
+    });
+  }
+
   get firstChild() {
     return this.children[0] || null;
+  }
+
+  get parentElement() {
+    return this.parentNode;
+  }
+
+  /** DOM's Node.isConnected: true while the node hangs off the document. */
+  get isConnected() {
+    let node = this;
+    while (node.parentNode) node = node.parentNode;
+    return node.tagName === "HTML";
   }
 
   insertBefore(child, reference) {
@@ -209,6 +231,13 @@ class Element {
     }
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name.startsWith("data-")) {
+      delete this.dataset[camel(name.slice(5))];
+    }
+  }
+
   getAttribute(name) {
     return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null;
   }
@@ -222,8 +251,13 @@ class Element {
 
   /** Fire every listener registered for `type` -- the tests' input verb. */
   fire(type, event = {}) {
-    (this.listeners.get(type) || []).forEach((handler) => handler({ type, target: this, ...event }));
+    const payload = { type, target: this, preventDefault() {}, ...event };
+    (this.listeners.get(type) || []).forEach((handler) => handler(payload));
   }
+
+  scrollIntoView() { this.scrolledIntoView = true; }
+
+  focus() { this.ownerDocument.activeElement = this; }
 
   click() {
     this.fire("click");
@@ -318,11 +352,32 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
   const sockets = [];
   const missingI18nKeys = [];
 
+  class TextNode {
+    constructor(text) {
+      this.textContent = String(text);
+      this.parentNode = null;
+      this.children = [];
+      // querySelector walks every descendant; a text node can never match, so
+      // give it the surface matchesPart() touches instead of special-casing it.
+      this.tagName = "#TEXT";
+      this.className = "";
+      this.attributes = {};
+      this.dataset = {};
+      this.style = {};
+      this.classList = { contains: () => false };
+    }
+
+    getAttribute() {
+      return null;
+    }
+  }
+
   const document = {
     readyState: "complete",
     body,
     documentElement: root,
-    createElement: (tag) => new Element(tag),
+    createElement: (tag) => Object.assign(new Element(tag), { ownerDocument: document }),
+    createTextNode: (text) => new TextNode(text),
     getElementById: (id) => descendants(root).find((element) => element.id === id) || null,
     querySelector: (selector) => queryAll(root, selector)[0] || null,
     querySelectorAll: (selector) => queryAll(root, selector),
@@ -387,8 +442,10 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
 
     /** Deliver one server -> client message, exactly as the hub would. */
     deliver(payload) {
-      const data = JSON.stringify(payload);
-      (this.listeners.get("message") || []).forEach((handler) => handler({ data }));
+      const event = { data: JSON.stringify(payload) };
+      // Browsers fire onmessage as well as the addEventListener handlers.
+      if (typeof this.onmessage === "function") this.onmessage(event);
+      (this.listeners.get("message") || []).forEach((handler) => handler(event));
     }
 
     send() {}
@@ -407,6 +464,18 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
     }
   }
 
+  // window-level events: modules dispatch CustomEvents (e.g. first-start.js
+  // signals completion) that page scripts listen to.
+  const windowListeners = new Map();
+  class FakeCustomEvent {
+    constructor(type, init = {}) {
+      this.type = String(type);
+      this.detail = init.detail;
+    }
+  }
+
+  const fetchCalls = [];
+
   const context = {
     console,
     document,
@@ -415,6 +484,20 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
     location: { host: "localhost:8760", href: "http://localhost:8760/" },
     Date: FakeDate,
     WebSocket: FakeWebSocket,
+    CustomEvent: FakeCustomEvent,
+    addEventListener(type, handler) {
+      if (!windowListeners.has(type)) {
+        windowListeners.set(type, []);
+      }
+      windowListeners.get(type).push(handler);
+    },
+    removeEventListener(type, handler) {
+      windowListeners.set(type, (windowListeners.get(type) || []).filter((fn) => fn !== handler));
+    },
+    dispatchEvent(event) {
+      (windowListeners.get(event.type) || []).forEach((handler) => handler(event));
+      return true;
+    },
     MutationObserver: class {
       observe() {}
     },
@@ -429,6 +512,7 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
     },
     clearInterval: () => {},
     fetch: async (url) => {
+      fetchCalls.push(String(url));
       const key = Object.keys(routes).find((route) => String(url).includes(route));
       if (key === undefined) {
         throw new Error(`fetch: no stubbed route for ${url}`);
@@ -439,7 +523,7 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
     t,
     copilotAuthReady: Promise.resolve(),
     copilotAuthHeaders: () => ({}),
-    SalesCopilotI18n: { t, ready: Promise.resolve(), DEFAULT_LANGUAGE: "nl" },
+    OnCueI18n: { t, ready: Promise.resolve(), DEFAULT_LANGUAGE: "nl" },
   };
   context.window = context;
   vm.createContext(context);
@@ -452,6 +536,7 @@ export function createEnvironment({ routes = {}, storage = {}, language = "nl" }
     timers,
     sockets,
     storage: store,
+    fetchCalls,
     missingI18nKeys,
     /** Append `element` to <body>. */
     mount(element) {

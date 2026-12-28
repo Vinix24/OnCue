@@ -46,7 +46,7 @@ What makes a quit action risky today:
    - The marker file goes away only when `transcript.md` exists or the transcription has failed for good. In that case the server writes the reason in the session folder.
 
 8. **Two quit routes, one transition.**
-   - "Quit OnCue" in the bar (right-click) asks for confirmation first when a recording runs.
+   - "Quit OnCue" in the bar (the X at the right edge, or the right-click menu) asks for confirmation first when a recording runs.
    - `scripts/launcher/stop-oncue.command` stops the recording server and the bar as well, each by the process id the launcher wrote. It reads `/status` first. During a recording it asks for confirmation. When `/status` does not answer it says the status is unknown and asks whether to stop anyway.
    - Stopping is always SIGTERM so the transition runs.
    - The question is a convenience, not a guarantee. The guarantee is the transition.
@@ -78,3 +78,12 @@ What makes a quit action risky today:
 - A hard stop (SIGKILL, power loss) still loses at most the last `flush_seconds` of audio. The docs must say so.
 - The shutdown transition and the recovery must exist before any quit route ships.
 - `GET /status`, the `.transcribe-pending` and `.recording` markers and the `"recovered": true` field become part of the server's observable contract.
+
+## Implementation status (2026-12-08)
+
+This section records where the described parts live now; the decision above is unchanged. Since ADR-010 there is one server on one port, so `scripts/record_server.py` and port 8780 no longer exist (nothing in `src/` reads `RECORDER_PORT`).
+
+- Context and point 4: the recording WebSocket `/ws`, `GET /status` and `GET /bar` are served by the notetaker routes in `src/oncue/notetaker/api.py`, composed into the one server in `src/oncue/server/app.py` on `WS_HUB_PORT` (default 8760). The transcription queue is `TranscriptionQueue` in `src/oncue/server/transcription.py`.
+- Point 6: the shutdown transition is `shutdown()` in `src/oncue/server/lifecycle.py`, run by the server's lifespan.
+- Point 7: recovery at start is `recover_sessions` in `src/oncue/notetaker/recovery.py`, called from the lifespan in `src/oncue/server/lifecycle.py`. The markers `.transcribe-pending` and `.recording` are defined in `src/oncue/core/recording_library.py`.
+- Point 5: the bar is started by `BarSupervisor` in `src/oncue/server/lifecycle.py` (`src/oncue/server/main.py` creates it); the macOS shell is described in ADR-011.

@@ -6,9 +6,9 @@ import logging
 
 import pytest
 
-import sales_copilot.__main__ as app_main
-from sales_copilot.__main__ import _guarded_task, _parse_call_config
-from sales_copilot.core.config import WebSocketConfig, build_module_configs
+import oncue.__main__ as app_main
+from oncue.__main__ import _guarded_task, _parse_call_config
+from oncue.core.config import WebSocketConfig, build_module_configs
 
 
 def _make_fake_ws_connect(published_payloads: list[dict]):
@@ -51,7 +51,7 @@ async def test_guarded_task_logs_crash_and_publishes_event(
     async def _crasher() -> None:
         raise RuntimeError("detector exploded")
 
-    with caplog.at_level(logging.ERROR, logger="sales_copilot.__main__"):
+    with caplog.at_level(logging.ERROR, logger="oncue.__main__"):
         await _guarded_task(_crasher(), "detector", crashed_modules, ws_config)
 
     assert "detector" in crashed_modules
@@ -95,7 +95,7 @@ async def test_guarded_task_warns_when_publish_fails_but_retains_crash(
     async def _crasher() -> None:
         raise RuntimeError("detector exploded")
 
-    with caplog.at_level(logging.WARNING, logger="sales_copilot.__main__"):
+    with caplog.at_level(logging.WARNING, logger="oncue.__main__"):
         await _guarded_task(_crasher(), "detector", crashed_modules, ws_config)
 
     # The crash is retained regardless of whether the failure could be published.

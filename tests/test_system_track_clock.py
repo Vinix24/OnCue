@@ -10,11 +10,11 @@ import time
 import numpy as np
 import pytest
 
-import sales_copilot.audio.blackhole as bh
-import sales_copilot.audio.capture as cap
-from sales_copilot.audio.blackhole import BlackHoleStream
-from sales_copilot.audio.capture import AudioConfig, AudioTeeStream
-from sales_copilot.audio.tap_health import TapAttachState
+import oncue.audio.blackhole as bh
+import oncue.audio.capture as cap
+from oncue.audio.blackhole import BlackHoleStream
+from oncue.audio.capture import AudioConfig, AudioTeeStream
+from oncue.audio.tap_health import TapAttachState
 
 CHUNK = 1600  # 0.1 s at 16 kHz
 CHUNK_S = 0.1
@@ -211,7 +211,9 @@ def test_audiotee_only_one_loss_warning_per_outage(monkeypatch, tmp_path) -> Non
     stream, popen, clock, warnings = _tee(monkeypatch, tmp_path)
     _feed(stream, popen.procs[0], clock, 0.1, 3)
     popen.procs[0].die()
-    _wait(lambda: stream._needs_restart)  # noqa: SLF001
+    # The reader sets _needs_restart before it emits the warning; wait for the warning
+    # this test asserts, so a scheduling gap between the two is not a failure.
+    _wait(lambda: len(warnings) == 1)
     assert len(warnings) == 1
     assert "restarted automatically" in warnings[0]["message"]
     stream.stop()

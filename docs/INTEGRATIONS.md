@@ -346,8 +346,7 @@ contains all structured data needed to push to a CRM:
 Full field-by-field contract, redaction behavior (`REPORT_REDACT_PII`), retry/timeout
 config, and the atomic-write guarantee: [MODULE4.md](MODULE4.md) ("Report Delivery").
 
-**HubSpot sync** is available in the Pro tier. Other CRM integrations (Pipedrive,
-Salesforce, Teamleader) are on the Enterprise roadmap.
+**CRM sync** (HubSpot, Pipedrive, Salesforce, Teamleader) is not built yet; it is on the roadmap.
 
 ---
 
@@ -359,10 +358,10 @@ implementation requires implementing the protocol and registering it in the fact
 ### Custom transcription backend
 
 Implement the `TranscriptionBackend` Protocol from
-`src/sales_copilot/modules/transcriber/backends/base.py`:
+`src/oncue/modules/transcriber/backends/base.py`:
 
 ```python
-from sales_copilot.modules.transcriber.backends.base import TranscriptionBackend
+from oncue.modules.transcriber.backends.base import TranscriptionBackend
 
 class MyBackend:
     async def start(self, stop_event: asyncio.Event) -> None:
@@ -378,13 +377,13 @@ class MyBackend:
         ...
 ```
 
-Register it in `src/sales_copilot/modules/transcriber/backends/__init__.py` and
+Register it in `src/oncue/modules/transcriber/backends/__init__.py` and
 add the backend name to the `WHISPER_BACKEND` config key.
 
 ### Custom audio capture backend
 
 Implement the `AudioStream` Protocol from
-`src/sales_copilot/audio/capture.py`:
+`src/oncue/audio/capture.py`:
 
 ```python
 class AudioStream(Protocol):
@@ -396,7 +395,7 @@ class AudioStream(Protocol):
 ### Custom case storage backend
 
 Implement a case store class that matches the interface in
-`src/sales_copilot/modules/slides/case_db.py` and register it via
+`src/oncue/modules/slides/case_db.py` and register it via
 `CASE_DB_TYPE` in `.env`.
 
 ---

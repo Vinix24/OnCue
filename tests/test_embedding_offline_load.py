@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector import router as router_module
-from sales_copilot.modules.detector.model_cache import embedding_model_cached
-from sales_copilot.modules.detector.router import build_encoder
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector import router as router_module
+from oncue.modules.detector.model_cache import embedding_model_cached
+from oncue.modules.detector.router import build_encoder
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODEL = "paraphrase-multilingual-MiniLM-L12-v2"
@@ -194,7 +194,7 @@ def test_cached_router_makes_no_outbound_request(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(socket.socket, "connect_ex", _guard(real_connect_ex))
     monkeypatch.setattr(socket, "getaddrinfo", _guard(real_getaddrinfo))
 
-    router = router_module.PainPointRouter(DetectorConfig.from_env())
+    router = router_module.PainPointRouter(DetectorConfig.from_env(), language="nl")
     router.classify("we zitten uren aan offertes")
 
     assert attempts == []

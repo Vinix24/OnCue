@@ -60,7 +60,6 @@ class Env:
             d.mkdir(parents=True)
         self.script = launcher / "stop-oncue.command"
         shutil.copy(STOP_SOURCE, self.script)
-        (self.repo / "scripts" / "record_server.py").write_text(FAKE_SERVER)
         python = self.repo / ".venv" / "bin" / "python"
         python.write_text(f'#!/bin/bash\nexec "{sys.executable}" "$@"\n')
         python.chmod(0o755)
@@ -82,8 +81,9 @@ class Env:
         return proc
 
     def record_server(self) -> subprocess.Popen:
-        proc = self.start([sys.executable, "scripts/record_server.py"])
-        (self.pids / "oncue-launcher-record.pid").write_text(f"{proc.pid}\n")
+        # The command line carries "-m oncue", the marker the stop script matches.
+        proc = self.start([sys.executable, "-c", FAKE_SERVER, "-m", "oncue"])
+        (self.pids / "oncue-launcher-server.pid").write_text(f"{proc.pid}\n")
         return proc
 
     def answer_status(self, body: str) -> None:
@@ -94,7 +94,7 @@ class Env:
             **os.environ,
             "PATH": f"{self.fakebin}:{os.environ['PATH']}",
             "ONCUE_PID_DIR": str(self.pids),
-            "ONCUE_RECORD_PORT": str(_free_port()),
+            "ONCUE_SERVER_PORT": str(_free_port()),
             "FAKE_STATUS_FILE": str(self.status_file),
         }
         return subprocess.run(
@@ -135,7 +135,7 @@ def test_nothing_running_asks_nothing_and_signals_nothing(env):
     result = env.run()
     assert result.returncode == 0, result.stderr
     assert "[j/N]" not in result.stdout
-    assert "Geen opname-server actief" in result.stdout
+    assert "Geen server actief" in result.stdout
     assert "OnCue is gestopt." in result.stdout
     assert bystander.poll() is None
 
@@ -149,7 +149,7 @@ def test_live_server_without_status_answer_asks_and_n_signals_nothing(env):
     time.sleep(0.5)
     assert server.poll() is None
     assert env.pkill_calls() == []
-    assert (env.pids / "oncue-launcher-record.pid").exists()
+    assert (env.pids / "oncue-launcher-server.pid").exists()
 
 
 def test_live_server_with_unusable_status_asks(env):
@@ -201,10 +201,10 @@ def test_recording_confirmed_sends_sigterm_and_waits_for_exit(env):
     env.answer_status(_status("recording", server.pid))
     result = env.run(stdin="j\n")
     assert result.returncode == 0, result.stderr
-    assert "Opname-server gestopt" in result.stdout
+    assert "Server gestopt" in result.stdout
     assert _wait_exit(server)
     assert server.returncode == -15
-    assert f"rm -f {env.pids}/oncue-launcher-record.pid" in env.fake_calls()
+    assert f"rm -f {env.pids}/oncue-launcher-server.pid" in env.fake_calls()
 
 
 @pytest.mark.parametrize("phase", ["ready", "failed", "idle"])
@@ -229,18 +229,18 @@ def test_transcribing_asks_nothing_and_stops_the_server(env):
 
 def test_pid_file_naming_another_process_is_not_signalled(env):
     other = env.start(["sleep", "300"])
-    (env.pids / "oncue-launcher-record.pid").write_text(f"{other.pid}\n")
+    (env.pids / "oncue-launcher-server.pid").write_text(f"{other.pid}\n")
     env.answer_status(_status("idle", 0))
     result = env.run()
     assert result.returncode == 0, result.stderr
-    assert "Geen opname-server actief" in result.stdout
+    assert "Geen server actief" in result.stdout
     time.sleep(0.5)
     assert other.poll() is None
 
 
 def test_garbage_pid_file_is_not_signalled(env):
-    (env.pids / "oncue-launcher-record.pid").write_text("not-a-pid\n")
+    (env.pids / "oncue-launcher-server.pid").write_text("not-a-pid\n")
     env.answer_status(_status("idle", 0))
     result = env.run()
     assert result.returncode == 0, result.stderr
-    assert "Geen opname-server actief" in result.stdout
+    assert "Geen server actief" in result.stdout

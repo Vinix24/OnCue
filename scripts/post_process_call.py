@@ -74,9 +74,9 @@ def _transcribe_to_segments(wav_path: Path) -> list[dict]:
     """
     import asyncio
 
-    from sales_copilot.core.config import TranscriberConfig, load_env
-    from sales_copilot.modules.transcriber.backends import create_backend
-    from sales_copilot.modules.transcriber.backends.model_names import resolve_mlx_repo
+    from oncue.core.config import TranscriberConfig, load_env
+    from oncue.modules.transcriber.backends import create_backend
+    from oncue.modules.transcriber.backends.model_names import resolve_mlx_repo
 
     load_env()
     cfg = TranscriberConfig.from_env()
@@ -130,13 +130,13 @@ def _load_segments_from_json(json_path: Path) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from sales_copilot.modules.reports.diarize_merge import (  # noqa: PLC0415
+    from oncue.modules.reports.diarize_merge import (  # noqa: PLC0415
         BACKEND_CHOICES,
         diarize_audio,
         merge_diarization,
         render_labeled,
     )
-    from sales_copilot.modules.reports.diarize_sherpa import DEFAULT_CLUSTER_THRESHOLD  # noqa: PLC0415
+    from oncue.modules.reports.diarize_sherpa import DEFAULT_CLUSTER_THRESHOLD  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(
         description="Post-process a recorded call: diarize + merge -> speaker-labeled transcript.",
@@ -213,7 +213,28 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     wav_path: Path = args.wav.expanduser().resolve()
+    if wav_path.is_dir():
+        # The notetaker can delete its WAVs after transcription (NOTETAKER_KEEP_AUDIO=false).
+        wavs = sorted(wav_path.glob("*.wav"))
+        if not wavs:
+            print(
+                f"Error: no audio in {wav_path} (it may have been removed after transcription).",
+                file=sys.stderr,
+            )
+            return 1
+        print(
+            f"Error: expected a WAV file, not a directory; pick one of: {', '.join(w.name for w in wavs)}",
+            file=sys.stderr,
+        )
+        return 1
     if not wav_path.exists():
+        if (wav_path.parent / "transcript.md").is_file():
+            print(
+                f"Error: no audio at {wav_path} (the notetaker removes the WAVs after "
+                "transcription when NOTETAKER_KEEP_AUDIO=false).",
+                file=sys.stderr,
+            )
+            return 1
         print(f"Error: WAV file not found: {wav_path}", file=sys.stderr)
         return 1
 

@@ -1,4 +1,4 @@
-"""English is the default of a new install; Dutch is a setting (UI, call, Whisper, teaser, vocabulary)."""
+"""A new install has an English UI and, until the user picks a call language, Dutch live calls."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sales_copilot.core import i18n, lang_router
-from sales_copilot.core.config import DetectorConfig, I18nConfig, TranscriberConfig
+from oncue.core import i18n, lang_router
+from oncue.core.config import DetectorConfig, I18nConfig, TranscriberConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOG_DIR = REPO_ROOT / "config" / "i18n"
@@ -33,11 +33,11 @@ def _flatten(node: object, prefix: str = "") -> set[str]:
 # --- defaults ---------------------------------------------------------------
 
 
-def test_without_language_env_ui_call_and_whisper_are_english() -> None:
+def test_without_language_env_ui_is_english_and_call_and_whisper_are_dutch() -> None:
     assert I18nConfig.from_env().language == "en"
     assert i18n.configured_language() == "en"
-    assert DetectorConfig.from_env().call_language == "en"
-    assert TranscriberConfig.from_env().language == "en"
+    assert DetectorConfig.from_env().call_language == "nl"
+    assert TranscriberConfig.from_env().language == "nl"
 
 
 def test_dutch_is_a_setting(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -57,16 +57,16 @@ def test_whisper_language_overrides_call_language(monkeypatch: pytest.MonkeyPatc
     assert DetectorConfig.from_env().call_language == "nl"
 
 
-def test_env_example_ships_english_and_whisper_follows_call_language() -> None:
+def test_env_example_ships_an_english_ui_and_whisper_follows_call_language() -> None:
     lines = (REPO_ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
 
     assert "LANGUAGE=en" in lines
-    assert "CALL_LANGUAGE=en" in lines
+    assert not any(line.startswith("CALL_LANGUAGE=") for line in lines)
     assert not any(line.startswith("WHISPER_LANGUAGE=") for line in lines)
     assert not any(line.startswith("WHISPER_VOCABULARY_CONFIG=") for line in lines)
 
 
-def test_fresh_env_from_example_resolves_the_english_vocabulary(
+def test_fresh_env_from_example_resolves_the_dutch_vocabulary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from dotenv import dotenv_values
@@ -80,8 +80,7 @@ def test_fresh_env_from_example_resolves_the_english_vocabulary(
 
     config = TranscriberConfig.from_env()
 
-    assert config.vocabulary_config == lang_router.route_vocabulary_config("en")
-    assert config.vocabulary_config != "config/transcription_vocabulary.yaml"
+    assert config.vocabulary_config == lang_router.route_vocabulary_config("nl") == NL_VOCAB
 
 
 NL_VOCAB = "config/transcription_vocabulary.yaml"
@@ -109,6 +108,7 @@ def test_vocabulary_follows_the_spoken_language(
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("LANGUAGE", ui)
     monkeypatch.setenv("CALL_LANGUAGE", call)
+    monkeypatch.setenv("CALL_LANGUAGE_SOURCE", "user")
     if whisper is not None:
         monkeypatch.setenv("WHISPER_LANGUAGE", whisper)
     i18n.clear_cache()
@@ -117,9 +117,7 @@ def test_vocabulary_follows_the_spoken_language(
 
 
 @pytest.mark.parametrize(("ui", "call"), [("en", "nl"), ("nl", "en"), ("en", "en")])
-def test_explicit_vocabulary_config_wins(
-    monkeypatch: pytest.MonkeyPatch, ui: str, call: str
-) -> None:
+def test_explicit_vocabulary_config_wins(monkeypatch: pytest.MonkeyPatch, ui: str, call: str) -> None:
     monkeypatch.delenv("WHISPER_LANGUAGE", raising=False)
     monkeypatch.setenv("LANGUAGE", ui)
     monkeypatch.setenv("CALL_LANGUAGE", call)
@@ -143,7 +141,7 @@ def test_catalogs_carry_the_same_keys() -> None:
 
 
 def test_english_call_does_not_get_the_dutch_vocabulary() -> None:
-    from sales_copilot.modules.transcriber.vocabulary import load_vocabulary_config
+    from oncue.modules.transcriber.vocabulary import load_vocabulary_config
 
     path = lang_router.route_vocabulary_config("en")
     vocabulary = load_vocabulary_config(path)
@@ -155,7 +153,7 @@ def test_english_call_does_not_get_the_dutch_vocabulary() -> None:
 
 
 def test_dutch_call_keeps_the_dutch_vocabulary() -> None:
-    from sales_copilot.modules.transcriber.vocabulary import load_vocabulary_config
+    from oncue.modules.transcriber.vocabulary import load_vocabulary_config
 
     vocabulary = load_vocabulary_config(lang_router.route_vocabulary_config("nl"))
 

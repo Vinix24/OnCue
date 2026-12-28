@@ -1,6 +1,6 @@
 # ADR-004: Consent, one route at a time, and the prompt lifecycle
 
-Status: Accepted. Points 7 and 8 superseded by ADR-005 once the one-recording server is on main.
+Status: Accepted. Points 7 and 8 superseded by the one server (ADR-005 point 6, ADR-010 decision 8): merged, 2026-12-08. Points 1 to 6 and 9 stand. See "Implementation status" below.
 
 Date: 2026-11-11
 
@@ -84,3 +84,18 @@ The copilot route already has a consent flow: `RuntimeAutostartMonitor` fires `o
 - The WebSocket contract in `docs/TTD.md` section 7 gains the consent messages.
 - Each route gains a run file under `data/run/` that becomes part of its observable behaviour.
 - The notetaker autostart ships off and is switched on only after the acceptance run.
+
+## Implementation status (2026-12-08)
+
+This section records what is merged; the decision above is unchanged.
+
+**Superseded: points 7 and 8 (one route at a time, run files and the cross-route check).**
+There is one program, `python -m oncue`, with one port (`WS_HUB_PORT`, default 8760) for the notetaker and Live coach (ADR-010; changelog fragments `one-server-default` and `launcher-one-server`). The evidence in the repository at origin/main:
+- `scripts/record_server.py` and the launcher's "Switch?" branch are gone: `scripts/launcher/oncue-launch.sh` starts `python -m oncue` and opens the library, or opens the library of the install that already owns the port, and `stop-oncue.command` stops that one server.
+- `src/oncue/server/app.py` builds one FastAPI app that serves the notetaker routes, the first-start wizard, the Live coach routes and the hub's WebSocket channels together.
+- Nothing in `src/` reads `RECORDER_PORT` or `ONCUE_SWITCH_TIMEOUT_S` any more; port 8780 is not used.
+- The one exception ADR-010 decision 6 names is built as `src/oncue/server/legacy_guard.py`: one read-only check at start that refuses to start when an old `data/run/notetaker.json` or `copilot.json` names a live pid whose port answers. It writes no file and has no timer. It is not a continuation of point 8: the new server writes no run file per route. It is removed in the first minor release after the one-server release.
+
+**Still in force: points 1 to 6 and 9.** The prompt lifecycle, the messages (`consent_required`, `consent_resolved`, `pending_consent`, `consent_snapshot`) and the answer path are the ones ADR-007 builds on. Point 1 is qualified by ADR-010 decision 5: a silence question after long silence on both tracks during a Live coach recording is the one named automatic stop.
+
+**Not yet shown.** The test on a real Mac for the one server (the acceptance ADR-010 names) has not run. That run is pending.

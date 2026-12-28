@@ -259,7 +259,8 @@ step_homebrew() {
 
 _is_oncue_checkout() {
     local dir="$1"
-    [[ -d "$dir/.git" && -f "$dir/src/sales_copilot/__main__.py" && -f "$dir/scripts/install.sh" ]]
+    # The old package name is accepted so an install from before the rename can still be updated.
+    [[ -d "$dir/.git" && ( -f "$dir/src/oncue/__main__.py" || -f "$dir/src/sales_copilot/__main__.py" ) && -f "$dir/scripts/install.sh" ]]
 }
 
 _dir_is_empty() {
@@ -310,13 +311,27 @@ step_download() {
     _fail "$dir already exists and is not an OnCue folder, so I leave it alone. Move it away or choose another place: ONCUE_DIR=/other/path (then run this command again)."
 }
 
+# Prints the package name of the source tree $1: oncue, or sales_copilot for a release from
+# before the rename. Returns 1 when the tree has neither.
+_package_name() {
+    local name
+    for name in oncue sales_copilot; do
+        if [[ -f "$1/src/$name/__main__.py" ]]; then
+            printf '%s' "$name"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Measures transcription speed once the model is installed and writes the model choice to
 # .env. Advisory: a failure never fails the install. A hand-set WHISPER_MODEL is kept.
 step_speed_check() {
-    local py="$ONCUE_DIR/.venv/bin/python"
+    local py="$ONCUE_DIR/.venv/bin/python" package
     [[ -x "$py" ]] || { _warn "Speed check skipped: the Python environment was not found."; return 0; }
+    package="$(_package_name "$ONCUE_DIR")" || { _warn "Speed check skipped: the OnCue code was not found."; return 0; }
     _blue "Measuring how fast this Mac transcribes (about a minute)..."
-    ( cd "$ONCUE_DIR" && PYTHONPATH="$ONCUE_DIR/src" "$py" -m sales_copilot.core.setup_speed ) \
+    ( cd "$ONCUE_DIR" && PYTHONPATH="$ONCUE_DIR/src" "$py" -m "$package.core.setup_speed" ) \
         || _warn "The speed check could not run. OnCue keeps the default speech model."
 }
 
@@ -385,7 +400,8 @@ release_dir_state() {
         printf 'new'
     elif [[ -d "$dir/.git" ]]; then
         printf 'git'
-    elif [[ -f "$dir/$RELEASE_MARKER" && -f "$dir/src/sales_copilot/__main__.py" && -f "$dir/scripts/install.sh" ]]; then
+    # The old package name is accepted so an install from before the rename can still be updated.
+    elif [[ -f "$dir/$RELEASE_MARKER" && ( -f "$dir/src/oncue/__main__.py" || -f "$dir/src/sales_copilot/__main__.py" ) && -f "$dir/scripts/install.sh" ]]; then
         printf 'update'
     else
         printf 'foreign'
@@ -493,7 +509,7 @@ release_install_code() {
     if ! tar -xzf "$DL_DIR/source.tar.gz" -C "$STAGING_DIR" --strip-components=1 >> "$LOG_FILE" 2>&1; then
         _fail "The OnCue download is damaged and could not be unpacked. Nothing was changed. Run this command again."
     fi
-    if [[ ! -f "$STAGING_DIR/src/sales_copilot/__main__.py" || ! -f "$STAGING_DIR/scripts/install.sh" ]]; then
+    if ! _package_name "$STAGING_DIR" > /dev/null || [[ ! -f "$STAGING_DIR/scripts/install.sh" ]]; then
         _fail "The download for $RELEASE_TAG is not an OnCue release (files are missing). Nothing was changed."
     fi
     if [[ "$state" == update ]]; then

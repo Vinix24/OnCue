@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from sales_copilot.__main__ import _extract_consent
-from sales_copilot.core import consent
+from oncue.__main__ import _extract_consent
+from oncue.core import consent
 
 # The vertical Pro preset packs (coach/recruitment/acquisitie) are Pro content
 # and are absent from the OSS export. The consent-tier ladder is compliance

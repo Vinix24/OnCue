@@ -112,7 +112,7 @@ $PyPiUrl = 'https://pypi.org/simple/pip/'
 # pip steps per profile, in the order INSTALL.md (Windows) prescribes. Installed
 # editable (-e) so OnCue keeps its data inside the project folder: an editable
 # install finds pyproject.toml and resolves data/ and .vnx-data/ there, a plain
-# install writes them to %LOCALAPPDATA%\SalesCopilot instead.
+# install writes them to %LOCALAPPDATA%\OnCue instead.
 # Every pip step installs against constraints.txt, which pins each package to the
 # version uv.lock (and so CI) tests. It is a relative name on purpose: the pip
 # steps run with the repository root as the current folder (Push-Location below).
@@ -161,7 +161,7 @@ $LogDir = Join-Path $StateDir 'logs'
 # what appeared since.
 function Get-OutsidePaths {
     return @(
-        (Join-Path $env:LOCALAPPDATA 'SalesCopilot'),
+        (Join-Path $env:LOCALAPPDATA 'OnCue'),
         (Join-Path $env:LOCALAPPDATA 'pip\Cache'),
         (Join-Path $env:USERPROFILE '.cache\huggingface\hub\models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2'),
         (Join-Path $env:USERPROFILE '.cache\torch')
@@ -1182,8 +1182,8 @@ function Invoke-Install {
 
     # --- Final check -------------------------------------------------------
     Write-Title 'Final check'
-    $imports = 'sales_copilot.__main__, sales_copilot.modules.reports.__main__, soundcard, httpx, aiosqlite'
-    if ($InstallProfile -eq 'full') { $imports = $imports + ', sales_copilot.modules.detector.__main__' }
+    $imports = 'oncue.__main__, oncue.modules.reports.__main__, soundcard, httpx, aiosqlite'
+    if ($InstallProfile -eq 'full') { $imports = $imports + ', oncue.modules.detector.__main__' }
     $code = Invoke-Logged -FilePath $VenvPython -Arguments @('-c', ('import ' + $imports + "; print('imports ok')")) -EchoPattern ''
     if ($code -ne 0) { throw ('OnCue does not import in .venv (exit code ' + $code + ').') }
     Write-Ok ('OnCue imports in .venv (' + $imports + ')')
@@ -1216,17 +1216,14 @@ function Invoke-Install {
     Write-Host ('OnCue is installed (profile ' + $InstallProfile + ', model ' + $Model + ').') -ForegroundColor Green
     Write-Host ''
     Write-Host 'Start OnCue with this line in PowerShell:'
-    Write-Host ('  Set-Location -LiteralPath ' + $quotedRoot + '; .\.venv\Scripts\python.exe -m sales_copilot') -ForegroundColor Cyan
+    Write-Host ('  Set-Location -LiteralPath ' + $quotedRoot + '; .\.venv\Scripts\python.exe -m oncue') -ForegroundColor Cyan
     Write-Host ''
-    Write-Host 'The browser opens the setup wizard; for a call, go to http://localhost:8760/dashboard'
-    Write-Host 'Stop OnCue with Ctrl+C in that PowerShell window.'
-    if ($InstallProfile -eq 'notetaker') {
-        Write-Host ''
-        Write-Host 'Notetaker profile: in the dashboard, switch OFF "AI detectie" (AI detection) before you click' -ForegroundColor Yellow
-        Write-Host 'Start Call. Detection is not installed in this profile; with it switched on, OnCue stops.' -ForegroundColor Yellow
-        Write-Host 'Keep "Live Transcript" and "Post-call Report" on: the report in data\reports holds the transcript.' -ForegroundColor Yellow
+    Write-Host 'The browser opens the setup wizard. Your recordings are at http://localhost:8760/ and you record at http://localhost:8760/record'
+    if ($InstallProfile -eq 'full') {
+        Write-Host 'For Live coach during a call, go to http://localhost:8760/dashboard'
     }
-    else {
+    Write-Host 'Stop OnCue with Ctrl+C in that PowerShell window.'
+    if ($InstallProfile -eq 'full') {
         Write-Host ''
         Write-Host 'Full profile: the first call with detection downloads its embedding model (about 470 MB)'
         Write-Host ('to ' + (Join-Path $env:USERPROFILE '.cache\huggingface') + '. -Uninstall does not remove that cache.')

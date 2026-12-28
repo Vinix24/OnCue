@@ -30,9 +30,9 @@ from pathlib import Path
 
 import numpy as np
 
-from sales_copilot.core.config import TranscriberConfig, load_env
-from sales_copilot.modules.transcriber.backends import create_backend
-from sales_copilot.modules.transcriber.backends.model_names import resolve_mlx_repo
+from oncue.core.config import TranscriberConfig, load_env
+from oncue.modules.transcriber.backends import create_backend
+from oncue.modules.transcriber.backends.model_names import resolve_mlx_repo
 
 logger = logging.getLogger(__name__)
 

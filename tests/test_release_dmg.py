@@ -82,6 +82,28 @@ def test_missing_file_refused(tmp_path, env):
     assert "not a file" in r.stderr
 
 
+def test_local_test_dmg_refused_by_name(tmp_path, env):
+    # The fake stapler and spctl accept everything, so only the local-test name check can refuse it.
+    r = _run(_dmg(tmp_path, f"OnCue-{VERSION}-arm64-local-test.dmg"), env)
+    assert r.returncode != 0
+    assert "local test" in r.stderr
+    assert "not for release" in r.stderr
+    # Refused before the generic wrong-name and staple checks, so the reason is explicit.
+    assert "wrong file name" not in r.stderr
+    assert "stapler validate" not in r.stderr
+    assert not _sums(tmp_path)
+
+
+def test_local_test_in_directory_name_does_not_refuse(tmp_path, env):
+    # Only the file name marks a local test build, not the folder it sits in.
+    d = tmp_path / "local-test-build"
+    d.mkdir()
+    dmg = d / GOOD
+    dmg.write_bytes(b"dmg")
+    r = _run(dmg, env)
+    assert r.returncode == 0, r.stderr
+
+
 @pytest.mark.parametrize("var,msg", [("FAKE_STAPLER_RC", "stapler validate"), ("FAKE_SPCTL_RC", "spctl --assess")])
 def test_failing_check_refused(tmp_path, env, var, msg):
     r = _run(_dmg(tmp_path), env, **{var: "1"})

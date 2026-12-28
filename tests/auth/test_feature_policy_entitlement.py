@@ -7,17 +7,17 @@ from pathlib import Path
 
 from _dev_anchor import requires_dev_anchor
 
-from sales_copilot.auth import build_pubkey as build_pubkey_module
-from sales_copilot.auth import feature_policy as feature_policy_module
-from sales_copilot.auth import revocation_cache
-from sales_copilot.auth.build_pubkey import dev_pubkey_fingerprint
-from sales_copilot.auth.feature_policy import FeaturePolicy
-from sales_copilot.auth.license_format import (
+from oncue.auth import build_pubkey as build_pubkey_module
+from oncue.auth import feature_policy as feature_policy_module
+from oncue.auth import revocation_cache
+from oncue.auth.build_pubkey import dev_pubkey_fingerprint
+from oncue.auth.feature_policy import FeaturePolicy
+from oncue.auth.license_format import (
     FEATURE_CALLTAP,
     FEATURE_CENTRAL_AUDIT,
     FEATURE_LIVE_COACHING,
 )
-from sales_copilot.auth.revocation_cache import RevocationStatus
+from oncue.auth.revocation_cache import RevocationStatus
 
 _VECTOR = json.loads(
     (Path(__file__).parents[1] / "fixtures" / "license_pro_test_vector.json").read_text(
@@ -37,7 +37,7 @@ def _isolate(monkeypatch, tmp_path, *, revoked: bool = False) -> None:
 
 def test_free_denies_pro_features_but_allows_live_coaching(monkeypatch, tmp_path) -> None:
     _isolate(monkeypatch, tmp_path)
-    monkeypatch.delenv("SALES_COPILOT_LICENSE", raising=False)
+    monkeypatch.delenv("ONCUE_LICENSE", raising=False)
 
     policy = FeaturePolicy()
     assert policy.current_tier() == "free"
@@ -50,7 +50,7 @@ def test_free_denies_pro_features_but_allows_live_coaching(monkeypatch, tmp_path
 @requires_dev_anchor
 def test_pro_allows_calltap_and_central_audit(monkeypatch, tmp_path) -> None:
     _isolate(monkeypatch, tmp_path)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
 
     policy = FeaturePolicy()
     assert policy.current_tier() == "pro"
@@ -62,7 +62,7 @@ def test_pro_allows_calltap_and_central_audit(monkeypatch, tmp_path) -> None:
 
 def test_revoked_pro_degrades_to_free(monkeypatch, tmp_path) -> None:
     _isolate(monkeypatch, tmp_path, revoked=True)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
 
     policy = FeaturePolicy()
     assert policy.current_tier() == "free"
@@ -73,7 +73,7 @@ def test_revoked_pro_degrades_to_free(monkeypatch, tmp_path) -> None:
 def test_degraded_pro_stays_free_after_outage_blip(monkeypatch, tmp_path) -> None:
     """Once marked degraded, a Pro key remains free even if revocation later says OK."""
     _isolate(monkeypatch, tmp_path)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
 
     # First call: revocation says revoked → degrades and persists.
     monkeypatch.setattr(
@@ -112,7 +112,7 @@ def test_unavailable_beyond_grace_degrades_to_free(monkeypatch, tmp_path) -> Non
         )
     )
     monkeypatch.setattr(revocation_cache, "_fetch_revocation", lambda lid, url: None)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
 
     policy = FeaturePolicy()
     assert policy.current_tier() == "free"
@@ -135,7 +135,7 @@ def test_dev_build_pro_entitled_when_revocation_unavailable(monkeypatch, tmp_pat
     """
     monkeypatch.setattr(revocation_cache, "_CACHE_PATH", tmp_path / "rc.json")
     monkeypatch.setattr(revocation_cache, "_fetch_revocation", lambda license_id, base_url: None)
-    monkeypatch.setenv("SALES_COPILOT_LICENSE", _VECTOR["key"])
+    monkeypatch.setenv("ONCUE_LICENSE", _VECTOR["key"])
 
     policy = FeaturePolicy()
     assert policy.current_tier() == "pro"
@@ -153,7 +153,7 @@ def test_prod_build_pro_not_entitled_when_revocation_unavailable(monkeypatch, tm
     packaged release build.
 
     Isolates the revocation cache: this checkout's real, on-disk
-    ``~/.sales_copilot/revocation_cache.json`` carries a stale ``_meta`` from
+    ``~/.oncue/revocation_cache.json`` carries a stale ``_meta`` from
     actual local Pro-license usage. Left unpatched, the fabricated license_id
     below falls through to that real ``_meta.last_success_at``, and once it is
     more than the grace window in the past the "no cache, no network" branch

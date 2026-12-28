@@ -1,6 +1,6 @@
 """Tests for the on-demand update check and its library endpoint (ADR-006 point 7)."""
 
-# ruff: noqa: F811  (the rs fixture is imported from test_record_server and used as a test argument)
+# ruff: noqa: F811  (the rs fixture is imported from tests.one_server and used as a test argument)
 from __future__ import annotations
 
 import importlib
@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sales_copilot.core import update_check as uc
-from tests.test_record_server import BASE, EVIL_ORIGIN, GOOD_ORIGIN, _load_module, rs  # noqa: F401
+from oncue.core import update_check as uc
+from tests.one_server import BASE, EVIL_ORIGIN, GOOD_ORIGIN, build_one_server, rs  # noqa: F401
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RELEASE_URL = "https://github.com/Vinix24/OnCue/releases/tag/v1.0.1"
@@ -229,14 +229,7 @@ def test_import_app_and_library_page_make_no_request(monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(urllib.request, "urlopen", forbidden)
     importlib.reload(uc)
-    module = _load_module()
-    sessions = tmp_path / "sessions"
-    sessions.mkdir()
-    monkeypatch.setattr(module, "OUT_DIR", str(sessions))
-    monkeypatch.setattr(module.route_runtime, "resolve_app_support", lambda: tmp_path)
-    monkeypatch.setattr(module, "_PORT", 8780)
-    module._state.update({"engine": None, "starting": False, "broadcaster": None, "latest": None})
-    module._clients.clear()
+    module = build_one_server(tmp_path, monkeypatch)
     with TestClient(module.app, base_url=BASE, client=("127.0.0.1", 50000)) as client:
         response = client.get("/")
         assert response.status_code == 200
@@ -266,7 +259,7 @@ def test_endpoint_returns_the_check_result_only_when_called(rs, client, monkeypa
         seen.update(kwargs)
         return payload
 
-    monkeypatch.setattr(rs.update_check, "check_for_updates", fake_check)
+    monkeypatch.setattr(uc, "check_for_updates", fake_check)
     assert client.get("/").status_code == 200
     assert seen == {}
     response = client.get("/api/update-check", headers=GOOD_ORIGIN)

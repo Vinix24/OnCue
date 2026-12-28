@@ -1,6 +1,6 @@
 import time
 
-from sales_copilot.modules.detector.debouncer import PainPointDebouncer
+from oncue.modules.detector.debouncer import PainPointDebouncer
 
 
 def test_debouncer_blocks_within_cooldown(monkeypatch) -> None:

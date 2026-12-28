@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from sales_copilot.core.config import TalkTimeConfig
-from sales_copilot.modules.talk_time import tracker as tracker_module
-from sales_copilot.modules.talk_time.tracker import TalkTimeTracker
-from sales_copilot.modules.talk_time.vad import VADProcessor
+from oncue.core.config import TalkTimeConfig
+from oncue.modules.talk_time import tracker as tracker_module
+from oncue.modules.talk_time.tracker import TalkTimeTracker
+from oncue.modules.talk_time.vad import VADProcessor
 
 
 class _ScoreSequence:
@@ -243,8 +243,10 @@ def test_mark_call_ended_clears_state() -> None:
     assert tracker.get_post_call_data() == []
 
 
-def test_vad_emits_event_after_debounce() -> None:
-    model = _ScoreSequence([0.6, 0.6, 0.1, 0.1])
+@pytest.mark.parametrize("windows", [1, 2])
+def test_vad_emits_event_after_debounce(windows: int) -> None:
+    """The debounce counts chunks: the recorder's 1024 samples are two Silero windows and end speech no sooner."""
+    model = _ScoreSequence([score for score in (0.6, 0.6, 0.1, 0.1) for _ in range(windows)])
     processor = VADProcessor(
         model,
         "self",
@@ -254,7 +256,7 @@ def test_vad_emits_event_after_debounce() -> None:
         negative_threshold=0.3,
         debounce_ms=200,
     )
-    chunk = np.zeros(1600, dtype=np.float32)
+    chunk = np.zeros(512 * windows, dtype=np.float32)
 
     assert processor.process_chunk(chunk) is None
     assert processor.process_chunk(chunk) is None

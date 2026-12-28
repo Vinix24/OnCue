@@ -44,25 +44,26 @@ def _members(wheel_path: Path) -> list[str]:
 
 def test_wheel_contains_dashboard_assets(built_wheel: Path) -> None:
     members = _members(built_wheel)
-    assert "sales_copilot/_resources/dashboard/index.html" in members
-    assert "sales_copilot/_resources/dashboard/js/app.js" in members
+    assert "oncue/_resources/dashboard/index.html" in members
+    assert "oncue/_resources/dashboard/js/app.js" in members
+    assert "oncue/_resources/CHANGELOG.md" in members
 
 
 def test_wheel_contains_presentation_assets(built_wheel: Path) -> None:
     members = _members(built_wheel)
-    assert "sales_copilot/_resources/presentation/index.html" in members
+    assert "oncue/_resources/presentation/index.html" in members
 
 
 def test_wheel_contains_config_defaults(built_wheel: Path) -> None:
     members = _members(built_wheel)
-    assert "sales_copilot/_resources/config/pain_points.yaml" in members
-    assert "sales_copilot/_resources/config/phases.yaml" in members
+    assert "oncue/_resources/config/pain_points.yaml" in members
+    assert "oncue/_resources/config/phases.yaml" in members
 
 
 def test_wheel_contains_sample_aha_data(built_wheel: Path) -> None:
     members = _members(built_wheel)
-    assert "sales_copilot/_resources/data/samples/sample-aha.json" in members
-    assert "sales_copilot/_resources/data/samples/sample-aha_en.json" in members
+    assert "oncue/_resources/data/samples/sample-aha.json" in members
+    assert "oncue/_resources/data/samples/sample-aha_en.json" in members
 
 
 def test_wheel_excludes_dev_secrets(built_wheel: Path) -> None:
@@ -97,15 +98,18 @@ def test_installed_wheel_serves_dashboard_and_keeps_data_out_of_site_packages(
     check = subprocess.run(
         [
             str(venv_python),
+            "-I",
             "-c",
             (
-                "from sales_copilot.core.paths import resolve_app_support, resolve_app_resource\n"
+                "from oncue.core.paths import resolve_app_support, resolve_app_resource\n"
                 "support = resolve_app_support()\n"
                 "assert 'site-packages' not in str(support), f'app support inside site-packages: {support}'\n"
                 "dashboard_index = resolve_app_resource('dashboard/index.html')\n"
                 "assert dashboard_index.exists(), f'dashboard/index.html missing: {dashboard_index}'\n"
                 "config_default = resolve_app_resource('config/pain_points.yaml')\n"
                 "assert config_default.exists(), f'config/pain_points.yaml missing: {config_default}'\n"
+                "from oncue.core.retention import _load_purge_session\n"
+                "assert callable(_load_purge_session()), 'packaged eraser unavailable'\n"
                 "print('OK')\n"
             ),
         ],
@@ -123,6 +127,6 @@ def test_editable_install_is_unaffected_by_force_include(built_wheel: Path) -> N
     with zipfile.ZipFile(built_wheel) as zf:
         top_level_dashboard = [n for n in zf.namelist() if n.startswith("dashboard/")]
     # dashboard/ must not appear as a wheel top-level dir -- only nested under
-    # sales_copilot/_resources/ -- or it would collide with unrelated packages
+    # oncue/_resources/ -- or it would collide with unrelated packages
     # in site-packages.
     assert top_level_dashboard == []

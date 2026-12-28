@@ -22,14 +22,14 @@ requiring a TTS engine on the target machine. This lets Vincent hand the benchma
 third party (a Spark owner) without exposing a single real conversation.
 
 It reuses the project's real transcription backend
-(``sales_copilot.modules.transcriber.backends.create_backend``, same as
+(``oncue.modules.transcriber.backends.create_backend``, same as
 ``scripts/stt_compare.py``) so it works with a whisper.cpp CUDA build on the Spark via
 config alone (``WHISPER_CPP_BINARY`` / ``WHISPER_CPP_SERVER_BINARY`` /
 ``WHISPER_CPP_MODEL_PATH`` env vars) -- this file adds no new backend code.
 
 Usage:
 
-    # Whisper-only, mock audio, writes claudedocs/<date>-spark-benchmark.{md,json}
+    # Whisper-only, mock audio, writes data/tmp/<date>-spark-benchmark.{md,json}
     .venv/bin/python scripts/spark_benchmark.py
 
     # Also probe the configured LLM_PROVIDER for generation latency + time-to-first-token
@@ -71,15 +71,15 @@ import numpy as np  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from sales_copilot.core.config import DetectorConfig, TranscriberConfig, load_env  # noqa: E402
-from sales_copilot.core.llm_client import LLMClient  # noqa: E402
-from sales_copilot.modules.detector.eval_shared import is_provider_available, latency_stats  # noqa: E402
-from sales_copilot.modules.transcriber.backends import create_backend  # noqa: E402
-from sales_copilot.modules.transcriber.wav_utils import write_wav  # noqa: E402
+from oncue.core.config import DetectorConfig, TranscriberConfig, load_env  # noqa: E402
+from oncue.core.llm_client import LLMClient  # noqa: E402
+from oncue.modules.detector.eval_shared import is_provider_available, latency_stats  # noqa: E402
+from oncue.modules.transcriber.backends import create_backend  # noqa: E402
+from oncue.modules.transcriber.wav_utils import write_wav  # noqa: E402
 
 _TODAY = "2026-07-18"
-_DEFAULT_REPORT_MD = REPO_ROOT / "claudedocs" / f"{_TODAY}-spark-benchmark.md"
-_DEFAULT_REPORT_JSON = REPO_ROOT / "claudedocs" / f"{_TODAY}-spark-benchmark.json"
+_DEFAULT_REPORT_MD = REPO_ROOT / "data" / "tmp" / f"{_TODAY}-spark-benchmark.md"
+_DEFAULT_REPORT_JSON = REPO_ROOT / "data" / "tmp" / f"{_TODAY}-spark-benchmark.json"
 _SAMPLE_RATE = 16000
 _SAY_VOICE = "Xander"  # nl_NL macOS voice, verified present on Vincent's dev machine.
 
@@ -89,8 +89,8 @@ _BUNDLED_AUDIO_DIR = REPO_ROOT / "scripts" / "benchmark_assets"
 _N_BUNDLED_SENTENCES = 8
 
 # Reference numbers from scripts/stt_compare.py runs against real (gitignored) session
-# fixtures on Vincent's Mac -- context only, NOT reproduced here (no real audio in this
-# script). See claudedocs/<date>-stt-compare.md for the source run.
+# fixtures on the development Mac -- context only, NOT reproduced here (no real audio in
+# this script). See the stt_compare.py report for the source run.
 _REFERENCE_LOCAL_P50_MS = 990
 _REFERENCE_GROQ_P50_MS = 209
 

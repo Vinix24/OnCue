@@ -5,14 +5,14 @@ import time
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig
-from sales_copilot.modules.detector.router import PainPointRouter, RouteMatch
+from oncue.core.config import DetectorConfig
+from oncue.modules.detector.router import PainPointRouter, RouteMatch
 
 
 @pytest.fixture(scope="session")
 def pain_point_router() -> PainPointRouter:
     config = DetectorConfig.from_env()
-    return PainPointRouter(config)
+    return PainPointRouter(config, language="nl")
 
 
 def test_loads_all_routes(pain_point_router: PainPointRouter) -> None:
@@ -128,7 +128,7 @@ def test_keyword_match_logs_best_candidate_below_threshold(
         pain_point_router, "config", dataclasses.replace(pain_point_router.config, confidence_threshold_low=0.999)
     )
 
-    with caplog.at_level(logging.DEBUG, logger="sales_copilot.modules.detector.router"):
+    with caplog.at_level(logging.DEBUG, logger="oncue.modules.detector.router"):
         match = pain_point_router._keyword_match("de rapportages kosten ons enorm veel dagen")  # noqa: SLF001
 
     assert match is None
@@ -151,7 +151,7 @@ def test_classify_logs_best_candidate_below_threshold_for_embedding_path(
         pain_point_router, "config", dataclasses.replace(pain_point_router.config, confidence_threshold_low=0.999)
     )
 
-    with caplog.at_level(logging.DEBUG, logger="sales_copilot.modules.detector.router"):
+    with caplog.at_level(logging.DEBUG, logger="oncue.modules.detector.router"):
         match = pain_point_router.classify("we zitten uren aan offertes")
 
     assert match is None
@@ -185,7 +185,7 @@ def test_classify_logs_when_embedding_router_returns_no_route(
     # to the embedding path, which is the branch under test.
     monkeypatch.setattr(pain_point_router, "_ensure_router", lambda: (lambda _text: None))
 
-    with caplog.at_level(logging.DEBUG, logger="sales_copilot.modules.detector.router"):
+    with caplog.at_level(logging.DEBUG, logger="oncue.modules.detector.router"):
         match = pain_point_router.classify("we zitten uren aan offertes")
 
     assert match is None
@@ -199,7 +199,7 @@ def test_classify_logs_when_match_resolves_to_negative_class(
     negative_match = RouteMatch(category="negative", confidence=0.91, tier="high", source="keyword")
     monkeypatch.setattr(pain_point_router, "_keyword_match", lambda _text: negative_match)
 
-    with caplog.at_level(logging.DEBUG, logger="sales_copilot.modules.detector.router"):
+    with caplog.at_level(logging.DEBUG, logger="oncue.modules.detector.router"):
         match = pain_point_router.classify("een maand of vijf, zes")
 
     assert match is None
@@ -217,7 +217,7 @@ async def test_classify_async_times_out_to_none() -> None:
     Guards the detector event loop: classify runs off-loop in a thread and a hang
     must return None rather than wedging all detection.
     """
-    router = PainPointRouter(DetectorConfig.from_env())
+    router = PainPointRouter(DetectorConfig.from_env(), language="nl")
     router._CLASSIFY_TIMEOUT_S = 0.05  # noqa: SLF001
 
     def _slow(_text: str) -> RouteMatch:

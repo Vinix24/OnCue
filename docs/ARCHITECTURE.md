@@ -182,7 +182,7 @@ variables in `.env`.
 
 ### Audio layer
 
-**Files:** `src/sales_copilot/audio/`
+**Files:** `src/oncue/audio/`
 
 Two separate audio streams are captured simultaneously, both behind the shared
 `AudioStream` protocol (`start`/`stop`/`read` plus `chunks_received` and
@@ -244,7 +244,7 @@ replacement for live capture. See [REPLAY_TESTING.md](REPLAY_TESTING.md).
 
 ### Transcription layer
 
-**Files:** `src/sales_copilot/modules/transcriber/`
+**Files:** `src/oncue/modules/transcriber/`
 
 **Design:** [SHARED_INFERENCE_QUEUE_DESIGN.md](SHARED_INFERENCE_QUEUE_DESIGN.md)
 
@@ -270,7 +270,7 @@ main actors:
 | Backend | File | Hardware | Notes |
 |---|---|---|---|
 | `whisper.cpp` | `whisper_cpp_backend.py` | Any hardware | **Default** (`WHISPER_BACKEND=whisper.cpp`, see `.env.example`). Built by `scripts/install.sh` (`vendor/whisper.cpp/build/bin/whisper-cli`). Subprocess per chunk on temp WAV. Cross-platform, stable on macOS. |
-| `mlx-whisper` | `mlx_backend.py` | Apple Silicon only | **Experimental fallback.** Apple Neural Engine acceleration. **Known issue:** the live-pad path may silently deliver zero segments (open item); if you hit silent transcription on Apple Silicon, switch back to `whisper.cpp`. `create_backend` auto-falls back here when the whisper.cpp binary is missing. |
+| `mlx-whisper` | `mlx_backend.py` | Apple Silicon only | **Experimental fallback.** Apple Neural Engine acceleration. **Known issue:** the live-pad path may silently deliver zero segments (open item); if you hit silent transcription on Apple Silicon, switch back to `whisper.cpp`. `create_backend` auto-falls back here when the whisper.cpp binary is missing or its module cannot be imported. When the binary is present and only the GGML model is missing, it falls back only if the mlx weights are already in the local Hugging Face cache; otherwise it raises `TranscriberModelNotReadyError` (the model download is still running) so the weights are never fetched a second time. |
 
 The `TranscriptionBackend` Protocol (`backends/base.py`) defines the interface.
 Adding a new backend means implementing four methods: `start`, `warmup`,
@@ -285,7 +285,7 @@ serving prospect speech without competing for the GPU during the call.
 
 ### Talk-time layer
 
-**Files:** `src/sales_copilot/modules/talk_time/`
+**Files:** `src/oncue/modules/talk_time/`
 
 - `vad.py`: wraps Silero VAD. CPU-only, under 10 ms per frame. Two instances run
   in parallel, one per audio stream.
@@ -302,7 +302,7 @@ Phase targets are configurable: discovery (35% self), pitch (65% self), closing
 
 ### Detection layer
 
-**Files:** `src/sales_copilot/modules/detector/`
+**Files:** `src/oncue/modules/detector/`
 
 The detector subscribes to `/ws/transcript` and processes only prospect speech
 (`speaker = "prospect"`).
@@ -357,7 +357,7 @@ exits. The heartbeat and the summary carry per-reason counters — `received`,
 happening" always resolves to a reason without raising the log level. No
 transcript text is logged at INFO; content stays at DEBUG.
 
-The orchestrator (`src/sales_copilot/__main__.py`) complements this at call
+The orchestrator (`src/oncue/__main__.py`) complements this at call
 start: next to `Enabled modules` it logs `Disabled modules` with the source of
 each disabled flag, and warns explicitly when the detector is off. An absence
 in a list is not a signal a human notices.
@@ -369,7 +369,7 @@ public tier). Older openai, groq and gemini values still work for existing confi
 
 ### Coaching layer
 
-**Files:** `src/sales_copilot/modules/copilot/`, `src/sales_copilot/modules/detector/`
+**Files:** `src/oncue/modules/copilot/`, `src/oncue/modules/detector/`
 
 Several coaching sub-systems run alongside the main detection loop:
 
@@ -391,7 +391,7 @@ Several coaching sub-systems run alongside the main detection loop:
 
 ### Reports layer
 
-**Files:** `src/sales_copilot/modules/reports/`
+**Files:** `src/oncue/modules/reports/`
 
 - `SessionTracker` (`session.py`): subscribes to all hub channels and accumulates
   call events (transcripts, pain points, objections, talk-time snapshots, phase
@@ -418,7 +418,7 @@ with speaker labels, wishes, and module recommendations.
 
 ### WebSocket hub
 
-**Files:** `src/sales_copilot/websocket/`
+**Files:** `src/oncue/websocket/`
 
 The hub is a FastAPI application split across four modules:
 
@@ -450,7 +450,7 @@ advances it over `/ws/slide-control` as the conversation develops.
 
 ### Cross-cutting: Preset system
 
-**Files:** `src/sales_copilot/core/preset.py`, `config/presets/`
+**Files:** `src/oncue/core/preset.py`, `config/presets/`
 
 Three named presets swap routes, UI labels, and LLM prompt addenda at startup:
 `sales` (default), `coach`, `recruitment`. Selected via `PRESET=` env var or the
@@ -458,9 +458,9 @@ Three named presets swap routes, UI labels, and LLM prompt addenda at startup:
 
 ### Cross-cutting: Client folders (klantmap)
 
-**Files:** `src/sales_copilot/core/klant_config.py`,
-`src/sales_copilot/core/privacy_gate.py`,
-`src/sales_copilot/core/cloud_sync_warning.py`
+**Files:** `src/oncue/core/klant_config.py`,
+`src/oncue/core/privacy_gate.py`,
+`src/oncue/core/cloud_sync_warning.py`
 
 A client folder under `KLANTEN_ROOT` (env override; falls back to
 `context_docs.UPLOAD_ROOT`) may contain a `klant.yaml` naming the client's
@@ -502,7 +502,7 @@ These client-folder capabilities are part of the Free tier.
 
 ### Cross-cutting: Auth — license gate and feature entitlement
 
-**Files:** `src/sales_copilot/auth/`
+**Files:** `src/oncue/auth/`
 
 License authority is a Cloudflare Worker that issues Ed25519-signed keys with the
 `SCP-` prefix. The 32-byte Ed25519 public key is embedded directly in
@@ -538,10 +538,10 @@ feature checks should call `allows()` directly with the feature ID.
 
 **Revocation phone-home.** At startup, `revocation_cache.py` checks whether the
 active `license_id` has been revoked or expired by `POST`ing only
-`{"license_id": "<32-hex-char-id>"}` to `https://license.salescopilot.app/license/check`
-(configurable via `SALES_COPILOT_LICENSE_CHECK_URL`). The response returns
+`{"license_id": "<32-hex-char-id>"}` to `https://license-worker.vincentvandeth.workers.dev/license/check`
+(configurable via `ONCUE_LICENSE_CHECK_URL` in dev builds only). The response returns
 `{"revoked": bool, "expires_at": int}`. The result is cached for 7 days in
-`~/.sales_copilot/revocation_cache.json`. On network failure the client falls
+`~/.oncue/revocation_cache.json`. On network failure the client falls
 back to any prior cached value, and otherwise fails open within the grace window
 — a revoked key can lag by at most ~7 days, by design (UX over hard lock). No
 PII travels in either direction; see [PRIVACY.md](PRIVACY.md) for details.
@@ -550,7 +550,7 @@ For the full key byte layout and issuance API, see [LICENSE_KEY.md](LICENSE_KEY.
 
 ### Cross-cutting: Audit ledger and compliance audit
 
-**Files:** `src/sales_copilot/core/audit_ledger.py`, `src/sales_copilot/core/compliance_audit.py`, `src/sales_copilot/core/consent.py`, `src/sales_copilot/core/retention.py`
+**Files:** `src/oncue/core/audit_ledger.py`, `src/oncue/core/compliance_audit.py`, `src/oncue/core/consent.py`, `src/oncue/core/retention.py`
 
 `AuditWriter` (`audit_ledger.py`) is an append-only NDJSON log of every AI
 decision involving personal data. It satisfies AI Act Annex III logging
@@ -577,11 +577,11 @@ deletion runs via `scripts/retention_purge.py` (scheduled via cron).
 
 ### Optional: MCP bridge (Pro)
 
-**Files:** `src/sales_copilot/mcp_bridge/`
+**Files:** `src/oncue/mcp_bridge/`
 
 The deep-insight lane can be driven by the operator's own MCP host instead of
 by `core/llm_client.py`. The bridge is a standalone process
-(`python -m sales_copilot.mcp_bridge`) that connects to a running hub as an
+(`python -m oncue.mcp_bridge`) that connects to a running hub as an
 authenticated local WebSocket client and speaks MCP JSON-RPC over stdio to
 whatever host launched it. It exposes three read tools (`get_session_brief`,
 `get_transcript`, `get_detections`) and one write-back tool (`push_insight`)
@@ -603,7 +603,7 @@ including host wiring and troubleshooting, in `docs/MCP_BRIDGE.md`.
 
 ### Optional: Diarizer (pyannote v3)
 
-**Files:** `src/sales_copilot/modules/diarizer/`
+**Files:** `src/oncue/modules/diarizer/`
 
 Multi-speaker diarization via pyannote.audio 3.1/4.x. Defaults to shadow-mode
 (`DIARIZATION_ENABLED=0`) — no GPU RAM, no impact on detection. Opt-in via
@@ -659,7 +659,7 @@ Total end-to-end: approximately 1.5s–3.5s from speech to slide visible
 | Vanilla HTML/CSS/JS dashboard | No framework, no build step | Eliminates build toolchain complexity. Breathing bar is pure CSS animation. Dashboard is served as static files from the hub. |
 | AGPL-3.0 + commercial dual license | AGPL for community, commercial for AGPL-incompatible use | AGPL requires SaaS-hosters to open-source their modifications. Commercial license available for organizations that cannot comply with AGPL. |
 | Platform-normalized capture instead of OS-specific branches downstream | `AudioStream` protocol + `DualAudioCapture` factory + `normalize_capture_method()`/`resolve_prospect_source()` | Isolates the one genuinely Mac-vs-Windows-specific seam (system-audio capture) behind a single factory. `RecorderEngine`, the VAD, and the transcriber consume any implementation identically — the Windows port needed one new stream class, not a rewrite. |
-| Three-mode resource resolution (`core/paths.py`, #223) | Dev/editable checkout reads the repo tree as-is; a plain (non-editable) `pip install` reads bundled `_resources/` (`dashboard/`, `presentation/`, `config/` force-included into the wheel via `[tool.hatch.build.targets.wheel.force-include]`) and writes to a per-OS user data directory; a frozen `.app` reads `Contents/Resources` and writes to Application Support | A plain `pip install .` used to ship only `src/sales_copilot`, so the dashboard 404'd on both a non-editable install and the documented macOS pipx path, and writable app-support data silently fell back to `site-packages` (not guaranteed writable, wiped on upgrade). |
+| Three-mode resource resolution (`core/paths.py`, #223) | Dev/editable checkout reads the repo tree as-is; a plain (non-editable) `pip install` reads bundled `_resources/` (`dashboard/`, `presentation/`, `config/` force-included into the wheel via `[tool.hatch.build.targets.wheel.force-include]`) and writes to a per-OS user data directory; a frozen `.app` reads `Contents/Resources` and writes to Application Support | A plain `pip install .` used to ship only `src/oncue`, so the dashboard 404'd on both a non-editable install and the documented macOS pipx path, and writable app-support data silently fell back to `site-packages` (not guaranteed writable, wiped on upgrade). |
 
 ---
 

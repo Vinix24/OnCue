@@ -11,7 +11,7 @@ This document describes the hard architecture invariants of the OnCue project. T
 | 3 | **Dashboard = vanilla HTML/CSS/JS** | No build step or framework dependency; the hub serves the dashboard statically. | `dashboard/` may not contain `package.json`, `node_modules`, `.jsx`/`.tsx`, or framework references. |
 | 4 | **WebSocket localhost-only** | The hub is only reachable on the same machine. | `hub.py`/`hub_core.py` bind/CORS only to `localhost`/`127.0.0.1`; `0.0.0.0`, `::`, and wildcard CORS are rejected. |
 | 5 | **Config via `.env` / YAML** | No hardcoded configuration values or secrets in application code. | This invariant is partially automated: the check rejects hardcoded API keys. The rest of the configuration defaults are reviewed manually (see "Non-automated rules"). |
-| 6 | **`.vnx-data/` writes stay app-support-scoped** | `.vnx-data/` is a local runtime data directory (local audit log and session state) that only exists on the user's machine — in an installed app under `~/Library/Application Support/SalesCopilot/`, not in shared or external storage. App code introduces no new writes there outside the app-support-scoped creation. | Literal `.vnx-data` in `src/` is forbidden, except in the five legacy modules and the app-support-scoped directory creation in `src/sales_copilot/core/paths.py::ensure_app_support_tree()`. |
+| 6 | **`.vnx-data/` writes stay app-support-scoped** | `.vnx-data/` is a local runtime data directory (local audit log and session state) that only exists on the user's machine — in an installed app under `~/Library/Application Support/OnCue/`, not in shared or external storage. App code introduces no new writes there outside the app-support-scoped creation. | Literal `.vnx-data` in `src/` is forbidden, except in the five legacy modules and the app-support-scoped directory creation in `src/oncue/core/paths.py::ensure_app_support_tree()`. |
 | 7 | **No voice profiles: diarization labels stay anonymous per recording** | Speaker diarization produces anonymous labels (`SPEAKER_00`, ...) within one recording, and the next recording starts counting again. No voice embedding is written to disk and there is no database of enrolled voices. A voice database is biometric data, a special category of personal data under GDPR article 9, and explicit consent from a prospect cannot be organised before you call. See "Speaker boundary" below. | `tests/test_speaker_boundary_docs.py` scans the diarization modules and fails on any disk write other than the model-file download. |
 
 ## Privacy/cloud spectrum (product positioning)
@@ -31,7 +31,7 @@ Three concepts are easy to mix up. Only the first two exist in OnCue.
 
 | Concept | What it answers | Needs | Status |
 |---|---|---|---|
-| **Diarization** | Who spoke when, within one recording. | Audio only, a local model (pyannote, or sherpa-onnx with a speaker-embedding model; see `src/sales_copilot/modules/reports/diarize_*.py`). | Built. Output is an anonymous label (`speaker_id`, for example `SPEAKER_00`). Labels are valid inside one recording only. |
+| **Diarization** | Who spoke when, within one recording. | Audio only, a local model (pyannote, or sherpa-onnx with a speaker-embedding model; see `src/oncue/modules/reports/diarize_*.py`). | Built. Output is an anonymous label (`speaker_id`, for example `SPEAKER_00`). Labels are valid inside one recording only. |
 | **Speaker assignment per channel** | Which channel is whom. | Two tracks: the microphone is the user, the system audio is the other side. No model, so nothing that can be wrong about a voice. | Built. |
 | **Speaker identification** | Which known person is speaking. | A database of enrolled voice embeddings. | **Not built, on purpose.** |
 
@@ -79,17 +79,17 @@ Invariant 1 originally stated a single outbound class: *only short, PII-redacted
 
 This revision does not weaken any other invariant. Session recordings and embeddings still never leave the device, and raw audio leaves it only through the opt-in transcription class above. The provider-agnostic and `no-anthropic-sdk` rules (invariant 2) are untouched: the deep lane speaks through `core/llm_client.py` or through the MCP protocol (JSON-RPC), never through a vendor SDK imported elsewhere. With the lane off, the system is byte-for-byte identical to the pre-revision behavior.
 
-**The MCP host as a destination, in both directions (Pro).** When the operator connects an MCP host, the bridge (`src/sales_copilot/mcp_bridge/`) is the exit. Its three read tools — `get_session_brief`, `get_transcript`, `get_detections` — are the outbound direction and carry the class described above, redacted through `core/outbound_policy.py` on the way out. An MCP host counts as a public-cloud destination even when it runs on the same machine, so the redaction is not conditional on the host being local.
+**The MCP host as a destination, in both directions (Pro).** When the operator connects an MCP host, the bridge (`src/oncue/mcp_bridge/`) is the exit. Its three read tools — `get_session_brief`, `get_transcript`, `get_detections` — are the outbound direction and carry the class described above, redacted through `core/outbound_policy.py` on the way out. An MCP host counts as a public-cloud destination even when it runs on the same machine, so the redaction is not conditional on the host being local.
 
 `push_insight` is the opposite direction: it originates on the host and lands on the local insights channel. Nothing about it is outbound, so redaction does not apply to it; it is validated against a schema and rate-capped per session instead, and each row it produces is labeled with its origin so an operator can always tell a host-generated insight from an engine-generated one. Invariant 4 still holds throughout: the bridge reaches the hub as a localhost WebSocket client, and the hub binds nowhere else.
 
-Design source: `claudedocs/2026-08-04-track3-deep-lane-mcp-plan.md`. The lane, its engine, its dashboard surface, and the MCP bridge all shipped between 2026-08-05 and 2026-09-05 (#169-#178, #202); this document states the invariant they satisfy, and `docs/MCP_BRIDGE.md` documents the bridge itself.
+The lane, its engine, its dashboard surface, and the MCP bridge all shipped between 2026-08-05 and 2026-09-05 (#169-#178, #202); this document states the invariant they satisfy, and `docs/MCP_BRIDGE.md` documents the bridge itself.
 
 ## Trigger delivery outbound class (added 2026-09-06)
 
 A third, independent outbound class: the customer buys OnCue as a *trigger* — local
 capture and transcription, and when the call ends the finished report can be handed
-to their own automation. `src/sales_copilot/modules/reports/delivery.py` implements
+to their own automation. `src/oncue/modules/reports/delivery.py` implements
 two optional, independent sinks: a directory (including a mounted network share) and
 an HTTP endpoint the operator names. Full contract: `docs/MODULE4.md` ("Report
 Delivery").
@@ -125,18 +125,23 @@ decision for this data, not two independently-configured ones that could disagre
    (redeliver manually once the destination is reachable again), never a silently
    dropped transcript.
 
-**Network-client allow-list.** `src/sales_copilot/modules/reports/delivery.py` uses
+**Network-client allow-list.** `src/oncue/modules/reports/delivery.py` uses
 `urllib.request` for the HTTP sink — the same stdlib-only idiom already used by
 `core/measurement_signals.py` and `auth/revocation_cache.py` for simple,
 config-driven, timeout-bounded outbound POSTs. It is listed in
 `_NETWORK_ALLOWLIST` in `scripts/check_architecture_boundaries.py`.
 
-`src/sales_copilot/modules/reports/diarize_sherpa.py` uses `urllib.request` for one
+`src/oncue/core/calendar_ics_fetch.py` uses `aiohttp` to fetch the user's own private ICS calendar link
+(Windows, only while "Use calendar for names" is on, and only once the ICS parser registers a handler; until
+then nothing is fetched): https only, at most 3 redirects, 20 seconds, 10 MB. It
+only reads; nothing from this computer is sent, and the link is never logged. It is on the same allow-list.
+
+`src/oncue/modules/reports/diarize_sherpa.py` uses `urllib.request` for one
 purpose: the first-use download of the sherpa-onnx model files from fixed https URLs
 (GitHub releases). It is a GET of public model files; no recording, transcript or
 speaker data is sent. It is on the same allow-list.
 
-`src/sales_copilot/core/update_check.py` uses `urllib.request`/`http.client` for one
+`src/oncue/core/update_check.py` uses `urllib.request`/`http.client` for one
 GET to the fixed GitHub releases endpoint, with a five-second timeout and only
 `Accept: application/vnd.github+json` and `User-Agent: OnCue/<version>` as headers:
 no cookies, no machine or user data, no query string. It runs only when the user
@@ -167,19 +172,19 @@ There are two ways to mark an exception:
 2. **Per file / library** — add a file to the relevant allow-list in `scripts/check_architecture_boundaries.py`. This is the preferred way for well-argued, recurring exceptions (for example a new module that talks locally to the hub via `websockets`).
 
 3. **Legacy exemptions** — the following files are exempted for the `.vnx-data/` rule because they contain historical hardcoded paths. New `.vnx-data` references in other files fail:
-   - `src/sales_copilot/core/session_store.py`
-   - `src/sales_copilot/core/audit_ledger.py`
-   - `src/sales_copilot/auth/startup_check.py`
-   - `src/sales_copilot/auth/email_capture.py`
-   - `src/sales_copilot/websocket/hub_auth.py`
+   - `src/oncue/core/session_store.py`
+   - `src/oncue/core/audit_ledger.py`
+   - `src/oncue/auth/startup_check.py`
+   - `src/oncue/auth/email_capture.py`
+   - `src/oncue/websocket/hub_auth.py`
 
-4. **App-support-scoped `.vnx-data` creation** — `src/sales_copilot/core/paths.py::ensure_app_support_tree()` creates the subdirectory `.vnx-data/audit` under `resolve_app_support()`. In a frozen `.app` that is `~/Library/Application Support/SalesCopilot/.vnx-data/`, not the repo-root governance directory. The check exempts this specific use within `ensure_app_support_tree()`; all other `.vnx-data` references in `src/` remain forbidden.
+4. **App-support-scoped `.vnx-data` creation** — `src/oncue/core/paths.py::ensure_app_support_tree()` creates the subdirectory `.vnx-data/audit` under `resolve_app_support()`. In a frozen `.app` that is `~/Library/Application Support/OnCue/.vnx-data/`, not the repo-root governance directory. The check exempts this specific use within `ensure_app_support_tree()`; all other `.vnx-data` references in `src/` remain forbidden.
 
 ## Non-automated rules
 
 Some invariants cannot be reliably checked in full without false positives:
 
-- **Config defaults in dataclasses** — `src/sales_copilot/core/config.py` contains safe default values for env variables. An automatic check on "all literals" would be a false positive here. The check therefore limits itself to hardcoded secrets/API keys.
+- **Config defaults in dataclasses** — `src/oncue/core/config.py` contains safe default values for env variables. An automatic check on "all literals" would be a false positive here. The check therefore limits itself to hardcoded secrets/API keys.
 - **Semantics of network payloads** — the check does not know whether a new `httpx.post()` sends transcript/audio or only does a local health check. That is why network-client imports are put on an allow-list, so every new use is deliberately reviewed.
 
 ## CI integration

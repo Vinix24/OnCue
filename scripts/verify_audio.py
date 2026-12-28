@@ -15,7 +15,7 @@ if __package__ in {None, ""}:
     if src_path.exists() and str(src_path) not in sys.path:
         sys.path.insert(0, str(src_path))
 
-from sales_copilot.audio.capture import (
+from oncue.audio.capture import (
     check_device_health,
     find_input_device,
     get_default_input_device,

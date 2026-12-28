@@ -17,13 +17,13 @@ from typing import Any
 import pytest
 import yaml
 
-from sales_copilot.core.config import CallConfig, DetectorConfig, validate_ui_labels
-from sales_copilot.core.paths import resolve_app_path
-from sales_copilot.modules.reports import __main__ as reports_main
-from sales_copilot.modules.reports import generator
-from sales_copilot.modules.reports.enrichment import ReportEnrichment, wait_for_pending_reports
-from sales_copilot.modules.reports.session import SessionData as TrackerSessionData
-from sales_copilot.websocket import hub_core
+from oncue.core.config import CallConfig, DetectorConfig, validate_ui_labels
+from oncue.core.paths import resolve_app_path
+from oncue.modules.reports import __main__ as reports_main
+from oncue.modules.reports import generator
+from oncue.modules.reports.enrichment import ReportEnrichment, wait_for_pending_reports
+from oncue.modules.reports.session import SessionData as TrackerSessionData
+from oncue.websocket import hub_core
 
 _SECRET_LINE = "Het budget is vijftigduizend euro"
 
@@ -300,7 +300,7 @@ def test_the_start_call_carries_the_labels_and_refuses_bad_ones() -> None:
 
 
 def test_call_config_reads_the_labels_from_the_start_call_payload() -> None:
-    from sales_copilot.__main__ import _parse_call_config
+    from oncue.__main__ import _parse_call_config
 
     assert _parse_call_config({"ui_labels": {}}).ui_labels == {}
     assert _parse_call_config({}).ui_labels is None

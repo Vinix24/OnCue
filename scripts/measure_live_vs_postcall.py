@@ -10,7 +10,7 @@ Live path, per fragment (end-to-end through the real server):
 
 1. Build a replay directory: the fragment as ``prospect.wav`` plus a silent ``self.wav``
    of the same length (16 kHz mono).
-2. Start ``python -m sales_copilot`` with ``AUDIO_CAPTURE_METHOD=replay`` at speed 1.0 on a
+2. Start ``python -m oncue`` with ``AUDIO_CAPTURE_METHOD=replay`` at speed 1.0 on a
    free loopback port, with every LLM task set to ``none``.
 3. Start the call over HTTP like the dashboard does (``/api/start-call``), wait for the
    audio to play out in real time, end it (``/api/end-call``).
@@ -29,7 +29,7 @@ transcript (both after the layer). It says how far the paths diverge, not which 
 right.
 
 Run from the repository root as a module (``PYTHONPATH=src python -m
-scripts.measure_live_vs_postcall ...``) so ``scripts`` and ``sales_copilot`` import.
+scripts.measure_live_vs_postcall ...``) so ``scripts`` and ``oncue`` import.
 
 Raw transcripts and per-case outcomes contain customer names. They go to ``--out-dir``
 (expected to be gitignored). Stdout carries aggregated counts only.
@@ -55,7 +55,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from sales_copilot.modules.transcriber.normalize import (
+from oncue.modules.transcriber.normalize import (
     load_normalization_lists,
     normalize,
 )
@@ -170,7 +170,7 @@ def build_live_env(
             "WS_HUB_HOST": "127.0.0.1",
             "WS_HUB_PORT": str(port),
             "SHUTDOWN_TOKEN": TOKEN,
-            "SALES_COPILOT_NO_BROWSER": "1",
+            "ONCUE_NO_BROWSER": "1",
             "CONSENT_TIER": "off",
             "REPORT_REDACT_PII": "false",
             "RECORD_AUDIO": "false",
@@ -292,7 +292,7 @@ def run_live_fragment(
     outbound: set[str] = set()
     with log_path.open("w", encoding="utf-8") as log:
         server = subprocess.Popen(
-            [sys.executable, "-m", "sales_copilot"],
+            [sys.executable, "-m", "oncue"],
             cwd=str(REPO_ROOT),
             env=env,
             stdout=log,

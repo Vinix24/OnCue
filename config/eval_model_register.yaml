@@ -1,7 +1,7 @@
 # Fase-B model register: the fixed panel from the fase-A shootout (PR #63),
 # re-run at grote-N via scripts/run_fase_b.py against the real NL Fireflies data.
 #
-# Schema consumed by sales_copilot.modules.detector.eval_shared.load_model_register:
+# Schema consumed by oncue.modules.detector.eval_shared.load_model_register:
 # a top-level ``models`` list of {provider, model, description}. Cross-check every
 # provider:model string against config/eval_model_prices.yaml before adding a row —
 # the pricing table only resolves exact (or provider-wildcard) matches.

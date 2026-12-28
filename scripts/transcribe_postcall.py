@@ -21,8 +21,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from sales_copilot.modules.transcriber.backends.parakeet_backend import ParakeetMlxBackend  # noqa: E402
-from sales_copilot.modules.transcriber.postcall import (  # noqa: E402
+from oncue.core.config import load_env  # noqa: E402
+from oncue.modules.transcriber.backends.parakeet_backend import ParakeetMlxBackend  # noqa: E402
+from oncue.modules.transcriber.postcall import (  # noqa: E402
     DEFAULT_LABELS,
     format_transcript,
     merge_labeled_segments,
@@ -55,10 +56,14 @@ def main() -> int:
                         help="Decode window in seconds (guards Metal-OOM on long calls).")
     parser.add_argument("--timeout", type=float, default=1800.0)
     args = parser.parse_args()
+    load_env()
 
     target = Path(args.target)
     if not target.exists():
         print(f"FATAL: not found: {target}")
+        return 1
+    if target.is_dir() and next(target.glob("*.wav"), None) is None:
+        print(f"FATAL: no audio in {target} (it may have been removed after transcription).")
         return 1
 
     transcript = asyncio.run(_run(args))

@@ -191,3 +191,49 @@ def test_no_pathological_line_padding() -> None:
 def test_file_size_stays_far_below_the_historical_23mb() -> None:
     size = DEFAULT_OUTPUT.stat().st_size
     assert size < 5_000_000, f"THIRD_PARTY_LICENSES.md is {size} bytes — investigate before committing"
+
+
+def _fake_package(site: Path, name: str, license_text: str | None) -> None:
+    info = site / f"{name.replace('-', '_')}-1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n", encoding="utf-8")
+    record = [f"{info.name}/METADATA,,"]
+    if license_text:
+        (info / "LICENSE").write_text(license_text, encoding="utf-8")
+        record.append(f"{info.name}/LICENSE,,")
+    (info / "RECORD").write_text("\n".join(record) + "\n", encoding="utf-8")
+
+
+def _run_generator(site: Path, output: Path) -> subprocess.CompletedProcess[str]:
+    """The real script, seeing only the packages in ``site``."""
+    code = "import sys; sys.path[:] = [p for p in sys.path if 'site-packages' not in p]; import runpy; "
+    code += "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+    command = [sys.executable, "-c", code, str(SCRIPT_PATH), "--require-texts", "--output", str(output)]
+    env = {**os.environ, "PYTHONPATH": str(site)}
+    return subprocess.run(command, capture_output=True, text=True, check=False, env=env)
+
+
+def test_a_package_without_license_file_gets_the_identical_text(tmp_path: Path) -> None:
+    _fake_package(tmp_path / "site", "tokenizers", None)
+    _fake_package(tmp_path / "site", "huggingface-hub", "the shared text")
+    result = _run_generator(tmp_path / "site", tmp_path / "list.md")
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "list.md").read_text(encoding="utf-8").count("the shared text") == 2
+
+
+def test_require_texts_refuses_a_package_without_any_text(tmp_path: Path) -> None:
+    _fake_package(tmp_path / "site", "no-text-here", None)
+    result = _run_generator(tmp_path / "site", tmp_path / "list.md")
+    assert result.returncode == 1
+    assert "no-text-here" in result.stderr
+    assert not (tmp_path / "list.md").exists()
+
+
+def test_the_packages_inside_setuptools_are_listed(tmp_path: Path) -> None:
+    _fake_package(tmp_path / "site", "setuptools", "text of setuptools")
+    (tmp_path / "site/setuptools").mkdir()
+    (tmp_path / "site/setuptools/__init__.py").write_text("", encoding="utf-8")
+    _fake_package(tmp_path / "site/setuptools/_vendor", "tomli", "text of tomli")
+    result = _run_generator(tmp_path / "site", tmp_path / "list.md")
+    assert result.returncode == 0, result.stderr
+    assert "#### tomli 1.0" in (tmp_path / "list.md").read_text(encoding="utf-8")

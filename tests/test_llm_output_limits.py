@@ -21,10 +21,10 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from sales_copilot.core import llm_client as llm_client_mod
-from sales_copilot.core import llm_routing
-from sales_copilot.core.config import DetectorConfig, InsightConfig
-from sales_copilot.core.llm_routing import (
+from oncue.core import llm_client as llm_client_mod
+from oncue.core import llm_routing
+from oncue.core.config import DetectorConfig, InsightConfig
+from oncue.core.llm_routing import (
     TASK_DEFAULT_MAX_OUTPUT_TOKENS,
     TASKS,
     resolve_llm,
@@ -32,16 +32,16 @@ from sales_copilot.core.llm_routing import (
     task_max_output_tokens,
     task_max_output_tokens_key,
 )
-from sales_copilot.core.thinking_policy import THINKING_PROFILES
-from sales_copilot.modules.coaching.script_tracker import (
+from oncue.core.thinking_policy import THINKING_PROFILES
+from oncue.modules.coaching.script_tracker import (
     ScriptCoverageLLMClient,
     ScriptPoint,
     _CoverageConfirmResponse,
 )
-from sales_copilot.modules.detector.llm_confirm import LLMConfirmClient, PainPointDetection
-from sales_copilot.modules.detector.phase_detector import PhaseClassification, PhaseLLMClient
-from sales_copilot.modules.detector.summary import ConversationSummary, SummaryLLMClient
-from sales_copilot.modules.detector.window_classifier import WindowAnalysis, WindowClassifier
+from oncue.modules.detector.llm_confirm import LLMConfirmClient, PainPointDetection
+from oncue.modules.detector.phase_detector import PhaseClassification, PhaseLLMClient
+from oncue.modules.detector.summary import ConversationSummary, SummaryLLMClient
+from oncue.modules.detector.window_classifier import WindowAnalysis, WindowClassifier
 
 
 @pytest.fixture(autouse=True)

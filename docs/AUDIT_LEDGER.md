@@ -26,6 +26,8 @@ Rotation: when the file reaches 10 MB, it is renamed to `recruitment.YYYYMMDDTHH
 
 Configuration: no env vars required.
 
+Writing and purging: the writer and `scripts/purge_session.py` take the same OS lock on the sidecar `<file>.lock` (mode 0600, never deleted), so a record appended during a purge is not lost. The writer holds it across the size check, rotation and append, and waits at most 3 seconds; if the lock stays held, the write raises and nothing is written. The purge waits at most 10 seconds. A second rotation within the same second gets a `-1`, `-2`, ... suffix and never overwrites the earlier file. The lead file (`.vnx-data/leads.ndjson`) is locked the same way.
+
 ### Supabase (optional)
 
 Central audit log for multi-user deployments. The Supabase backend itself is selectable on all tiers via `AUDIT_BACKEND=supabase` — `get_audit_writer()` (`core/audit_ledger.py:165-193`) has no entitlement gate. Only the central, tamper-evident hash chain (hashes-only ingest to the license endpoint) is a Pro feature. Requires:
@@ -139,7 +141,7 @@ Use `verify_audit_ledger()` from Python:
 
 ```python
 from pathlib import Path
-from sales_copilot.core.audit_ledger import verify_audit_ledger
+from oncue.core.audit_ledger import verify_audit_ledger
 
 secret = b"your-secret-string"
 verified, tampered, tampered_lines = verify_audit_ledger(

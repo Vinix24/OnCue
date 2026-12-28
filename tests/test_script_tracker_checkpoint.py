@@ -1,7 +1,6 @@
 """Tests for script-tracking coverage checkpoint/restore.
 
-Salesprep design doc (`claudedocs/2026-07-22-salesprep-pro-design.md`),
-section 7 finding #2 / section 9 Phase 2: a crash mid-call must not produce
+Section 7 finding #2 / section 9 Phase 2: a crash mid-call must not produce
 a dishonest Free gap report, so `ScriptTracker` checkpoints its coverage map
 to SQLite on every confirmation cycle and rehydrates it on restart, keyed by
 session id, reusing the local SQLite file `SessionTracker` already
@@ -15,16 +14,16 @@ from typing import Any
 
 import pytest
 
-from sales_copilot.core.config import DetectorConfig, WebSocketConfig
-from sales_copilot.modules.coaching.script_tracker import (
+from oncue.core.config import DetectorConfig, WebSocketConfig
+from oncue.modules.coaching.script_tracker import (
     ScriptCoverageLLMClient,
     ScriptPoint,
     ScriptTracker,
     ScriptTrackerEngine,
     _CoverageConfirmResponse,
 )
-from sales_copilot.modules.detector.router import RouteMatch
-from sales_copilot.modules.reports.session import ScriptCoverageCheckpointStore
+from oncue.modules.detector.router import RouteMatch
+from oncue.modules.reports.session import ScriptCoverageCheckpointStore
 
 
 @pytest.fixture()

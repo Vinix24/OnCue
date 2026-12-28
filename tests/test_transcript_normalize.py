@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from sales_copilot.modules.transcriber import normalize as norm
+from oncue.modules.transcriber import normalize as norm
 
 
 def _lists(**overrides) -> norm.NormalizationLists:
