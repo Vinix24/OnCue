@@ -38,7 +38,7 @@ def _free_port() -> int:
         return sock.getsockname()[1]
 
 
-def _wait_for_port(host: str, port: int, timeout: float = 3.0) -> None:
+def _wait_for_port(host: str, port: int, timeout: float = 30.0) -> None:
     start = time.time()
     while time.time() - start < timeout:
         try:
@@ -50,9 +50,9 @@ def _wait_for_port(host: str, port: int, timeout: float = 3.0) -> None:
 
 
 async def _wait_for_phase(client: websockets.ClientConnection, phase: str) -> dict:
-    deadline = asyncio.get_running_loop().time() + 1.0
+    deadline = asyncio.get_running_loop().time() + 30.0
     while asyncio.get_running_loop().time() < deadline:
-        raw = await asyncio.wait_for(client.recv(), timeout=1)
+        raw = await asyncio.wait_for(client.recv(), timeout=30)
         payload = json.loads(raw)
         if payload.get("phase") == phase:
             return payload
@@ -191,7 +191,7 @@ async def test_full_system_e2e(running_hub: int, tmp_path: Path, pro_feature_pol
         ):
             publisher_task = asyncio.create_task(publisher.run())
             try:
-                raw = await asyncio.wait_for(talk_client.recv(), timeout=1)
+                raw = await asyncio.wait_for(talk_client.recv(), timeout=30)
                 payload = json.loads(raw)
                 assert payload["type"] == "talk_time"
                 assert "rolling_self_pct" in payload
@@ -201,6 +201,9 @@ async def test_full_system_e2e(running_hub: int, tmp_path: Path, pro_feature_pol
                 phase_payload = await _wait_for_phase(talk_client, "pitch")
                 assert phase_payload["phase"] == "pitch"
 
+                async with asyncio.timeout(30):
+                    while len(hub._subscribers.get("transcript", ())) < 3:
+                        await asyncio.sleep(0.05)
                 start = time.perf_counter()
                 await transcript_sender.send(
                     json.dumps(
@@ -214,21 +217,24 @@ async def test_full_system_e2e(running_hub: int, tmp_path: Path, pro_feature_pol
                     )
                 )
 
-                pain_payload = json.loads(await asyncio.wait_for(pain_points_client.recv(), timeout=1.0))
+                pain_payload = json.loads(await asyncio.wait_for(pain_points_client.recv(), timeout=30))
                 latency = time.perf_counter() - start
                 # Latency is recorded informationally only. A single round-trip
                 # sample is too noisy under CI load for a hard threshold; the
-                # functional gate is the wait_for(timeout=1.0) above, which fails
+                # functional gate is the wait_for(timeout=30) above, which fails
                 # the test if the pain_point never arrives.
                 logging.getLogger(__name__).info("full_system_e2e transcript->pain_point latency: %.3fs", latency)
 
                 assert pain_payload["category"] == "offerteproces"
                 assert pain_payload["case_id"] == "case-017"
 
-                slide_payload = json.loads(await asyncio.wait_for(slide_control_client.recv(), timeout=1.0))
+                slide_payload = json.loads(await asyncio.wait_for(slide_control_client.recv(), timeout=30))
                 assert slide_payload == {"action": "navigate_to_case", "slide_id": "case-017"}
 
-                await asyncio.sleep(0.2)
+                keys = ("transcript", "pain_points", "talk_time_snapshots", "phase_transitions")
+                async with asyncio.timeout(30):
+                    while not all(map(vars(await session_tracker.get_session_data()).get, keys)):
+                        await asyncio.sleep(0.05)
                 session_snapshot = await session_tracker.get_session_data()
                 assert session_snapshot.transcript
                 assert session_snapshot.pain_points
@@ -268,16 +274,15 @@ async def test_partial_transcript_routing(running_hub: int) -> None:
 
     all_events: list[dict] = []
     detector_events: list[dict] = []
-    received = asyncio.Event()
 
     async def _subscriber(collector: list[dict], *, final_only: bool) -> None:
         async with websockets.connect(transcript_uri) as ws:
-            deadline = asyncio.get_running_loop().time() + 3.0
+            deadline = asyncio.get_running_loop().time() + 30.0
             while asyncio.get_running_loop().time() < deadline:
                 try:
                     raw = await asyncio.wait_for(ws.recv(), timeout=0.2)
                 except TimeoutError:
-                    if received.is_set():
+                    if collector and collector[-1].get("type") == "transcript":
                         break
                     continue
                 payload = json.loads(raw)
@@ -288,7 +293,9 @@ async def test_partial_transcript_routing(running_hub: int) -> None:
     sub_all_task = asyncio.create_task(_subscriber(all_events, final_only=False))
     sub_det_task = asyncio.create_task(_subscriber(detector_events, final_only=True))
 
-    await asyncio.sleep(0.05)
+    async with asyncio.timeout(30):
+        while len(hub._subscribers.get("transcript", ())) < 2:
+            await asyncio.sleep(0.05)
 
     partial_1 = {
         "type": "partial_transcript",
@@ -321,11 +328,9 @@ async def test_partial_transcript_routing(running_hub: int) -> None:
         await sender.send(json.dumps(partial_2))
         await asyncio.sleep(0.05)
         await sender.send(json.dumps(final_event))
-        await asyncio.sleep(0.1)
-        received.set()
 
-    await asyncio.wait_for(sub_all_task, timeout=2.0)
-    await asyncio.wait_for(sub_det_task, timeout=2.0)
+    await asyncio.wait_for(sub_all_task, timeout=30)
+    await asyncio.wait_for(sub_det_task, timeout=30)
 
     assert len(all_events) == 3, f"Expected 3 events (2 partial + 1 final), got {len(all_events)}"
     assert all_events[0]["type"] == "partial_transcript"

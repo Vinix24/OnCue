@@ -252,16 +252,17 @@ async def test_detector_e2e_sliding_window_fires_pain_point(
 
     consumer_task = asyncio.create_task(_consume(), name="test-detector-consumer")
 
-    # Brief delay so the consumer subscribes before we inject transcripts.
-    await asyncio.sleep(0.2)
+    async with asyncio.timeout(30):
+        while len(hub_core._subscribers.get("transcript", ())) < 2:
+            await asyncio.sleep(0.05)
 
     async with websockets.connect(transcript_uri) as sender:
         for event in _TRANSCRIPT_EVENTS:
             await sender.send(json.dumps(event))
             await asyncio.sleep(0.05)
 
-    # Wait for the pain_point event — timeout after 5 seconds.
-    deadline = asyncio.get_running_loop().time() + 5.0
+    # Wait for the pain_point event — timeout after 60 seconds.
+    deadline = asyncio.get_running_loop().time() + 60.0
     while asyncio.get_running_loop().time() < deadline:
         if collector.pain_points:
             break
