@@ -33,7 +33,8 @@ def test_clean_archive_validates_and_extracts(tmp_path):
 
 @pytest.mark.parametrize("name", ["../x", "a/../../x", "/etc/x", "C:/x", "a\\b", "a/../b", ""])
 def test_unsafe_names_refused(tmp_path, name):
-    assert refusal(make_zip(tmp_path / "a.zip", [(name, b"x")])) is RefusalReason.UNSAFE_NAME
+    # A ZipInfo, because writestr() itself fails on an empty plain name in Python 3.11.
+    assert refusal(make_zip(tmp_path / "a.zip", [(zipfile.ZipInfo(name), b"x")])) is RefusalReason.UNSAFE_NAME
 
 
 def test_nul_in_stored_name_refused_and_nothing_extracted(tmp_path):

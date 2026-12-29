@@ -29,7 +29,7 @@ def assemble(app: Path, shell: Path) -> None:
         CFBundleVersion=version,
         CFBundleShortVersionString=version,
         LSMultipleInstancesProhibited=True,
-        LSMinimumSystemVersion="14.2",
+        LSMinimumSystemVersion="15.0",
         NSPrincipalClass="NSApplication",
         LSApplicationCategoryType="public.app-category.business",
     )

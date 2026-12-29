@@ -98,4 +98,5 @@ console.log(`HARNESS_FILES ${files.length}`);
 console.log(`HARNESS_PASS ${passed}`);
 console.log(`HARNESS_FAIL ${failures.length + emptyFiles.length}`);
 
-process.exit(failures.length === 0 && emptyFiles.length === 0 && passed > 0 ? 0 : 1);
+// Not process.exit(): that cuts a long failure report short when stdout is a pipe, and hides later failures.
+process.exitCode = failures.length === 0 && emptyFiles.length === 0 && passed > 0 ? 0 : 1;

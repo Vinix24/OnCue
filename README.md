@@ -29,7 +29,7 @@ All changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Install on a Mac, no technical knowledge needed
 
-**What you need:** a Mac with an Apple chip (M1 or newer), macOS 14.2 or newer and at least 5 GB of free disk space.
+**What you need:** a Mac with an Apple chip (M1 or newer), macOS 15 or newer and at least 5 GB of free disk space.
 
 ### Route 1: download the app (.dmg)
 
@@ -63,7 +63,7 @@ Install OnCue on my Mac. First read https://raw.githubusercontent.com/Vinix24/On
 
 **Windows:** experimental; the Mac is the main platform. You install it with the script `scripts/install.ps1`; there is no official signed app, and the installer build is not published yet. A live call with detection is not verified on Windows hardware yet. The steps are in [INSTALL.md](INSTALL.md#windows), in English.
 
-**Nederlands:** Het scherm is standaard Engels, live gesprekken zijn standaard Nederlands. Zet `LANGUAGE=nl` in `.env` voor een Nederlands scherm (zie het [Nederlandse deel](#nederlands)). Je hebt een Mac met Apple-chip nodig, macOS 14.2 of nieuwer en 5 GB vrije ruimte. Open Terminal (Cmd+Spatie, typ `Terminal`, Enter), plak dezelfde regel als hierboven en wacht tot het klaar is. Of geef je AI-assistent de opdracht uit het [Nederlandse deel](#nederlands). Daar staat ook wat OnCue is, wat er op je computer blijft en hoe je het als notulist gebruikt.
+**Nederlands:** Het scherm is standaard Engels, live gesprekken zijn standaard Nederlands. Zet `LANGUAGE=nl` in `.env` voor een Nederlands scherm (zie het [Nederlandse deel](#nederlands)). Je hebt een Mac met Apple-chip nodig, macOS 15 of nieuwer en 5 GB vrije ruimte. Open Terminal (Cmd+Spatie, typ `Terminal`, Enter), plak dezelfde regel als hierboven en wacht tot het klaar is. Of geef je AI-assistent de opdracht uit het [Nederlandse deel](#nederlands). Daar staat ook wat OnCue is, wat er op je computer blijft en hoe je het als notulist gebruikt.
 
 ---
 
@@ -77,7 +77,7 @@ OnCue is een notulist en een gesprekscoach die op je eigen computer draaien. Het
 
 ![De OnCue-bibliotheek: een lijst met opnames met mappen, zoeken en een knop Opnemen](docs/assets/library-nl.png)
 
-**Zo probeer je het als notulist.** Je hebt een Mac nodig met een Apple-chip (M1 of nieuwer), macOS 14.2 of nieuwer en minstens 5 GB vrije ruimte. Windows is experimenteel. Je installeert het met een script; er is geen officiële ondertekende app. De stappen staan in [INSTALL.md](INSTALL.md#windows), in het Engels.
+**Zo probeer je het als notulist.** Je hebt een Mac nodig met een Apple-chip (M1 of nieuwer), macOS 15 of nieuwer en minstens 5 GB vrije ruimte. Windows is experimenteel. Je installeert het met een script; er is geen officiële ondertekende app. De stappen staan in [INSTALL.md](INSTALL.md#windows), in het Engels.
 
 **Route 1: de app downloaden (.dmg).** Dit is de officiële Mac-app. Hij is ondertekend met een Developer ID en door Apple genotariseerd. Op 18 december 2026 is een eerdere ondertekende build via Finder geïnstalleerd en gebruikt op een schone MacBook Air. Download `OnCue-<versie>-arm64.dmg` van de [nieuwste release](https://github.com/Vinix24/OnCue/releases/latest) (naast het .dmg staat een `.sha256`-bestand), open het bestand en sleep **OnCue** naar **Programma's**. Open OnCue, sta de microfoon en systeemaudio toe, en wacht: het spraakmodel wordt de eerste keer bij het starten gedownload. OnCue opent op de bibliotheek: je ziet de lijst met opnames en een **Opnemen**-knop. **Live coach** is een knop in datzelfde venster.
 
@@ -128,7 +128,7 @@ Also in the notetaker:
 
 ## Install
 
-macOS 14.2 or newer on an Apple chip (M1 or newer), at least 5 GB free. Windows: see [INSTALL.md](INSTALL.md#windows).
+macOS 15 or newer on an Apple chip (M1 or newer), at least 5 GB free. Windows: see [INSTALL.md](INSTALL.md#windows).
 
 **One line, for everyone.** Paste it in Terminal:
 

@@ -50,7 +50,7 @@ def test_assembly_preserves_runtime_stamps_atomically_and_rejects_repeat(pieces)
     assert all(os.access(path, os.X_OK) for path in (main, main.with_name("OnCue-runtime")))
     info = plistlib.loads(plist.read_bytes())
     assert info["CFBundleExecutable"] == "OnCue" and info["LSMultipleInstancesProhibited"] is True
-    assert info["LSMinimumSystemVersion"] == "14.2" and info["NSPrincipalClass"] == "NSApplication"
+    assert info["LSMinimumSystemVersion"] == "15.0" and info["NSPrincipalClass"] == "NSApplication"
     assert info["LSApplicationCategoryType"] == "public.app-category.business"
     assert "ONCUE_SHELL_MODE" not in info.get("LSEnvironment", {})
     assert info["NSMicrophoneUsageDescription"] and info["NSAudioCaptureUsageDescription"]

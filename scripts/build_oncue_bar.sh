@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_DIR="$ROOT_DIR/native/oncue-bar"
 BUNDLE_ID="nl.vnxdigital.oncue.bar"
-MIN_MACOS="14.2"
+MIN_MACOS="15.0"
 
 die() { echo "build_oncue_bar: $*" >&2; exit 1; }
 

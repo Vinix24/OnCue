@@ -190,7 +190,9 @@ def test_shellcheck_when_installed(script: Path) -> None:
 # ── macOS version gate ───────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("version", ["", "abc", "14", "14.0", "14.1", "14.1.9", "13.6.1", "9", "14.x"])
+@pytest.mark.parametrize(
+    "version", ["", "abc", "14", "14.0", "14.1", "14.1.9", "13.6.1", "9", "14.x", "14.2", "14.6", "14.7.1"]
+)
 def test_unsupported_or_malformed_macos_version_is_refused(version: str, tmp_path: Path) -> None:
     env = _base_env(tmp_path)
     for script in (PREFLIGHT, BOOTSTRAP):
@@ -198,7 +200,7 @@ def test_unsupported_or_malformed_macos_version_is_refused(version: str, tmp_pat
         assert result.returncode != 0, f"{script.name} accepted macOS {version!r}"
 
 
-@pytest.mark.parametrize("version", ["14.2", "14.2.1", "14.5", "15", "15.0.1", "26.0"])
+@pytest.mark.parametrize("version", ["15", "15.0.1", "15.7", "26.0"])
 def test_supported_macos_version_is_accepted(version: str, tmp_path: Path) -> None:
     env = _base_env(tmp_path)
     for script in (PREFLIGHT, BOOTSTRAP):
@@ -218,7 +220,7 @@ def test_bootstrap_names_the_macos_version_it_refuses(tmp_path: Path) -> None:
     result = _run(["bash", str(BOOTSTRAP)], env)
     assert result.returncode != 0
     assert "macOS 13.6" in _out(result)
-    assert "14.2" in _out(result)
+    assert "macOS 15 or newer" in _out(result)
     assert not (tmp_path / "oncue").exists()
     # A failed run says where the log is.
     assert "send this file when you ask for help" in _out(result).lower()
@@ -232,9 +234,21 @@ def test_install_sh_refuses_old_macos_before_changing_anything(tmp_path: Path) -
     result = _run(["bash", str(INSTALL), "--auto-yes"], env)
     assert result.returncode != 0
     assert "macOS 13.6" in _out(result)
-    assert "14.2" in _out(result)
+    assert "macOS 15 or newer" in _out(result)
     assert not (tmp_path / "apps").exists()
     assert not (tmp_path / "oncue-config").exists()
+
+
+@pytest.mark.parametrize(("version", "refused"), [("14.7.1", True), ("15.0", False)])
+def test_first_run_macos_gate(version: str, refused: bool) -> None:
+    text = (BOOTSTRAP.parent / "first-run.sh").read_text(encoding="utf-8")
+    start = text.index("check_macos_version() {")
+    function = text[start : text.index('if [[ "$(sysctl', start)] + "}\n"
+    stubs = f"info() {{ :; }}; require_command() {{ :; }}; sw_vers() {{ echo {version}; }}; "
+    stubs += 'fail() { echo "$*"; }; DRY_RUN=false\n'
+    result = _run(["bash", "-c", stubs + function + "check_macos_version"], dict(os.environ))
+    assert (result.returncode != 0) is refused
+    assert ("macOS 15 or newer required" in _out(result)) is refused
 
 
 # ── command line tools detection ─────────────────────────────────────────────

@@ -48,15 +48,14 @@ check_macos_version() {
   require_command sw_vers
   local version
   version="$(sw_vers -productVersion)"
-  local major minor
+  local major
   major="${version%%.*}"
-  minor="$(echo "$version" | cut -d. -f2)"
 
-  if [[ "$major" -lt 14 ]] || { [[ "$major" -eq 14 ]] && [[ "$minor" -lt 2 ]]; }; then
+  if [[ "$major" -lt 15 ]]; then
     if [[ "$DRY_RUN" == "true" ]]; then
-      warn "[dry-run] macOS 14.2+ required, found $version"
+      warn "[dry-run] macOS 15 or newer required, found $version"
     else
-      fail "macOS 14.2+ required, found $version"
+      fail "macOS 15 or newer required, found $version"
       exit 1
     fi
   fi

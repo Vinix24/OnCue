@@ -6,7 +6,6 @@ import json
 import os
 import plistlib
 import re
-import shutil
 import signal
 import socket
 import stat
@@ -713,12 +712,13 @@ def test_shell_runtime_evidence_requires_identity_and_direct_child(tmp_path, ide
 def test_shell_runtime_accepts_the_owned_child_without_starting_a_server(tmp_path):
     runtime = tmp_path / "Contents/MacOS/OnCue-runtime"
     runtime.parent.mkdir(parents=True)
-    shutil.copy("/bin/sleep", runtime)
-    subprocess.run(["codesign", "--force", "--sign", "-", str(runtime)], capture_output=True, check=True)
+    # Built here, not copied from /bin/sleep: that one is arm64e, and macOS 15 kills a re-signed arm64e copy.
+    source = "#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n"
+    subprocess.run(["cc", "-x", "c", "-o", str(runtime), "-"], input=source, text=True, check=True)
     status = tmp_path / "status.json"
     status.write_text('{"app": "oncue"}')
     code = SCRIPT.read_text().split("check_shell_runtime() {", 1)[1].split('if [[ "$SHELL_REQUIRED"', 1)[0]
-    child = subprocess.Popen([str(runtime), "30"])
+    child = subprocess.Popen([str(runtime)])
     try:
         result = subprocess.run(
             [
@@ -733,6 +733,7 @@ def test_shell_runtime_accepts_the_owned_child_without_starting_a_server(tmp_pat
             capture_output=True,
             text=True,
         )
+        assert child.poll() is None, f"the child stopped by itself: {child.returncode}"
         assert result.returncode == 0, result.stderr
     finally:
         child.terminate()

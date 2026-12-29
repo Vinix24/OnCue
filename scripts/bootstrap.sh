@@ -139,10 +139,10 @@ oncue_macos_supported() {
         minor="${version#*.}"
         minor="${minor%%.*}"
     fi
-    if (( major > 14 )); then
+    if (( major > 15 )); then
         return 0
     fi
-    (( major == 14 && minor >= 2 ))
+    (( major == 15 && minor >= 0 ))
 }
 
 # ── Homebrew helpers ─────────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ check_mac() {
     fi
     local version="${ONCUE_MACOS_VERSION:-$(sw_vers -productVersion)}"
     if ! oncue_macos_supported "$version"; then
-        _fail "You have macOS $version. OnCue needs macOS 14.2 or newer (system-audio capture does not work on older versions). Update macOS in System Settings > General > Software Update, then run this again."
+        _fail "You have macOS $version. OnCue needs macOS 15 or newer. Update macOS in System Settings > General > Software Update, then run this again."
     fi
     MAC_SUMMARY="macOS $version on Apple Silicon"
 }

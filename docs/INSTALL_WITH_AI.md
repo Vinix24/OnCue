@@ -43,7 +43,7 @@ What you need:
 
 | Check | Needs | If it fails |
 |---|---|---|
-| macOS version | 14.2 or newer | Tell the person to update in System Settings > General > Software Update. Stop. |
+| macOS version | 15 or newer | Tell the person to update in System Settings > General > Software Update. Stop. |
 | Chip (`uname -m`) | `arm64` (Apple chip: M1 or newer) | An Intel Mac (`x86_64`) cannot run OnCue. The speech engine needs an Apple chip. Say so plainly and stop. |
 | Free disk space | At least 5 GB | Ask the person to free space. The install folder measured 4.2 GB with `du -sh`: Python packages 1.3 GB, the speech model 1.5 GB, a private Python and its download cache 1.4 GB. The real use is lower on APFS. |
 | Homebrew | Not required on the default route | Note whether it is present. It only matters on the fallback route. |
@@ -193,7 +193,7 @@ Run the one-line command again before anything drastic. It is idempotent: it kee
 
 | What the person or the log shows | Cause | Fix |
 |---|---|---|
-| `You have macOS X. OnCue needs macOS 14.2 or newer` | macOS too old | Update macOS in System Settings > General > Software Update, then run the line again. |
+| `You have macOS X. OnCue needs macOS 15 or newer` | macOS too old | Update macOS in System Settings > General > Software Update, then run the line again. |
 | `OnCue needs a Mac with Apple Silicon` | Intel Mac | Not supported. Stop and tell the person. |
 | `No prebuilt OnCue available (...): using the build route` | The release has no prebuilt programs | Expected on the build route. Follow "Build route" in Step 2: the person runs the line in their own Terminal. |
 | `Prebuilt download failed (...): using the build route` | A download of the prebuilt programs failed | Same as above. Running the line again tries the release route first. |

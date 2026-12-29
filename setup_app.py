@@ -231,7 +231,7 @@ def info_plist(version: str) -> dict[str, object]:
         "CFBundleName": APP_NAME,
         "CFBundleShortVersionString": version,
         "CFBundleIdentifier": "nl.vincentvandeth.oncue",
-        "LSMinimumSystemVersion": "14.2",
+        "LSMinimumSystemVersion": "15.0",
         # Finder starts the app without a UTF-8 locale; Python would then decode child output as ASCII.
         "LSEnvironment": {"PYTHONUTF8": "1"},
         "NSMicrophoneUsageDescription": (

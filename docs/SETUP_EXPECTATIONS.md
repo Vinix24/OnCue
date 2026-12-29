@@ -16,7 +16,7 @@ That's simple, but not magic.
 - A **one-line installer** (second route) you paste in Terminal (see [INSTALL.md](../INSTALL.md#one-line-in-terminal-the-second-route)), or an AI assistant that follows [INSTALL_WITH_AI.md](INSTALL_WITH_AI.md). It downloads OnCue into `~/OnCue` and ends with the app `~/Applications/OnCue.app`
 - On the release route (when a release carries prebuilt programs): no compiler, no Homebrew, no password. A private Python 3.11 (uv) and the Python packages go inside `~/OnCue`
 - On the build route (the fallback): Apple's command line tools, Homebrew, Python 3.11 and CMake, and a local build of whisper.cpp and AudioTee
-- Automatic checks on macOS version (14.2 or newer) and Apple Silicon
+- Automatic checks on macOS version (15 or newer) and Apple Silicon
 - The speech model download (`large-v3-turbo`, 1.5 GB, SHA-256 checked)
 - On the `.dmg` route: that download happens at the first start, with a progress bar
 - A status block at the end that says `OK` or `NOT OK` with the fix, for the transcriber, audio capture and the app

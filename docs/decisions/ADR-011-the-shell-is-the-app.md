@@ -140,6 +140,7 @@ consent lifecycle (ADR-004, ADR-007), the localhost-only data plane, the export/
 
 12. **The minimum macOS is 14.2**, the Swift package floor and the audio-tap floor. There has
     not been a public release on an older floor, so no user loses support.
+    Changed on 28 December 2026: the minimum is macOS 15. The bundled Python needs expat 2.6, which macOS has from 15.0 (OI-186).
 
 13. **What changes in accepted records.**
     - **ADR-001**: in the installed app, point 1 changes (there is no separate embedded

@@ -3,7 +3,7 @@
 For macOS (the stable, primary platform): the one-line install for everyone, a developer route (Path 2) and a pipx route (Path 1). Windows has its own path, see [Windows](#windows) below.
 
 **System requirements (macOS):**
-- macOS 14.2 (Sonoma) or newer. AudioTee, the system-audio tap, needs it (`vendor/audiotee/Package.swift`). Telephony capture (`PROSPECT_SOURCE=audiotee_call`, a Sales Pro feature) also needs 14.2
+- macOS 15 (Sequoia) or newer
 - Apple Silicon (M1/M2/M3/M4). Intel Macs are not supported: the speech engine `mlx-whisper` is a required dependency and does not run on Intel, and the installer refuses an Intel Mac
 - At least 5 GB free disk space (the install folder measured 4.2 GB)
 - 8 GB RAM minimum, 16 GB recommended
@@ -105,7 +105,7 @@ bash scripts/install.sh
 ```
 
 The installer prints `[n/9]` steps and writes the detail to `~/Library/Logs/OnCue/install-<timestamp>.log`. It checks and installs:
-1. macOS 14.2 or newer on Apple Silicon
+1. macOS 15 or newer on Apple Silicon
 2. Apple command line tools (it stops with the command `xcode-select --install` when they are missing)
 3. Homebrew (offers to install it)
 4. Python 3.11 (only 3.11, the version CI tests) and `cmake`, through Homebrew when missing

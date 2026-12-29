@@ -254,7 +254,7 @@ The one tier table is in [FEATURES.md](FEATURES.md#tier-matrix).
 
 | Requirement | Minimum | Recommended |
 |---|---|---|
-| macOS | 14.2 (Sonoma) | 15.x or newer |
+| macOS | 15 (Sequoia) | 15.x or newer |
 | Mac | Apple Silicon (M1/M2/M3/M4) | M4 24 GB RAM |
 | RAM | 8 GB | 16 GB |
 | Screens | 1 | 1 (2 for the Pro presentation) |

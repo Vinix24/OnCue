@@ -201,7 +201,7 @@ def test_setup_app_info_plist_declares_audio_capture_and_no_camera(setup_app: ty
     """macOS needs a system-audio usage text; there is no camera use, so no camera key."""
     plist = setup_app.info_plist("9.8.7")
     assert plist["CFBundleShortVersionString"] == "9.8.7"
-    assert plist["LSMinimumSystemVersion"] == "14.2"
+    assert plist["LSMinimumSystemVersion"] == "15.0"
     assert plist["NSAudioCaptureUsageDescription"] == (
         "OnCue records your Mac's audio output, which is the other side of your call, "
         "so it can transcribe what your prospect or the other participants say."

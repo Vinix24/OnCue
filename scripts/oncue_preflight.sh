@@ -7,8 +7,8 @@
 #
 # Not meant to be executed directly.
 
-ONCUE_MIN_MACOS_MAJOR=14
-ONCUE_MIN_MACOS_MINOR=2
+ONCUE_MIN_MACOS_MAJOR=15
+ONCUE_MIN_MACOS_MINOR=0
 
 # True only when the real Xcode command line tools are present. `command -v git`
 # is not enough: on a Mac without the tools /usr/bin/git and /usr/bin/swift are
@@ -22,7 +22,7 @@ oncue_clt_present() {
     [[ -x "$dev/usr/bin/swift" || -x "$dev/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift" ]]
 }
 
-# True when the given macOS version (e.g. 14.2.1, 15.0, 26) is 14.2 or newer.
+# True when the given macOS version (e.g. 15, 15.7.1, 26) is 15 or newer.
 # A missing or malformed version is never supported.
 oncue_macos_supported() {
     local version="${1:-}" major minor
@@ -41,6 +41,6 @@ oncue_macos_supported() {
 
 # Plain-language sentence for an unsupported macOS version.
 oncue_macos_message() {
-    printf 'You have macOS %s. OnCue needs macOS %s.%s or newer (system-audio capture does not work on older versions). Update macOS in System Settings > General > Software Update, then run this again.' \
-        "${1:-unknown}" "$ONCUE_MIN_MACOS_MAJOR" "$ONCUE_MIN_MACOS_MINOR"
+    printf 'You have macOS %s. OnCue needs macOS %s or newer. Update macOS in System Settings > General > Software Update, then run this again.' \
+        "${1:-unknown}" "$ONCUE_MIN_MACOS_MAJOR"
 }

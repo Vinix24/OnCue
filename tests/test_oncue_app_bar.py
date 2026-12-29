@@ -229,7 +229,7 @@ def test_catalog_dir_context_restores_after_an_error(tmp_path):
 def test_standalone_bar_plist_asks_for_the_bar_and_keeps_its_identity():
     script = (Path(__file__).resolve().parents[1] / "scripts" / "build_oncue_bar.sh").read_text()
     body = script[script.index("<?xml") : script.index("</plist>") + len("</plist>")]
-    for name, value in {"$BUNDLE_ID": "id", "$version": "1", "$short_version": "1", "$MIN_MACOS": "14.2"}.items():
+    for name, value in {"$BUNDLE_ID": "id", "$version": "1", "$short_version": "1", "$MIN_MACOS": "15.0"}.items():
         body = body.replace(name, value)
     info = plistlib.loads(body.encode())
     assert info["LSEnvironment"] == {"ONCUE_BAR_ONLY": "1"}

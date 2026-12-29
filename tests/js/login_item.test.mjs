@@ -16,7 +16,8 @@ async function boot(status = "notRegistered", platform = "macos") {
   } } } };
   const swift = readFileSync("native/oncue-bar/Sources/OnCueBar/PermissionBridge.swift", "utf8");
   vm.runInContext(swift.match(/static let script = """\n([\s\S]*?)\n\s*"""/)[1], env.context);
-  if (platform === null) delete env.context.oncueShell; else env.context.oncueShell.platform = platform;
+  // Delete inside the context: on Node 20 and 22 a delete from outside leaves the page's own global in place.
+  if (platform === null) vm.runInContext("delete window.oncueShell", env.context); else env.context.oncueShell.platform = platform;
   env.load("dashboard/notetaker/settings.js");
   env.context.OnCueSettings.open(); await settle();
   const get = selector => env.document.querySelector(selector);

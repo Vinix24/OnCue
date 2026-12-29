@@ -385,7 +385,14 @@ def test_device_removed_mid_stream_warns_once_and_keeps_the_clock(monkeypatch) -
     fake_sc = _FakeSoundcardModule(microphone=mic)
     _install_fake_soundcard(monkeypatch, fake_sc)
     warnings: list[dict] = []
-    stream = WasapiLoopbackStream(_config(), on_warning=warnings.append, silence_timeout_multiplier=1000.0)
+    stream = WasapiLoopbackStream(
+        _config(),
+        on_warning=warnings.append,
+        # Unbounded: the outage fills silence in real time, one chunk per 0.25 ms here, so the
+        # default 100 slots drop the good block when stop() comes more than 25 ms later.
+        queue_maxsize=0,
+        silence_timeout_multiplier=1000.0,
+    )
 
     stream.start()
     assert _wait_until(lambda: len(warnings) > 0)
